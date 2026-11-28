@@ -41,7 +41,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         contestantEngine: 'neural',   // 'neural' (studio voices, when the host uses one) or 'system'
         voicePick: true,              // pick clues by voice ("Science for 600") when answering by voice
         readCategories: true,
+        intro: true,                  // the host introduces the contestants (and the returning champion) before the first round
         sfx: true,
+        fjMusic: 'calm',              // Final Jeopardy! think music: 'calm' (the built-in tune, or sounds/think.*) or 'off'
         upper: true,
         answerSeconds: 5,
         buzzWindowSeconds: 5,
@@ -231,7 +233,12 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     // offline multiplayer game. Every player, contestants first, then humans.
     function humans() { return (G && G.humans && G.humans.length) ? G.humans : [ YOU ]; }
     function isHuman(who) { return humans().indexOf(who) >= 0; }
-    function allPlayers() { return realNames().concat(humans()); }
+    // Podium order, left to right. The returning champion stands at the first
+    // podium: the show's (J! Archive lists the podiums left to right, champion
+    // first), or you, while you're on a win streak (G.champ, set at the start of
+    // a game); then the show's contestants in their own order sit to your right.
+    function allPlayers() { return youChampion() ? humans().concat(realNames()) : realNames().concat(humans()); }
+    function youChampion() { return !!(G && G.champ); }
     function nameOf(who) { return who == YOU ? 'you' : who; }
     // The names for a game from the settings: trimmed, unique, never a contestant's.
     function humanNames() {
@@ -396,8 +403,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         root.id = 'jp_live';
         root.style.display = 'none';
         root.innerHTML =
-            '<div class="jp-top"><div class="jp-round"></div><div class="jp-cat"></div><div class="jp-val"></div>' +
-            '<div class="jp-timer"><div class="jp-timer-fill"></div></div></div>' +
+            '<div class="jp-top"><div class="jp-round"></div><div class="jp-date" hidden></div><div class="jp-cat"></div><div class="jp-val"></div>' +
+            '<div class="jp-timer"><div class="jp-timer-fill"></div></div>' +
+            '<button class="jp-fs-btn" type="button" title="Full screen" aria-label="Full screen"></button></div>' +
             '<div class="jp-stage"></div>' +
             '<div class="jp-answer"><div class="jp-mic"></div><input class="jp-input" type="text" autocomplete="off" spellcheck="false" placeholder="Type your response and press Enter">' +
             '<div class="jp-heard"></div></div>' +
@@ -407,6 +415,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         U = {
             root: root,
             round: root.querySelector('.jp-round'),
+            date: root.querySelector('.jp-date'),
             cat: root.querySelector('.jp-cat'),
             val: root.querySelector('.jp-val'),
             timer: root.querySelector('.jp-timer'),
@@ -423,6 +432,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         root.querySelector('.jp-pause-btn').onclick = function() { showPauseMenu(); };
         root.querySelector('.jp-quit-btn').onclick = function() { showPauseMenu(); };
         root.querySelector('.jp-settings-btn').onclick = function() { showPauseMenu(true); };
+        setupFullScreen(root.querySelector('.jp-fs-btn'));
 
         // The mouse is a buzzer too. Mouse-down (not click) rings in, since it
         // fires the moment the button goes down; a click advances when the
@@ -454,10 +464,60 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         });
     }
 
+    // Full screen: the button at the top right fills the whole screen with the
+    // game (no tabs, address bar or bookmarks); press it again, F, or Esc, to go
+    // back. F also turns it on. The whole page goes full screen, not just the overlay, so the
+    // pause menu and anything else the game opens shows up there too.
+    const FS_ENTER = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const FS_EXIT  = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 3v6H3M21 9h-6V3M15 21v-6h6M3 15h6v6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    function isFullScreen() { return !!document.fullscreenElement; }
+    function exitFullScreen() {
+        if (isFullScreen() && document.exitFullscreen) { try { let p = document.exitFullscreen(); if (p && p.catch) p.catch(function() { }); } catch (e) { } }
+    }
+    function canFullScreen() { return !!document.documentElement.requestFullscreen && document.fullscreenEnabled !== false; }
+    function toggleFullScreen() {
+        if (isFullScreen()) { exitFullScreen(); return; }
+        if (!canFullScreen()) return;
+        try { let p = document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (p && p.catch) p.catch(function() { }); } catch (err) { }
+    }
+    // F (no Ctrl, Cmd or Alt) does what the button does, unless F is someone's ring-in key.
+    function isFullScreenKey(e) {
+        return (e.key == 'f' || e.key == 'F') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !isBuzz(e);
+    }
+    function setupFullScreen(btn) {
+        if (!btn) return;
+        if (!canFullScreen()) { btn.style.display = 'none'; return; }
+        function paint() {
+            let on = isFullScreen();
+            btn.innerHTML = on ? FS_EXIT : FS_ENTER;
+            btn.title = on ? 'Exit full screen (F or Esc)' : 'Full screen (F)';
+            btn.setAttribute('aria-label', btn.title);
+            btn.classList.toggle('jp-on', on);
+        }
+        paint();
+        document.addEventListener('fullscreenchange', paint);
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            btn.blur();   // so Space (a buzzer key) can't press it again
+            toggleFullScreen();
+        });
+    }
+
     function setHeader(round, cat, val) {
         U.round.textContent = String(round || '').replace(/ Round$/, '');
         U.cat.textContent = cat || '';
         U.val.textContent = val || '';
+        // The day the game aired, quietly in the middle of the bar while nothing
+        // else is there (a category or the game's title takes the space back).
+        let when = cat ? '' : airDateLabel();
+        U.date.textContent = when;
+        U.date.hidden = !when;
+    }
+    // "Friday, November 8, 2024" from the archive page's title ("Show #9187, aired 2024-11-08"); '' if it has none.
+    function airDateLabel() {
+        let m = String(document.title || '').match(/aired\s+(\d{4})-(\d{2})-(\d{2})/i);
+        if (!m) return '';
+        try { return new Date(+m[1], +m[2] - 1, +m[3], 12).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }); } catch (e) { return ''; }
     }
 
     function setHint(html) { U.hint.innerHTML = html || ''; }
@@ -946,6 +1006,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             if (e.key == 'Escape') { e.preventDefault(); showPauseMenu(); }
             return; // let people type in wager / settings fields
         }
+        if (isFullScreenKey(e)) { e.preventDefault(); toggleFullScreen(); return; }   // works in the pause menu too
         if (pauseEl && e.key != 'Escape') return;
         if (e.repeat && isBuzz(e)) { e.preventDefault(); return; }
         let bi = buzzIndex(e);
@@ -1104,8 +1165,10 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             '<tr><td>Contestants speak</td><td><label><input type="checkbox" data-s="contestantVoices"' + (S.contestantVoices ? ' checked' : '') + '>Read their responses aloud in their own voices</label> ' +
               '<select data-s="contestantEngine" style="min-width:16em;margin-left:8px"><option value="neural"' + (S.contestantEngine != 'system' ? ' selected' : '') + '>studio voices (with the studio host)</option><option value="system"' + (S.contestantEngine == 'system' ? ' selected' : '') + '>system voices</option></select></td></tr>' +
             '<tr><td>Read categories</td><td><label><input type="checkbox" data-s="readCategories"' + (S.readCategories ? ' checked' : '') + '>Host reads the categories at the start of each round</label></td></tr>' +
+            '<tr><td>Introductions</td><td><label><input type="checkbox" data-s="intro"' + (S.intro !== false ? ' checked' : '') + '>Host introduces the contestants before the first round</label><div class="jp-note" style="margin-top:3px">While you\'re on a win streak (your last games won, whichever games they were), you\'re the returning champion: you take the first podium and start the game, and the show\'s champion moves over one.</div></td></tr>' +
             '<tr><td>Uppercase clues</td><td><label><input type="checkbox" data-s="upper"' + (S.upper ? ' checked' : '') + '>Show clue text in capitals, like the show</label></td></tr>' +
             '<tr><td>Sound effects</td><td><label><input type="checkbox" data-s="sfx"' + (S.sfx ? ' checked' : '') + '>On (drop files into the extension\'s <code>sounds/</code> folder to replace the built-in tones)</label></td></tr>' +
+            '<tr><td>Final Jeopardy! music</td><td><select data-s="fjMusic" style="min-width:12em"><option value="calm"' + (S.fjMusic != 'off' ? ' selected' : '') + '>Calm think music</option><option value="off"' + (S.fjMusic == 'off' ? ' selected' : '') + '>Off (silent thinking time)</option></select></td></tr>' +
             '<tr><td>Playback</td><td><select class="jp-out-device" style="max-width:100%"><option value="default">System default</option></select>' +
               '<span class="jp-out-device-note jp-note" style="margin-left:8px">the studio voice, effects and music (a system voice always follows the system default)</span></td></tr>' +
             (roomRows ? '' : '<tr><td>Time to answer</td><td><input type="number" data-s="answerSeconds" min="2" max="15" value="' + (+S.answerSeconds) + '" style="min-width:5em;width:5em"> s after buzzing &nbsp; ' +
@@ -1134,6 +1197,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
               '<button class="jp-btn jp-neural-download" style="padding:3px 10px;font-size:0.9em;display:none">Download the studio voice</button> ' +
               '<select data-s="neuralVoice" style="min-width:14em">' + neuralOpts + '</select> ' +
               '<button class="jp-btn jp-secondary jp-neural-test" style="padding:3px 10px;font-size:0.9em">Test</button></div>' +
+              '<div style="margin-top:4px">Run on <select data-s="neuralDevice" style="min-width:12em">' +
+                [['auto', 'Automatic'], ['webgpu', 'Graphics processor'], ['wasm', 'CPU']].map(function(o) { return '<option value="' + o[0] + '"' + ((S.neuralDevice || 'auto') == o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
+              '</select> <span class="jp-note">If the voice ever sounds garbled, muffled or underwater, choose CPU.</span></div>' +
             '</div>' +
             '<label><input type="radio" name="jp-engine" value="system"' + (S.voiceEngine != 'neural' ? ' checked' : '') + '> <b>System voice</b> <span class="jp-note">— the voices built into this computer</span></label>' +
             '<div style="margin:4px 0 0 24px"><select data-s="hostVoice">' + vopts + '</select> <button class="jp-btn jp-secondary jp-voice-test" style="padding:3px 10px;font-size:0.9em">Test</button>' +
@@ -1175,6 +1241,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (st.loading) {
             let p = st.progress, c = earCaps, sz = S.earSize || 'base';
             let fromDisk = c && c.cached && c.cached[sz] && (c.cached[sz].webgpu || c.cached[sz].wasm);
+            if (p && p.status == 'checking') return 'Checking that the graphics processor\'s voice sounds right (once per computer)…';
             if (p && p.total) return (fromDisk ? 'Loading… ' : 'Downloading… ') + fmtMB(p.loaded) + ' of ' + fmtMB(p.total);
             return 'Preparing the studio ear…';
         }
@@ -1256,10 +1323,11 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (st.loading) {
             let p = st.progress;
             let c = neuralCaps, fromDisk = c && c.cached && (c.cached.fp32 || c.cached.q8 || c.cached.fp16);
+            if (p && p.status == 'checking') return 'Checking that the graphics processor\'s voice sounds right (once per computer)…';
             if (p && p.total) return (fromDisk ? 'Loading… ' : 'Downloading… ') + fmtMB(p.loaded) + ' of ' + fmtMB(p.total) + (p.file ? ' (' + p.file.replace(/^.*\//, '') + ')' : '');
             return 'Preparing the studio voice…';
         }
-        if (st.loaded) return 'Ready — running on ' + (st.device == 'webgpu' ? 'the graphics processor (WebGPU)' : 'the CPU (WebAssembly)') + '.';
+        if (st.loaded) return 'Ready — running on ' + (st.device == 'webgpu' ? 'the graphics processor (WebGPU' + (gpuName(neuralCaps) ? ', ' + gpuName(neuralCaps) : '') + ')' : 'the CPU (WebAssembly)') + '.' + (st.note ? ' ' + st.note : '');
         if (st.error) return 'Problem: ' + st.error;
         let c = neuralCaps;
         if (!c) return 'Not set up yet. Click "Check my computer" to see if it can run the studio voice.';
@@ -1341,14 +1409,35 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (S.neuralDevice == 'webgpu' || S.neuralDevice == 'wasm') return S.neuralDevice;
         return neuralCaps && neuralCaps.webgpu ? 'webgpu' : 'wasm';
     }
+    // On Automatic, the engine checks the graphics processor's voice against the CPU's once per GPU
+    // and uses the CPU if they differ (some GPUs garble Kokoro on WebGPU with no error).
+    function neuralLoad(dev, dtype) {
+        return JPNeural.load(dev, dtype, { check: (S.neuralDevice || 'auto') == 'auto' });
+    }
+    function gpuName(c) {
+        let g = c && c.gpu;
+        if (!g || !g.vendor) return '';
+        return (g.vendor.charAt(0).toUpperCase() + g.vendor.slice(1) + (g.architecture ? ' ' + g.architecture : '')).trim();
+    }
 
     async function neuralDownload(panel) {
         try {
             if (!neuralCaps) neuralCaps = await JPNeural.caps();
-            await JPNeural.load(preferredDevice());
+            await neuralLoad(preferredDevice());
             S.voiceEngine = 'neural'; saveSettings();
             let r = panel.querySelector('input[name="jp-engine"][value="neural"]'); if (r) r.checked = true;
         } catch (e) { /* state.error is set; the status line shows it */ }
+        try { neuralCaps = await JPNeural.caps(); } catch (e) { }
+        refreshNeuralUI(panel);
+    }
+
+    // "Run on" changed while the voice is loaded: load it again on the chosen processor.
+    async function neuralReload(panel) {
+        try {
+            neuralCaps = await JPNeural.caps();
+            let dev = preferredDevice(), c = neuralCaps.cached || { };
+            if (JPNeural.state.device != dev || dev == 'webgpu') await neuralLoad(dev, dev == 'wasm' && c.fp32 && !c.q8 ? 'fp32' : undefined);
+        } catch (e) { }
         try { neuralCaps = await JPNeural.caps(); } catch (e) { }
         refreshNeuralUI(panel);
     }
@@ -1366,7 +1455,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             if (neuralCaps.loaded || has) {
                 let dev = preferredDevice();
                 if (has && !neuralCaps.cached.fp32 && dev == 'webgpu') dev = 'wasm';   // only the q8 build is on disk
-                await JPNeural.load(dev);
+                // On the CPU with only the GPU build on disk, run that build rather than download another mid-game.
+                let dtype = dev == 'wasm' && neuralCaps.cached.fp32 && !neuralCaps.cached.q8 ? 'fp32' : undefined;
+                await neuralLoad(dev, dtype);
                 prefetchHostLines();
             }
         } catch (e) { }
@@ -1473,7 +1564,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 else S[key] = inp.value;
 
                 if (key == 'sfx') JPAudio.setEnabled(S.sfx);
+                if (key == 'fjMusic' && S.fjMusic == 'off') JPAudio.stopLoop();
                 if (key == 'hostVoice' || key == 'neuralVoice') setupVoices();
+                if (key == 'neuralDevice' && neuralAvailableHere() && JPNeural.state.loaded) neuralReload(panel);
                 if (key == 'earSize') refreshEarUI(panel);
                 if (key == 'micMode') { S.answerMode = S.micMode == 'off' ? 'typed' : 'speech'; applyMicHold(); }
                 saveSettings();
@@ -1526,7 +1619,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let panel = showPanel(
             '<h1>Play Live</h1>' + onboarding + '<div class="jp-online-slot"></div>' +
             '<div class="jp-intro">' + setupIntro() + '</div>' +
-            '<p class="jp-note">During play: click / <span class="jp-key">' + buzzKeyName() + '</span> ring in, and move on when the game is waiting · <span class="jp-key">Enter</span> submit a typed response or wager · <span class="jp-key">y</span>/<span class="jp-key">n</span> overrule a judgment (or say “I was wrong” to take back a response ruled right) · <span class="jp-key">Esc</span> or the Pause button freezes everything</p>' +
+            '<p class="jp-note">During play: click / <span class="jp-key">' + buzzKeyName() + '</span> ring in, and move on when the game is waiting · <span class="jp-key">Enter</span> submit a typed response or wager · <span class="jp-key">y</span>/<span class="jp-key">n</span> overrule a judgment (or say “I was wrong” to take back a response ruled right) · <span class="jp-key">Esc</span> or the Pause button freezes everything · <span class="jp-key">F</span> full screen on and off</p>' +
             '<h2>Settings</h2>' + settingsForm() +
             '<div class="jp-setup-actions"><button class="jp-btn jp-start">Start the game</button> <button class="jp-btn jp-secondary jp-scores">High scores</button> <button class="jp-btn jp-secondary jp-cancel">Back to the page</button></div>'
         );
@@ -1715,6 +1808,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         JPClock.resume();
         document.removeEventListener('keydown', onKey, true);
         if (typeof JPEar !== 'undefined') { if (JPEar.setHold) JPEar.setHold(false); JPEar.closeMic(); }
+        exitFullScreen();
         if (U) U.root.style.display = 'none';
     }
 
@@ -1724,7 +1818,82 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     // Money is written "$8,000" — both voice engines read that naturally.
 
     function isChampion(name) {
+        if (youChampion()) return name == YOU;            // you beat the champion's last opponents: the title is yours
         try { return /winnings total/i.test((contestants[name] || { }).info || ''); } catch (e) { return false; }
+    }
+    // Your win streak, from your finished games in the order you played them
+    // (any games, hopping around the archive or not): { n: wins in a row,
+    // total: the money won in them }. Games with nobody to beat neither count nor break it.
+    function yourStreak() {
+        let list = loadScores().filter(function(e) { return entryPlayer(e) == YOU; })
+                               .sort(function(a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+        let n = 0, total = 0;
+        for (let i = list.length - 1; i >= 0; i--) {
+            let e = list[i], opponents = (e.contestants || [ ]).length + (e.others || [ ]).length;
+            if (!opponents && e.contestants) continue;
+            if (!e.won) break;
+            n++; total += Math.max(0, +e.score || 0);
+        }
+        return { n: n, total: total };
+    }
+    // The champion for a new game: you, when you won your last game and play
+    // alone at this keyboard (several people at one keyboard, or online, keep the show's).
+    function pickChampion() {
+        if (online() || humans().length != 1) return null;
+        let sk = yourStreak();
+        return sk.n > 0 ? sk : null;
+    }
+    // A contestant's line from J! Archive: "Jane Doe, a librarian from Austin, Texas (whose 2-day cash winnings total $40,001)".
+    function contestantBio(name) {
+        let info = '';
+        try { info = String((contestants[name] || { }).info || '').replace(/\s+/g, ' ').trim(); } catch (e) { }
+        let m = info.match(/^([^,]+),\s*(.*)$/);
+        let full = m ? m[1].trim() : name, rest = m ? m[2] : '';
+        let win = rest.match(/\(\s*whose\s+([^)]*winnings total[^)]*)\)/i);
+        let what = rest.replace(/\([^)]*\)/g, '').replace(/[\s.,;]+$/, '').trim();
+        return { full: full || name, what: what, winnings: win ? win[1].trim() : '' };
+    }
+    function dayWord(n) { return [ 'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten' ][n] || String(n); }
+    // "Today's contestants": the challengers in podium order, then the returning
+    // champion, the way the show's announcer does it. Skippable as a whole.
+    async function introduceContestants(tok) {
+        let real = realNames(), hs = humans(), lines = [ ];
+        let champ = youChampion() ? YOU : (real.find(function(n) { return isChampion(n); }) || null);
+        let challengers = real.filter(function(n) { return n != champ; });
+        for (let n of challengers) {
+            let b = contestantBio(n);
+            lines.push({ who: n, show: b.what, text: (b.what ? b.what.charAt(0).toUpperCase() + b.what.slice(1) + '... ' : '') + b.full + '.' });
+        }
+        if (!youChampion()) {
+            if (hs.length == 1) lines.push({ who: YOU, show: 'challenger', text: (real.length ? 'And joining them today... you!' : 'Our contestant today... you!') });
+            else lines.push({ who: hs[0], show: 'at the keyboard', text: (real.length ? 'And joining them at the keyboard: ' : 'Our players today: ') + joinNatural(hs) + '.', all: hs });
+        }
+        if (champ == YOU) {
+            let c = G.champ;
+            lines.push({ who: YOU, show: dayWord(c.n) + '-day champion, ' + money(c.total),
+                         text: (lines.length ? 'And our returning champion, ' : 'Our returning champion, ') + 'whose ' + c.n + '-day cash winnings total ' + money(c.total) + '... you!' });
+        } else if (champ) {
+            let b = contestantBio(champ);
+            lines.push({ who: champ, show: 'returning champion' + (b.what ? ', ' + b.what : ''),
+                         text: 'And our returning champion, ' + (b.what ? b.what + (b.winnings ? ', whose ' + b.winnings : '') : (b.winnings ? 'whose ' + b.winnings : '')) + '... ' + b.full + '!' });
+        }
+        if (!lines.length) return;
+        setHeader('Jeopardy!', 'Meet today\'s contestants', '');
+        setHint('Click or press ' + anyKeyHtml() + ' to skip.');
+        let r = await hostSaySkippable('This is Jeopardy! Let\'s meet today\'s contestants.', tok);
+        if (!alive(tok)) return;
+        for (let ln of lines) {
+            if (r.skipped) break;
+            (ln.all || [ ln.who ]).forEach(function(w) { podiumLine(w, esc(ln.show)); });
+            lightPodium(ln.who);
+            if (ln.all) U.podiums.querySelectorAll('.jp-podium').forEach(function(p) { if (ln.all.indexOf(p.dataset.who) >= 0) p.classList.add('jp-lit'); });
+            r = await hostSaySkippable(ln.text, tok);
+            if (!alive(tok)) return;
+            if (!r.skipped) { await sleep(250, tok); if (!alive(tok)) return; }
+        }
+        lightPodium(null);
+        clearPodiumLines();
+        setHint('');
     }
     function heShe(who) { return who == YOU ? 'you' : isHuman(who) ? who : (guessGender(who) == 'f' ? 'she' : 'he'); }
     function himHer(who) { return who == YOU ? 'you' : isHuman(who) ? who : (guessGender(who) == 'f' ? 'her' : 'him'); }
@@ -1766,7 +1935,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     function roundOpeningLine(round) {
         let who = G.control;
         if (round == 'J') {
-            if (who == YOU) return 'You start us off. Pick a clue.';
+            if (who == YOU) return youChampion() ? 'As our returning champion, you start us off. Pick a clue.' : 'You start us off. Pick a clue.';
             return isChampion(who) ? who + ', as our returning champion, you start us off.' : who + ', you start us off.';
         }
         // Double Jeopardy!: the standings, then the trailing player picks first.
@@ -1809,11 +1978,16 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         G.stats = { buzzWins: 0, buzzLost: 0, lockouts: 0, answered: 0, correct: 0, wrong: 0, clues: 0 };
         G.winCue = false;
         if (online()) Object.assign(G.online, { votes: { }, scoresSeq: 0, clueSeq: 0, interludeSeq: 0, calls: [ ], calledVids: { }, lastClueNum: null, pausePending: false, lastCall: false, interlude: null });
-        // The returning champion (leftmost podium on J! Archive) picks first; with no contestants, the first human.
-        G.control = realNames()[0] || humans()[0];
+        // The returning champion picks first: you, on a win streak (first podium);
+        // else the show's (leftmost podium on J! Archive); with no contestants, the first human.
+        G.champ = pickChampion();
+        G.control = G.champ ? YOU : (realNames()[0] || humans()[0]);
+        G.scores = { };
+        for (let n of allPlayers()) G.scores[n] = 0;
         renderPodiums();
         G.round = 'J';
         applyMicHold();                                   // "on for the whole game": open now, close at the end
+        if (S.intro !== false && !online()) { await introduceContestants(tok); if (!alive(tok)) return; }
         await runGame(tok, 'J', false);
     }
 
@@ -2351,7 +2525,10 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             while (next && responded[next.who]) next = info.sequence[++seqIdx] || null;
             setTimer(S.buzzWindowSeconds, 'green');
             let isRebound = Object.keys(responded).length > 0 || Object.keys(out).length > 0;
-            let ev = await race(tok, next, S.buzzWindowSeconds * 1000, function(who) { return !out[who]; }, function(who) { return locked[who] || 0; }, function(who, t) { locked[who] = t; }, ringInMult(info, isRebound));
+            // Playing alone and you've already missed this clue: the contestants still to
+            // respond ring in within a second, so the rest of the clue doesn't drag (John, Nov 13).
+            let hurry = !online() && humans().length == 1 && userOut() ? 1000 : 0;
+            let ev = await race(tok, next, S.buzzWindowSeconds * 1000, function(who) { return !out[who]; }, function(who) { return locked[who] || 0; }, function(who, t) { locked[who] = t; }, ringInMult(info, isRebound), hurry);
             if (!alive(tok)) break;
             clearTimer();
 
@@ -2387,6 +2564,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                     }
                 }
             } else if (ev.type == 'contestant') {
+                (G.ringIns || (G.ringIns = [ ])).push({ t: ev.t, hurry: !!hurry });   // for the tests
                 if (next && !userOut()) G.stats.buzzLost++;
                 JPAudio.play('buzz');
                 if (online() && G.online.localBuzz) setHint('<b>' + esc(ev.who) + '</b> beat you to it.');
@@ -2397,7 +2575,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 await sleep(clamp(gauss(650, 200), 300, 1200), tok);
                 if (!alive(tok)) break;
                 let text = ev.right ? (info.phrase + ' ' + JPJudge.stripHtml(info.abbrev) + '?') : (wrongResponseText(clues[num], ev.who) || '(an incorrect response)');
-                podiumLine(ev.who, '<span class="' + (ev.right ? 'jp-correct' : 'jp-incorrect') + '">' + esc(text) + '</span>');
+                podiumLine(ev.who, '<span class="jp-pending">' + esc(text) + '</span>');     // white until the host rules on it
                 setSub('<span class="jp-who">' + esc(ev.who) + ':</span> ' + esc(text));
                 await csay(ev.who, JPReader.responseToSpeech(text.replace(/^\(|\)$/g, '')), tok);
                 if (!alive(tok)) break;
@@ -2407,6 +2585,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                     adjustScore(ev.who, credit);
                     if (userRec) userRec.othersDelta[ev.who] = credit;
                     setControl(ev.who);
+                    podiumLine(ev.who, '<span class="jp-correct">' + esc(text) + '</span>');
                     setSub('<span class="jp-who">' + esc(ev.who) + ':</span> ' + esc(text) + ' &nbsp; <span class="jp-correct">' + esc(pick(HOST_RIGHT)) + '</span>' + creditNote(credit, info.value));
                     await say(pick(HOST_RIGHT), tok);
                     resolved = true;
@@ -2414,6 +2593,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                     adjustScore(ev.who, -credit);
                     if (userRec) userRec.othersDelta[ev.who] = -credit;
                     markOut(ev.who, true);
+                    podiumLine(ev.who, '<span class="jp-incorrect">' + esc(text) + '</span>');
                     setSub('<span class="jp-who">' + esc(ev.who) + ':</span> ' + esc(text) + ' &nbsp; <span class="jp-incorrect">' + esc(pick(HOST_WRONG)) + '</span>' + creditNote(credit, info.value));
                     await say(pick(HOST_WRONG), tok);
                     if (!alive(tok)) break;
@@ -2458,7 +2638,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
 
     // Wait for the first of: the user's buzz, the next archived contestant's
     // simulated buzz, or the ring-in window closing.
-    function race(tok, contestant, windowMs, userAllowed, getLock, setLock, mult) {
+    // maxMs (optional): the latest the contestant rings in.
+    function race(tok, contestant, windowMs, userAllowed, getLock, setLock, mult, maxMs) {
         if (online()) return raceOnline(tok, contestant, windowMs, userAllowed, getLock, setLock, mult);
         return new Promise(function(resolve) {
             let done = false;
@@ -2471,7 +2652,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 resolve(ev);
             }
             if (contestant) {
-                let t = clamp(reaction(mult), 60, windowMs - 30);
+                let t = clamp(reaction(mult), 60, Math.min(windowMs - 30, maxMs || Infinity));
                 timers.push(JPClock.setTimeout(function() { finish({ type: 'contestant', who: contestant.who, right: contestant.right, t: t }); }, t));
             }
             timers.push(JPClock.setTimeout(function() { finish({ type: 'timeout' }); }, windowMs));
@@ -2810,13 +2991,14 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             let ddWho = clues[info.num].dd_who;
             let right = ddWho ? ((clues[info.num].scores || { })[ddWho] > 0) : false;
             let text = right ? (info.phrase + ' ' + JPJudge.stripHtml(info.abbrev) + '?') : (wrongResponseText(clues[info.num], ddWho || who) || '(an incorrect response)');
-            podiumLine(who, '<span class="' + (right ? 'jp-correct' : 'jp-incorrect') + '">' + esc(text) + '</span>');
+            podiumLine(who, '<span class="jp-pending">' + esc(text) + '</span>');          // white until the host rules on it
             setSub('<span class="jp-who">' + esc(who) + ':</span> ' + esc(text));
             await csay(who, JPReader.responseToSpeech(text.replace(/^\(|\)$/g, '')), tok);
             if (!alive(tok)) return;
             let ddCredit = othersCredit(info, wager);
             (G.cresults || (G.cresults = [ ])).push({ who: who, num: info.num, right: right, value: info.value, dd: true });
             adjustScore(who, right ? ddCredit : -ddCredit);
+            podiumLine(who, '<span class="' + (right ? 'jp-correct' : 'jp-incorrect') + '">' + esc(text) + '</span>');
             setSub('<span class="jp-who">' + esc(who) + ':</span> ' + esc(text) + ' &nbsp; <span class="' + (right ? 'jp-correct' : 'jp-incorrect') + '">' + esc(right ? pick(HOST_RIGHT) : pick(HOST_WRONG)) + '</span>' +
                    (right ? '' : ' &nbsp; <span class="jp-note">Correct response: <em class="correct_response">' + info.correct + '</em></span>') + creditNote(ddCredit, wager));
             let takes = ddCredit ? (right ? ' That takes you to ' : ' That takes you down to ') + money(G.scores[who]) + '.' : ' No change in score on this one.';
@@ -2918,7 +3100,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         await say('You have ' + S.fjSeconds + ' seconds. Good luck.', tok);   // before the music, so the mic doesn't hear it
         if (!alive(tok)) return;
 
-        JPAudio.startLoop('think');
+        if (S.fjMusic != 'off') JPAudio.startLoop('think', { seconds: S.fjSeconds });
         if (online()) {
             // Everyone responds at once, on their own machine; the responses come over the channel and are judged alike everywhere.
             let me = G.online.me;
@@ -2985,11 +3167,12 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             await say(intro, tok);
             if (!alive(tok)) return;
             setSub('<span class="jp-who">' + esc(who) + ' wrote:</span> ' + (resp ? esc(resp) : '<i>(nothing)</i>'));
-            podiumLine(who, '<span class="' + (right ? 'jp-correct' : 'jp-incorrect') + '">' + (resp ? esc(resp) : '(nothing)') + '</span>');
+            podiumLine(who, '<span class="jp-pending">' + (resp ? esc(resp) : '(nothing)') + '</span>');     // white until "Correct!" / "Sorry, no."
             await say((who == YOU ? 'You wrote: ' : heShe(who).charAt(0).toUpperCase() + heShe(who).slice(1) + ' wrote: ') + (resp ? JPReader.responseToSpeech(resp) : 'nothing.'), tok);
             if (!alive(tok)) return;
             await pause(600, tok);
             if (!alive(tok)) return;
+            podiumLine(who, '<span class="' + (right ? 'jp-correct' : 'jp-incorrect') + '">' + (resp ? esc(resp) : '(nothing)') + '</span>');
             setSub('<span class="jp-who">' + esc(who) + ' wrote:</span> ' + (resp ? esc(resp) : '<i>(nothing)</i>') + ' &nbsp; <span class="' + (right ? 'jp-correct' : 'jp-incorrect') + '">' + (right ? 'Correct!' : 'Sorry, no.') + '</span> &nbsp; wager ' + money(wager) +
                    (why ? '<div class="jp-clue-why">' + esc(why) + '</div>' : ''));
             if (isYou && right && (!online() || isMe(who))) JPAudio.play('fjright');   // the chime, for someone at this keyboard

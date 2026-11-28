@@ -6,7 +6,9 @@
 // script talks to it through background.js:
 //
 //   { op: 'caps' }                       -> what this machine can do, and whether the model is cached
-//   { op: 'load', device }               -> download (first time) and load the model; progress events stream back
+//   { op: 'load', device, dtype?, check? } -> download (first time) and load the model; progress events stream back.
+//                                           check (WebGPU only): compare the GPU's voice with the CPU's once per GPU;
+//                                           if it is garbled, answer { ok: false, badVoice: true, fallbackDtype }
 //   { op: 'unload' }                     -> free the model
 //   { op: 'generate', text, voice, speed } -> 16-bit PCM audio, base64, plus the sample rate
 //   { op: 'voices' }                     -> the voice list
@@ -17,6 +19,7 @@
 
 import { KokoroTTS, env } from '../vendor/kokoro.web.js';
 import { earCaps, earLoad, earUnload, earTranscribe, earSelfTest } from './ear.js';
+import { CHECK_TEXT, gpuKey, remembered, remember, compare } from './voicecheck.js';
 
 const MODEL_ID = 'onnx-community/Kokoro-82M-v1.0-ONNX';
 const HF_BASE = 'https://huggingface.co/' + MODEL_ID + '/resolve/main/';
@@ -56,12 +59,38 @@ function dtypeFor(device) { return device == 'webgpu' ? 'fp32' : 'q8'; }
 function modelFile(dtype) { return dtype == 'fp32' ? 'onnx/model.onnx' : dtype == 'fp16' ? 'onnx/model_fp16.onnx' : 'onnx/model_quantized.onnx'; }
 const SIZES = { fp32: 326, fp16: 163, q8: 92 };
 
-async function webgpuAvailable() {
+// Which graphics processor WebGPU would use (null when there is none).
+async function webgpuInfo() {
     try {
-        if (!navigator.gpu) return false;
+        if (!navigator.gpu) return null;
         let adapter = await navigator.gpu.requestAdapter();
-        return !!adapter;
-    } catch (e) { return false; }
+        if (!adapter) return null;
+        let i = adapter.info || (adapter.requestAdapterInfo ? await adapter.requestAdapterInfo() : null) || { };
+        return { vendor: (i.vendor || '').toLowerCase(), architecture: (i.architecture || '').toLowerCase(), description: i.description || '' };
+    } catch (e) { return null; }
+}
+
+// The GPU's voice against the CPU's, on the same line and the same model file (already on disk).
+async function webgpuVoiceCheck(gpuTts, dtype, tabId) {
+    let gpu = await webgpuInfo(), key = gpuKey(gpu);
+    let known = remembered(key);
+    if (known) return known;
+    report(tabId, { event: 'progress', status: 'checking', file: '', loaded: 0, total: 0 });
+    let ref = null, verdict;
+    try {
+        let a = await gpuTts.generate(CHECK_TEXT, { voice: 'am_michael', speed: 1 });
+        ref = await KokoroTTS.from_pretrained(MODEL_ID, { dtype: dtype, device: 'wasm' });
+        let b = await ref.generate(CHECK_TEXT, { voice: 'am_michael', speed: 1 });
+        verdict = compare(a.audio, b.audio, a.sampling_rate);
+    } catch (e) {
+        // The check itself could not run (memory, say): don't block the voice, and try again next load.
+        return { ok: true, worstDb: null, why: 'check did not run: ' + ((e && e.message) || e) };
+    } finally {
+        if (ref) { try { await ref.model.dispose(); } catch (e) { } }
+    }
+    verdict.gpu = gpu; verdict.at = new Date().toISOString();
+    remember(key, verdict);
+    return verdict;
 }
 
 // transformers.js keeps downloaded files in the Cache API under this name.
@@ -86,8 +115,10 @@ async function cachedModels() {
 
 async function caps() {
     let cached = await cachedModels();
+    let gpu = await webgpuInfo();
     return {
-        webgpu: await webgpuAvailable(),
+        webgpu: !!gpu,
+        gpu: gpu,
         deviceMemory: navigator.deviceMemory || null,
         cores: navigator.hardwareConcurrency || null,
         crossOriginIsolated: !!self.crossOriginIsolated,
@@ -127,6 +158,17 @@ async function load(opts, tabId) {
                 env.backends = env.backends || { };
             }
             tts = await KokoroTTS.from_pretrained(MODEL_ID, { dtype: dtype, device: device, progress_callback: cb });
+            if (device == 'webgpu' && opts.check) {
+                let v = await webgpuVoiceCheck(tts, dtype, tabId);
+                if (!v.ok) {
+                    try { await tts.model.dispose(); } catch (e) { }
+                    tts = null;
+                    let have = await cachedModels();
+                    let msg = 'the graphics processor garbled the voice (' + v.why + ')';
+                    // The CPU runs the build already on disk, so nothing new downloads.
+                    return { ok: false, badVoice: true, error: msg, worstDb: v.worstDb, device: device, dtype: dtype, fallbackDtype: have.q8 ? 'q8' : dtype };
+                }
+            }
             current = { device: device, dtype: dtype };
             // Warm up (the first generation compiles shaders / JITs).
             try { await tts.generate('Ready.', { voice: 'am_michael', speed: 1 }); } catch (e) { }

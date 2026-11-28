@@ -68,15 +68,21 @@ var JPNeural = (function() {
         return voicesCache;
     }
 
-    // Download (first time) and load the model. device: 'webgpu' | 'wasm'.
-    async function load(device) {
-        state.loading = true; state.error = null; state.progress = null; emit('loading');
+    // Download (first time) and load the model. device: 'webgpu' | 'wasm'; dtype optional (the engine
+    // picks); opts.check: on WebGPU, compare its voice with the CPU's once and fall back if it is garbled.
+    async function load(device, dtype, opts) {
+        state.loading = true; state.error = null; state.progress = null; state.note = null; emit('loading');
         try {
-            let r = await rpc('load', { device: device });
+            let req = { device: device };
+            if (dtype) req.dtype = dtype;
+            if (opts && opts.check) req.check = true;
+            let r = await rpc('load', req);
             if (!r.ok && device == 'webgpu') {
-                // Drivers vary; fall back to the CPU build.
+                // Drivers vary, and some GPUs garble the voice; fall back to the CPU build
+                // (the build already on disk when there is one, so nothing new downloads).
+                if (r.badVoice) state.note = 'The graphics processor garbled the voice on this computer, so it runs on the CPU.';
                 emit('fallback');
-                r = await rpc('load', { device: 'wasm' });
+                r = await rpc('load', r.fallbackDtype ? { device: 'wasm', dtype: r.fallbackDtype } : { device: 'wasm' });
             }
             if (!r.ok) throw new Error(r.error || 'could not load the voice');
             state.loaded = true; state.loading = false; state.device = r.device; state.dtype = r.dtype;

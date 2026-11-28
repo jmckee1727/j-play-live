@@ -5,7 +5,10 @@
 // contestants), SWEEP=1 (always right, picks in order: runs categories; the success cues
 // must fire), EDIT=1 (edit results from the pause menu), CASCADE=1 (mark a miss right:
 // the contestants who followed give their money back), CONTROL=1 (control follows a
-// "y" during the pick), CONCEDE=1 ("Mark me wrong" during the pick), REWIND=1, REWINDFJ=1, PAUSE=1, MEDIA=none|half|full.
+// "y" during the pick), CONCEDE=1 ("Mark me wrong" during the pick), REWIND=1, REWINDFJ=1, PAUSE=1, MEDIA=none|half|full,
+// CHAMP=1 (you won your last two games, other games: you're the returning champion at the first
+// podium), NOINTRO=1 (no contestant introductions), EASY=1 (the Easy difficulty: after your miss,
+// playing alone, the contestants still ring in within a second).
 // Needs test/fixtures/game9537.html (test/fetch_fixture.sh).
 const { JSDOM, VirtualConsole } = require('jsdom');
 const fs = require('fs');
@@ -51,10 +54,17 @@ w.navigator.mediaDevices = undefined;
 
 // Settings before the scripts load.
 w.localStorage.setItem('jpLiveSettings', JSON.stringify({
-  voiceEngine: 'system', earEngine: 'chrome', readCategories: false, sfx: true, contestantVoices: false, micMode: 'always', answerMode: 'speech', difficulty: 'custom', customMedian: 700, customSpread: 0.4,
+  voiceEngine: 'system', earEngine: 'chrome', readCategories: false, sfx: true, contestantVoices: false, micMode: 'always', answerMode: 'speech', difficulty: process.env.EASY ? 'easy' : 'custom', customMedian: 700, customSpread: 0.4,
   answerSeconds: 2, buzzWindowSeconds: 1.2, lockoutMs: 150, ddAnswerSeconds: 2, fjSeconds: 2, autoAdvanceMs: 120, mediaCredit: process.env.MEDIA || 'none', settingsVersion: 6, onboardedVoice: true, voicePick: false,
   playerCount: MULTI || 1, players: [ { name: 'Ann', key: ' ' }, { name: 'Bob', key: 'a' }, { name: 'Cy', key: 'l' } ], mousePlayer: MULTI ? 1 : 0, contestantsOn: !process.env.NOCONT,
+  intro: !process.env.NOINTRO,
 }));
+// CHAMP: a lost game, then two won games elsewhere in the archive (played in that order): a 2-day champion with $33,000.
+if (process.env.CHAMP) w.localStorage.setItem('jpLiveScores', JSON.stringify([
+  { seed: 1, id: 's1', date: '2026-11-01T20:00:00.000Z', game: 'Show #9001', gameId: '9100', score: 4000, won: false, contestants: [ { name: 'A', score: 9000 } ], others: [ ] },
+  { seed: 1, id: 's2', date: '2026-11-02T20:00:00.000Z', game: 'Show #8000', gameId: '8000', score: 21000, won: true, contestants: [ { name: 'B', score: 9000 } ], others: [ ] },
+  { seed: 1, id: 's3', date: '2026-11-03T20:00:00.000Z', game: 'Show #9300', gameId: '9300', score: 12000, won: true, contestants: [ { name: 'C', score: 9000 } ], others: [ ] },
+]));
 w.addEventListener('error', e => errors.push('window.error: ' + (e.error && e.error.stack || e.message)));
 process.on('unhandledRejection', r => errors.push('unhandledRejection: ' + (r && r.stack || r)));
 
@@ -274,6 +284,30 @@ if (process.env.CONCEDE) {
     for (const [ph, want] of phrases) if (w.jpLiveDebug.concedePhrase(ph) !== want) errors.push('concede phrase ' + JSON.stringify(ph) + ' -> ' + !want);
   }, 150);
 }
+// A response under a podium turns green or red only with the host's ruling on the clue strip, never before.
+let earlyColors = [], colorChecks = 0;
+const colorWatch = new w.MutationObserver(() => {
+  for (const pl of doc.querySelectorAll('.jp-podium .jp-pline')) {
+    const c = pl.querySelector('.jp-correct, .jp-incorrect');
+    const txt = pl.textContent;
+    if (!c || pl.dataset.seen === txt + '|' + c.className) continue;
+    pl.dataset.seen = txt + '|' + c.className;
+    if (/Ran the category/.test(txt)) continue;
+    colorChecks++;
+    const sub = doc.querySelector('.jp-clue-sub');
+    if (sub && !sub.querySelector('.jp-correct, .jp-incorrect')) earlyColors.push(JSON.stringify(txt.trim()) + ' colored while the strip said ' + JSON.stringify(sub.textContent.trim().slice(0, 80)));
+  }
+});
+colorWatch.observe(doc.body, { childList: true, subtree: true, characterData: true });
+// The air date sits in the middle of the top bar during play, and steps aside whenever the bar shows a category or the game's title.
+let dateShown = 0, dateBad = [];
+const dateWatch = setInterval(() => {
+  const d = doc.querySelector('.jp-top .jp-date'), cat = doc.querySelector('.jp-top .jp-cat');
+  if (!d || !cat) return;
+  if (cat.textContent && !d.hidden) dateBad.push('date shown over ' + JSON.stringify(cat.textContent.slice(0, 40)));
+  if (!cat.textContent && /^(Board|Jeopardy|Double)/.test(doc.querySelector('.jp-top .jp-round').textContent) && (d.hidden || !/2026/.test(d.textContent) || !/September/.test(d.textContent) || !/18/.test(d.textContent))) dateBad.push('date missing in play: ' + JSON.stringify(d.textContent));
+  if (!d.hidden && d.textContent) dateShown++;
+}, 120);
 let lastRound = '';
 const scoreLog = setInterval(() => { const st = w.jpLiveDebug && w.jpLiveDebug.state; if (!st) return; if (st.round !== lastRound) { lastRound = st.round; console.log('round', st.round, 'scores', JSON.stringify(st.scores)); } }, 100);
 // Media clues: the contestants' money moves only as the setting allows.
@@ -294,7 +328,7 @@ const mediaWatch = setInterval(() => {
 const poll = setInterval(() => { if (doc.querySelector('.jp-again') || Date.now() - t0 > 240000) finish(); }, 200);
 
 function finish() {
-  clearInterval(poll); clearInterval(enterTimer); clearInterval(scoreLog); clearInterval(mediaWatch); mo.disconnect();
+  clearInterval(poll); clearInterval(enterTimer); clearInterval(scoreLog); clearInterval(mediaWatch); clearInterval(dateWatch); mo.disconnect();
   const st = (w.jpLiveDebug && w.jpLiveDebug.state) || { scores: {}, stats: {}, played: {}, results: [], humans: ['You'] };
   console.log('media clues played:', mediaClues, '· contestant money moved wrongly on them:', mediaMoved.length, mediaMoved.slice(0, 3));
   if (mediaMoved.length) errors.push('contestant money moved on a media clue: ' + mediaMoved.join('; '));
@@ -304,7 +338,32 @@ function finish() {
   console.log('clues played:', Object.keys(st.played).length, 'round:', st.round);
   console.log('bot:', JSON.stringify(stats), 'utterances:', spoken.length, 'recognizer starts:', srStarts);
   console.log('final panel:', (doc.querySelector('.jp-panel') || { textContent: '' }).textContent.replace(/\s+/g, ' ').slice(0, 240));
-  const saved = JSON.parse(w.localStorage.getItem('jpLiveScores') || '[]');
+  const saved = JSON.parse(w.localStorage.getItem('jpLiveScores') || '[]').filter(e => !e.seed);
+  // Contestants ringing in after your miss (playing alone): within a second; other ring-ins as before.
+  const rings = st.ringIns || [];
+  const hurried = rings.filter(r => r.hurry), normal = rings.filter(r => !r.hurry);
+  console.log('ring-ins:', normal.length, 'normal (max', Math.max(0, ...normal.map(r => r.t)).toFixed(0), 'ms) ·', hurried.length, 'after your miss (max', Math.max(0, ...hurried.map(r => r.t)).toFixed(0), 'ms)');
+  if (hurried.some(r => r.t > 1000)) errors.push('a contestant took over a second after your miss: ' + hurried.map(r => r.t.toFixed(0)).join(','));
+  if (MULTI && hurried.length) errors.push('ring-ins hurried in a multiplayer game');
+  if (!MULTI && !SWEEP && !hurried.length) errors.push('no contestant rang in after a miss of yours (the hurry went untested)');
+  if (process.env.EASY && !normal.some(r => r.t > 1000)) errors.push('on Easy, no ordinary ring-in took over a second (did everything get hurried?)');
+  // The contestant introductions, the seating and who starts.
+  const seats = [...doc.querySelectorAll('.jp-podium')].map(p => p.dataset.who);
+  const iMeet = spoken.findIndex(t => /meet today's contestants/i.test(t));
+  const iOpen = spoken.findIndex(t => /start us off/i.test(t));
+  console.log('seats:', seats.join(' | '));
+  console.log('intro:', iMeet < 0 ? '(none)' : JSON.stringify(spoken.slice(iMeet, iOpen > iMeet ? iOpen : iMeet + 6)));
+  console.log('opening:', iOpen < 0 ? '(none)' : spoken[iOpen]);
+  if (process.env.NOINTRO ? iMeet >= 0 : (iMeet < 0 && !MULTI && !process.env.NOCONT)) errors.push('introductions ' + (process.env.NOINTRO ? 'played though switched off' : 'missing'));
+  if (process.env.CHAMP && !MULTI) {   // several people at one keyboard keep the show's champion
+    if (seats[0] != 'You' || (!process.env.NOCONT && seats[1] != 'Mark')) errors.push('champion seating: ' + seats.join(','));
+    if (!/returning champion, you start/i.test(spoken[iOpen] || '')) errors.push('the champion (you) did not start: ' + spoken[iOpen]);
+    if (!process.env.NOINTRO && !spoken.some(t => /returning champion, whose 2-day cash winnings total \$33,000/.test(t))) errors.push('no champion introduction for you');
+    if (!process.env.NOINTRO && spoken.some(t => /whose 1-day cash winnings/.test(t))) errors.push("the show's champion was introduced as champion");
+  } else if (!MULTI && !process.env.NOCONT) {
+    if (seats[0] != 'Mark' || seats[seats.length - 1] != 'You') errors.push('seating: ' + seats.join(','));
+    if (!process.env.NOINTRO && !spoken.some(t => /returning champion, an executive communications lead from Northglenn, Colorado, whose 1-day cash winnings total \$20,800\.\.\. Mark Ramirez/.test(t))) errors.push("no champion introduction for the show's champion");
+  }
   const humans = st.humans || ['You'];
   console.log('saved entries:', saved.length, saved.map(e => (e.player || 'You') + ' $' + e.score + (e.won ? ' won' : '') + ' coryat ' + e.coryat + ' ' + e.correct + '/' + e.answered).join(' | '));
   if (saved.length != humans.length) errors.push('expected ' + humans.length + ' saved entries, got ' + saved.length);
@@ -346,6 +405,11 @@ function finish() {
     Object.assign(G, keep);
     console.log('online concede rules checked');
   }
+  console.log('podium colors checked:', colorChecks, '· colored before the ruling:', earlyColors.length);
+  if (earlyColors.length) errors.push('podium colored before the ruling: ' + earlyColors.slice(0, 3).join('; '));
+  console.log('air date in the top bar:', dateShown ? JSON.stringify(doc.querySelector('.jp-top .jp-date').textContent || '(hidden now)') + ' seen ' + dateShown + ' times' : 'never', '· problems:', dateBad.length);
+  if (!dateShown) errors.push('the air date never showed in the top bar');
+  if (dateBad.length) errors.push('air date: ' + Array.from(new Set(dateBad)).slice(0, 3).join('; '));
   console.log('ERRORS:', errors.length);
   errors.slice(0, 10).forEach(e => console.log('  ', e.split('\n').slice(0, 4).join(' | ')));
   if (!doc.querySelector('.jp-again')) console.log('DID NOT REACH THE END. stage:', (doc.querySelector('.jp-stage') || {}).textContent, '| hint:', (doc.querySelector('.jp-hint') || {}).textContent);

@@ -1134,6 +1134,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
               '<button class="jp-btn jp-neural-download" style="padding:3px 10px;font-size:0.9em;display:none">Download the studio voice</button> ' +
               '<select data-s="neuralVoice" style="min-width:14em">' + neuralOpts + '</select> ' +
               '<button class="jp-btn jp-secondary jp-neural-test" style="padding:3px 10px;font-size:0.9em">Test</button></div>' +
+              '<div style="margin-top:4px">Run on <select data-s="neuralDevice" style="min-width:12em">' +
+                [['auto', 'Automatic'], ['webgpu', 'Graphics processor'], ['wasm', 'CPU']].map(function(o) { return '<option value="' + o[0] + '"' + ((S.neuralDevice || 'auto') == o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
+              '</select> <span class="jp-note">If the voice ever sounds garbled, muffled or underwater, choose CPU.</span></div>' +
             '</div>' +
             '<label><input type="radio" name="jp-engine" value="system"' + (S.voiceEngine != 'neural' ? ' checked' : '') + '> <b>System voice</b> <span class="jp-note">— the voices built into this computer</span></label>' +
             '<div style="margin:4px 0 0 24px"><select data-s="hostVoice">' + vopts + '</select> <button class="jp-btn jp-secondary jp-voice-test" style="padding:3px 10px;font-size:0.9em">Test</button>' +
@@ -1175,6 +1178,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (st.loading) {
             let p = st.progress, c = earCaps, sz = S.earSize || 'base';
             let fromDisk = c && c.cached && c.cached[sz] && (c.cached[sz].webgpu || c.cached[sz].wasm);
+            if (p && p.status == 'checking') return 'Checking that the graphics processor\'s voice sounds right (once per computer)…';
             if (p && p.total) return (fromDisk ? 'Loading… ' : 'Downloading… ') + fmtMB(p.loaded) + ' of ' + fmtMB(p.total);
             return 'Preparing the studio ear…';
         }
@@ -1256,10 +1260,11 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (st.loading) {
             let p = st.progress;
             let c = neuralCaps, fromDisk = c && c.cached && (c.cached.fp32 || c.cached.q8 || c.cached.fp16);
+            if (p && p.status == 'checking') return 'Checking that the graphics processor\'s voice sounds right (once per computer)…';
             if (p && p.total) return (fromDisk ? 'Loading… ' : 'Downloading… ') + fmtMB(p.loaded) + ' of ' + fmtMB(p.total) + (p.file ? ' (' + p.file.replace(/^.*\//, '') + ')' : '');
             return 'Preparing the studio voice…';
         }
-        if (st.loaded) return 'Ready — running on ' + (st.device == 'webgpu' ? 'the graphics processor (WebGPU)' : 'the CPU (WebAssembly)') + '.';
+        if (st.loaded) return 'Ready — running on ' + (st.device == 'webgpu' ? 'the graphics processor (WebGPU' + (gpuName(neuralCaps) ? ', ' + gpuName(neuralCaps) : '') + ')' : 'the CPU (WebAssembly)') + '.' + (st.note ? ' ' + st.note : '');
         if (st.error) return 'Problem: ' + st.error;
         let c = neuralCaps;
         if (!c) return 'Not set up yet. Click "Check my computer" to see if it can run the studio voice.';
@@ -1341,14 +1346,35 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (S.neuralDevice == 'webgpu' || S.neuralDevice == 'wasm') return S.neuralDevice;
         return neuralCaps && neuralCaps.webgpu ? 'webgpu' : 'wasm';
     }
+    // On Automatic, the engine checks the graphics processor's voice against the CPU's once per GPU
+    // and uses the CPU if they differ (some GPUs garble Kokoro on WebGPU with no error).
+    function neuralLoad(dev, dtype) {
+        return JPNeural.load(dev, dtype, { check: (S.neuralDevice || 'auto') == 'auto' });
+    }
+    function gpuName(c) {
+        let g = c && c.gpu;
+        if (!g || !g.vendor) return '';
+        return (g.vendor.charAt(0).toUpperCase() + g.vendor.slice(1) + (g.architecture ? ' ' + g.architecture : '')).trim();
+    }
 
     async function neuralDownload(panel) {
         try {
             if (!neuralCaps) neuralCaps = await JPNeural.caps();
-            await JPNeural.load(preferredDevice());
+            await neuralLoad(preferredDevice());
             S.voiceEngine = 'neural'; saveSettings();
             let r = panel.querySelector('input[name="jp-engine"][value="neural"]'); if (r) r.checked = true;
         } catch (e) { /* state.error is set; the status line shows it */ }
+        try { neuralCaps = await JPNeural.caps(); } catch (e) { }
+        refreshNeuralUI(panel);
+    }
+
+    // "Run on" changed while the voice is loaded: load it again on the chosen processor.
+    async function neuralReload(panel) {
+        try {
+            neuralCaps = await JPNeural.caps();
+            let dev = preferredDevice(), c = neuralCaps.cached || { };
+            if (JPNeural.state.device != dev || dev == 'webgpu') await neuralLoad(dev, dev == 'wasm' && c.fp32 && !c.q8 ? 'fp32' : undefined);
+        } catch (e) { }
         try { neuralCaps = await JPNeural.caps(); } catch (e) { }
         refreshNeuralUI(panel);
     }
@@ -1366,7 +1392,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             if (neuralCaps.loaded || has) {
                 let dev = preferredDevice();
                 if (has && !neuralCaps.cached.fp32 && dev == 'webgpu') dev = 'wasm';   // only the q8 build is on disk
-                await JPNeural.load(dev);
+                // On the CPU with only the GPU build on disk, run that build rather than download another mid-game.
+                let dtype = dev == 'wasm' && neuralCaps.cached.fp32 && !neuralCaps.cached.q8 ? 'fp32' : undefined;
+                await neuralLoad(dev, dtype);
                 prefetchHostLines();
             }
         } catch (e) { }
@@ -1474,6 +1502,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
 
                 if (key == 'sfx') JPAudio.setEnabled(S.sfx);
                 if (key == 'hostVoice' || key == 'neuralVoice') setupVoices();
+                if (key == 'neuralDevice' && neuralAvailableHere() && JPNeural.state.loaded) neuralReload(panel);
                 if (key == 'earSize') refreshEarUI(panel);
                 if (key == 'micMode') { S.answerMode = S.micMode == 'off' ? 'typed' : 'speech'; applyMicHold(); }
                 saveSettings();

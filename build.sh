@@ -11,6 +11,7 @@ zip -q -r "$OUT" \
     manifest.json background.js \
     played.js archive.js clock.js audio.js judge.js wagers.js interpret.js reader.js names.js neural.js ear.js online.js live.js \
     played.css live.css stylecontent.css \
+    board.html board.css board.js board-page.js boards/starter-general.json \
     icons/16.png icons/32.png icons/48.png icons/128.png \
     offscreen/tts.html offscreen/tts.js offscreen/voicecheck.js offscreen/ear.js \
     vendor/supabase.js vendor/LICENSE-supabase-js.txt vendor/kokoro.web.js vendor/transformers.min.js vendor/ort-wasm-simd-threaded.jsep.mjs vendor/ort-wasm-simd-threaded.jsep.wasm \

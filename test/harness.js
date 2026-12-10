@@ -14,14 +14,17 @@ const { JSDOM, VirtualConsole } = require('jsdom');
 const fs = require('fs');
 const path = require('path');
 const EXT = path.resolve(__dirname, '..');
-const html = fs.readFileSync(path.join(__dirname, 'fixtures', 'game9537.html'), 'utf8');
+// BOARD=boards/x.json: play an original board (board.js writes the page) instead of the archive's.
+const BOARD = process.env.BOARD ? JSON.parse(fs.readFileSync(path.resolve(EXT, process.env.BOARD), 'utf8')) : null;
+const html = BOARD ? '<!DOCTYPE html><html><head><title>Original board</title></head><body><div id="content"></div></body></html>'
+                   : fs.readFileSync(path.join(__dirname, 'fixtures', 'game9537.html'), 'utf8');
 const errors = [];
 const vc = new VirtualConsole();
 vc.on('jsdomError', e => { if (!/Could not load|not implemented/i.test(e.message || '')) errors.push('jsdomError: ' + (e.message || e)); });
 vc.on('error', (...a) => { errors.push('console.error: ' + a.join(' ')); });
 vc.on('warn', () => {});
 vc.on('log', (...a) => { if (process.env.VERBOSE) console.log('[page]', ...a); });
-const dom = new JSDOM(html, { url: 'https://j-archive.com/showgame.php?game_id=9537', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: vc });
+const dom = new JSDOM(html, { url: BOARD ? 'chrome-extension://test/board.html' : 'https://j-archive.com/showgame.php?game_id=9537', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: vc });
 const w = dom.window, doc = w.document;
 const MULTI = +process.env.MULTI || 0;
 const SWEEP = !!process.env.SWEEP;
@@ -69,7 +72,11 @@ w.addEventListener('error', e => errors.push('window.error: ' + (e.error && e.er
 process.on('unhandledRejection', r => errors.push('unhandledRejection: ' + (r && r.stack || r)));
 
 // ---- load the extension scripts in order (one global scope, like a content-script world)
-for (const f of ['played.js', 'archive.js', 'clock.js', 'audio.js', 'judge.js', 'wagers.js', 'interpret.js', 'reader.js', 'names.js', 'neural.js', 'ear.js', 'live.js']) {
+if (BOARD) {
+  try { w.eval(fs.readFileSync(path.join(EXT, 'board.js'), 'utf8')); w.JPBoard.render(BOARD, doc); }
+  catch (e) { errors.push('board: ' + e.stack); }
+}
+for (const f of [BOARD ? null : 'played.js', 'archive.js', 'clock.js', 'audio.js', 'judge.js', 'wagers.js', 'interpret.js', 'reader.js', 'names.js', 'neural.js', 'ear.js', 'live.js'].filter(Boolean)) {
   try { w.eval(fs.readFileSync(path.join(EXT, f), 'utf8')); }
   catch (e) { errors.push('load ' + f + ': ' + e.stack); }
 }
@@ -305,7 +312,7 @@ const dateWatch = setInterval(() => {
   const d = doc.querySelector('.jp-top .jp-date'), cat = doc.querySelector('.jp-top .jp-cat');
   if (!d || !cat) return;
   if (cat.textContent && !d.hidden) dateBad.push('date shown over ' + JSON.stringify(cat.textContent.slice(0, 40)));
-  if (!cat.textContent && /^(Board|Jeopardy|Double)/.test(doc.querySelector('.jp-top .jp-round').textContent) && (d.hidden || !/2026/.test(d.textContent) || !/September/.test(d.textContent) || !/18/.test(d.textContent))) dateBad.push('date missing in play: ' + JSON.stringify(d.textContent));
+  if (!BOARD && !cat.textContent && /^(Board|Jeopardy|Double)/.test(doc.querySelector('.jp-top .jp-round').textContent) && (d.hidden || !/2026/.test(d.textContent) || !/September/.test(d.textContent) || !/18/.test(d.textContent))) dateBad.push('date missing in play: ' + JSON.stringify(d.textContent));
   if (!d.hidden && d.textContent) dateShown++;
 }, 120);
 let lastRound = '';
@@ -345,7 +352,7 @@ function finish() {
   console.log('ring-ins:', normal.length, 'normal (max', Math.max(0, ...normal.map(r => r.t)).toFixed(0), 'ms) ·', hurried.length, 'after your miss (max', Math.max(0, ...hurried.map(r => r.t)).toFixed(0), 'ms)');
   if (hurried.some(r => r.t > 1000)) errors.push('a contestant took over a second after your miss: ' + hurried.map(r => r.t.toFixed(0)).join(','));
   if (MULTI && hurried.length) errors.push('ring-ins hurried in a multiplayer game');
-  if (!MULTI && !SWEEP && !hurried.length) errors.push('no contestant rang in after a miss of yours (the hurry went untested)');
+  if (!MULTI && !SWEEP && !BOARD && !hurried.length) errors.push('no contestant rang in after a miss of yours (the hurry went untested)');
   if (process.env.EASY && !normal.some(r => r.t > 1000)) errors.push('on Easy, no ordinary ring-in took over a second (did everything get hurried?)');
   // The contestant introductions, the seating and who starts.
   const seats = [...doc.querySelectorAll('.jp-podium')].map(p => p.dataset.who);
@@ -354,13 +361,13 @@ function finish() {
   console.log('seats:', seats.join(' | '));
   console.log('intro:', iMeet < 0 ? '(none)' : JSON.stringify(spoken.slice(iMeet, iOpen > iMeet ? iOpen : iMeet + 6)));
   console.log('opening:', iOpen < 0 ? '(none)' : spoken[iOpen]);
-  if (process.env.NOINTRO ? iMeet >= 0 : (iMeet < 0 && !MULTI && !process.env.NOCONT)) errors.push('introductions ' + (process.env.NOINTRO ? 'played though switched off' : 'missing'));
+  if (process.env.NOINTRO ? iMeet >= 0 : (iMeet < 0 && !MULTI && !process.env.NOCONT && !BOARD)) errors.push('introductions ' + (process.env.NOINTRO ? 'played though switched off' : 'missing'));
   if (process.env.CHAMP && !MULTI) {   // several people at one keyboard keep the show's champion
     if (seats[0] != 'You' || (!process.env.NOCONT && seats[1] != 'Mark')) errors.push('champion seating: ' + seats.join(','));
     if (!/returning champion, you start/i.test(spoken[iOpen] || '')) errors.push('the champion (you) did not start: ' + spoken[iOpen]);
     if (!process.env.NOINTRO && !spoken.some(t => /returning champion, whose 2-day cash winnings total \$33,000/.test(t))) errors.push('no champion introduction for you');
     if (!process.env.NOINTRO && spoken.some(t => /whose 1-day cash winnings/.test(t))) errors.push("the show's champion was introduced as champion");
-  } else if (!MULTI && !process.env.NOCONT) {
+  } else if (!MULTI && !process.env.NOCONT && !BOARD) {
     if (seats[0] != 'Mark' || seats[seats.length - 1] != 'You') errors.push('seating: ' + seats.join(','));
     if (!process.env.NOINTRO && !spoken.some(t => /returning champion, an executive communications lead from Northglenn, Colorado, whose 1-day cash winnings total \$20,800\.\.\. Mark Ramirez/.test(t))) errors.push("no champion introduction for the show's champion");
   }
@@ -370,7 +377,7 @@ function finish() {
   for (const hm of humans) { const e = saved.find(x => (x.player || 'You') == hm); if (!e) errors.push('no saved entry for ' + hm); else if (e.score !== st.scores[hm]) errors.push('saved score for ' + hm + ' ' + e.score + ' != ' + st.scores[hm]); }
   if (MULTI > 1) { const by = {}; for (const r of st.results) by[r.who || 'You'] = (by[r.who || 'You'] || 0) + 1; if (Object.keys(by).length < 2) errors.push('only one human ever responded: ' + JSON.stringify(by)); }
   const played = { games: store.jpLivePlayed || null, last: store.jpLiveLast || null };   // the extension's storage (the stub above)
-  if (!played.games || !played.games['9537'] || !played.last || played.last.id != '9537') errors.push('the played-games record was not written: ' + JSON.stringify(played).slice(0, 200));
+  if (!BOARD && (!played.games || !played.games['9537'] || !played.last || played.last.id != '9537')) errors.push('the played-games record was not written: ' + JSON.stringify(played).slice(0, 200));
   const dyn = doc.querySelector('.jp-dyn'); if (!dyn) errors.push('no game dynamics table'); else if (dyn.querySelectorAll('tr').length != Object.keys(st.scores).length + 1) errors.push('dynamics rows ' + dyn.querySelectorAll('tr').length + ' for ' + Object.keys(st.scores).length + ' players');
   // The correct response stays hidden after a miss while others can still ring in (several humans), and shows at the clue's end.
   const sweeps = Object.values(st.hstats || {}).reduce((a, h) => a + (h.sweeps || 0), 0);
@@ -408,7 +415,18 @@ function finish() {
   console.log('podium colors checked:', colorChecks, '· colored before the ruling:', earlyColors.length);
   if (earlyColors.length) errors.push('podium colored before the ruling: ' + earlyColors.slice(0, 3).join('; '));
   console.log('air date in the top bar:', dateShown ? JSON.stringify(doc.querySelector('.jp-top .jp-date').textContent || '(hidden now)') + ' seen ' + dateShown + ' times' : 'never', '· problems:', dateBad.length);
-  if (!dateShown) errors.push('the air date never showed in the top bar');
+  if (!dateShown && !BOARD) errors.push('the air date never showed in the top bar');
+  if (BOARD) {
+    // An original board: only the people playing are on the podiums, every clue of the board can be played, and the game reaches its end.
+    const humansB = st.humans || ['You'];
+    const extra = Object.keys(st.scores).filter(n => humansB.indexOf(n) < 0);
+    if (extra.length) errors.push('original board: players besides the humans: ' + extra.join(','));
+    const nClues = BOARD.rounds.reduce((a, r) => a + r.categories.reduce((b, c) => b + (c.clues || []).filter(q => q && q.clue && q.answer).length, 0), 0);
+    console.log('original board:', JSON.stringify(BOARD.title), '·', Object.keys(st.played).length, 'of', nClues, 'clues played');
+    if (Object.keys(st.played).length < nClues) errors.push('original board: only ' + Object.keys(st.played).length + ' of ' + nClues + ' clues played');
+    if (!doc.querySelector('.jp-again')) errors.push('original board: the game did not reach its end');
+    if (spoken.some(t => /J! Archive|archive's contestants/i.test(t))) errors.push('original board: the host mentioned the archive');
+  }
   if (dateBad.length) errors.push('air date: ' + Array.from(new Set(dateBad)).slice(0, 3).join('; '));
   console.log('ERRORS:', errors.length);
   errors.slice(0, 10).forEach(e => console.log('  ', e.split('\n').slice(0, 4).join(' | ')));

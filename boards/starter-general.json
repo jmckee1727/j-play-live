@@ -1,0 +1,342 @@
+{
+ "title": "Starter Board: General Knowledge",
+ "author": "J-Play Live",
+ "license": "Original clues written for J-Play Live; free to use.",
+ "values": [
+  200,
+  400,
+  600,
+  800,
+  1000
+ ],
+ "rounds": [
+  {
+   "categories": [
+    {
+     "name": "PLANETS & MOONS",
+     "comment": "",
+     "clues": [
+      {
+       "clue": "This planet is the closest to the Sun",
+       "answer": "Mercury"
+      },
+      {
+       "clue": "Olympus Mons, the tallest volcano known in the solar system, rises on this planet",
+       "answer": "Mars"
+      },
+      {
+       "clue": "Titan, a moon with a thick nitrogen atmosphere, orbits this ringed planet",
+       "answer": "Saturn"
+      },
+      {
+       "clue": "In 2006 astronomers reclassified this former ninth planet as a dwarf planet",
+       "answer": "Pluto"
+      },
+      {
+       "clue": "Io, the most volcanically active body in the solar system, orbits this planet",
+       "answer": "Jupiter"
+      }
+     ]
+    },
+    {
+     "name": "WORD ORIGINS",
+     "comment": "",
+     "clues": [
+      {
+       "clue": "\"Kindergarten\", literally \"children's garden\", comes from this language",
+       "answer": "German"
+      },
+      {
+       "clue": "This word for sudden fear comes from the name of a Greek god of the wild",
+       "answer": "panic"
+      },
+      {
+       "clue": "\"Robot\" entered English through a 1920 play written in this language",
+       "answer": "Czech"
+      },
+      {
+       "clue": "\"Salary\" is thought to come from the Latin word for this seasoning",
+       "answer": "salt"
+      },
+      {
+       "clue": "\"Quarantine\" comes from the Italian for this many days",
+       "answer": "forty"
+      }
+     ]
+    },
+    {
+     "name": "INVENTORS",
+     "comment": "",
+     "clues": [
+      {
+       "clue": "He received a U.S. patent for the telephone in 1876",
+       "answer": "(Alexander Graham) Bell"
+      },
+      {
+       "clue": "These brothers made the first powered airplane flights at Kitty Hawk in 1903",
+       "answer": "the Wright brothers"
+      },
+      {
+       "clue": "Johannes Gutenberg is famous for this 15th-century machine that used movable type",
+       "answer": "the printing press"
+      },
+      {
+       "clue": "This Serbian-American inventor championed alternating current",
+       "answer": "(Nikola) Tesla"
+      },
+      {
+       "clue": "Tim Berners-Lee proposed this system in 1989 while working at CERN",
+       "answer": "the World Wide Web"
+      }
+     ]
+    },
+    {
+     "name": "RIVERS",
+     "comment": "",
+     "clues": [
+      {
+       "clue": "This river flows through Cairo",
+       "answer": "the Nile"
+      },
+      {
+       "clue": "London's best-known bridges cross this river",
+       "answer": "the Thames"
+      },
+      {
+       "clue": "The Danube ends its journey in this sea",
+       "answer": "the Black Sea"
+      },
+      {
+       "clue": "This South American river carries more water than any other river on Earth",
+       "answer": "the Amazon",
+       "dd": true
+      },
+      {
+       "clue": "The Yangtze, Asia's longest river, flows entirely within this country",
+       "answer": "China"
+      }
+     ]
+    },
+    {
+     "name": "ANIMAL KINGDOM",
+     "comment": "",
+     "clues": [
+      {
+       "clue": "A group of these black birds is called a murder",
+       "answer": "crows"
+      },
+      {
+       "clue": "This is the largest animal known to have ever lived",
+       "answer": "the blue whale"
+      },
+      {
+       "clue": "An octopus has this many arms",
+       "answer": "eight"
+      },
+      {
+       "clue": "This flightless bird of New Zealand shares its name with a fuzzy fruit",
+       "answer": "the kiwi"
+      },
+      {
+       "clue": "The axolotl, famous for regrowing its limbs, is a kind of this amphibian",
+       "answer": "a salamander"
+      }
+     ]
+    },
+    {
+     "name": "MATH MATTERS",
+     "comment": "",
+     "clues": [
+      {
+       "clue": "The angles of any triangle add up to this many degrees",
+       "answer": "180"
+      },
+      {
+       "clue": "It's the only even prime number",
+       "answer": "two"
+      },
+      {
+       "clue": "A stop sign has the shape of this eight-sided polygon",
+       "answer": "an octagon"
+      },
+      {
+       "clue": "Rounded to two decimal places, pi equals this",
+       "answer": "3.14"
+      },
+      {
+       "clue": "This famous sequence begins 0, 1, 1, 2, 3, 5, 8",
+       "answer": "the Fibonacci sequence"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "categories": [
+    {
+     "name": "U.S. STATES",
+     "comment": "",
+     "clues": [
+      {
+       "clue": "It's the only state made up entirely of islands",
+       "answer": "Hawaii"
+      },
+      {
+       "clue": "Boise is the capital of this state",
+       "answer": "Idaho"
+      },
+      {
+       "clue": "The largest state by area, it was bought from Russia in 1867",
+       "answer": "Alaska"
+      },
+      {
+       "clue": "The Four Corners monument joins Utah, Colorado, New Mexico and this state",
+       "answer": "Arizona"
+      },
+      {
+       "clue": "The smallest state by area, it's home to the mansions of Newport",
+       "answer": "Rhode Island"
+      }
+     ]
+    },
+    {
+     "name": "FOOD & DRINK",
+     "comment": "",
+     "clues": [
+      {
+       "clue": "Guacamole is made mainly from this fruit",
+       "answer": "avocado"
+      },
+      {
+       "clue": "This long, thin pasta's name means \"little strings\" in Italian",
+       "answer": "spaghetti"
+      },
+      {
+       "clue": "Saffron comes from the dried stigmas of this flower",
+       "answer": "a crocus"
+      },
+      {
+       "clue": "This Japanese dish takes its name from its vinegared rice",
+       "answer": "sushi"
+      },
+      {
+       "clue": "Pesto alla genovese gets its bright green color from this herb",
+       "answer": "basil"
+      }
+     ]
+    },
+    {
+     "name": "SPORTS",
+     "comment": "",
+     "clues": [
+      {
+       "clue": "A soccer team puts this many players on the field",
+       "answer": "eleven"
+      },
+      {
+       "clue": "This tennis Grand Slam tournament is played on grass in London",
+       "answer": "Wimbledon"
+      },
+      {
+       "clue": "In bowling, three strikes in a row is named for this bird",
+       "answer": "a turkey"
+      },
+      {
+       "clue": "The five Olympic rings are blue, yellow, black, green and this color",
+       "answer": "red"
+      },
+      {
+       "clue": "This country has won the most men's FIFA World Cups",
+       "answer": "Brazil"
+      }
+     ]
+    },
+    {
+     "name": "BODY WORKS",
+     "comment": "",
+     "clues": [
+      {
+       "clue": "This muscular organ pumps blood through the body",
+       "answer": "the heart"
+      },
+      {
+       "clue": "The femur, the body's longest bone, is in this part of the leg",
+       "answer": "the thigh"
+      },
+      {
+       "clue": "Counting wisdom teeth, an adult usually has this many teeth",
+       "answer": "32",
+       "dd": true
+      },
+      {
+       "clue": "It's the largest organ of the human body",
+       "answer": "the skin"
+      },
+      {
+       "clue": "Red blood cells get their color from this iron-rich protein",
+       "answer": "hemoglobin"
+      }
+     ]
+    },
+    {
+     "name": "THE ELEMENTS",
+     "comment": "",
+     "clues": [
+      {
+       "clue": "Its chemical symbol is O",
+       "answer": "oxygen"
+      },
+      {
+       "clue": "Au is the chemical symbol for this precious metal",
+       "answer": "gold"
+      },
+      {
+       "clue": "This lightest element is number 1 on the periodic table",
+       "answer": "hydrogen"
+      },
+      {
+       "clue": "This noble gas, symbol Ne, glows red-orange in many signs",
+       "answer": "neon",
+       "dd": true
+      },
+      {
+       "clue": "Marie and Pierre Curie named this element for Marie's homeland",
+       "answer": "polonium"
+      }
+     ]
+    },
+    {
+     "name": "MUSIC",
+     "comment": "",
+     "clues": [
+      {
+       "clue": "A standard piano has this many keys",
+       "answer": "88"
+      },
+      {
+       "clue": "His Ninth Symphony, finished after he lost his hearing, includes the \"Ode to Joy\"",
+       "answer": "(Ludwig van) Beethoven"
+      },
+      {
+       "clue": "In sheet music, \"forte\" tells you to play this way",
+       "answer": "loudly"
+      },
+      {
+       "clue": "A string quartet has two violins, a cello and this instrument",
+       "answer": "a viola"
+      },
+      {
+       "clue": "The oboe, clarinet and bassoon belong to this family of instruments",
+       "answer": "woodwinds"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "final": {
+  "category": "WORLD CAPITALS",
+  "clue": "At about 9,350 feet in the Andes, this city is often called the world's highest official national capital",
+  "answer": "Quito"
+ }
+}

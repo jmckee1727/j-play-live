@@ -13,6 +13,9 @@
   "background": {
     "service_worker": "background.js"
   },
+  "action": {
+    "default_title": "J-Play Live: original boards"
+  },
   "content_scripts": [
     {
       "all_frames": false,

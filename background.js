@@ -86,3 +86,8 @@ chrome.runtime.onMessage.addListener(function(msg, sender, sendResponse) {
 // Keep the offscreen document around from the start so the first request is quick.
 chrome.runtime.onInstalled.addListener(function() { ensureOffscreen().catch(function() { }); });
 chrome.runtime.onStartup.addListener(function() { ensureOffscreen().catch(function() { }); });
+
+// The toolbar button opens Original boards: play boards of your own clues (board.html).
+if (chrome.action && chrome.action.onClicked) {
+    chrome.action.onClicked.addListener(function() { chrome.tabs.create({ url: chrome.runtime.getURL('board.html') }); });
+}

@@ -25,6 +25,9 @@ var JPEar = (function() {
     if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
         chrome.runtime.onMessage.addListener(function(msg) {
             if (!msg || msg.type != 'ear-event') return;
+            // On an extension page (original boards) the engine's events also arrive directly, for every tab: keep this tab's.
+            let mine = typeof JPNeural !== 'undefined' && JPNeural.tabId ? JPNeural.tabId() : null;
+            if (msg.tabId != null && mine != null && msg.tabId != mine) return;
             if (msg.event == 'progress') { state.progress = { loaded: msg.loaded, total: msg.total, file: msg.file, status: msg.status }; emit('progress'); }
             else if (msg.event == 'loaded') { state.loaded = true; state.loading = false; state.size = msg.size; state.device = msg.device; state.error = null; emit('loaded'); }
             else if (msg.event == 'error') { state.loading = false; state.error = msg.error; emit('error'); }

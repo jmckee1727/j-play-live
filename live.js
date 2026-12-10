@@ -224,7 +224,10 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
 
     // ----------------------------------------------------- archive adapters
 
+    // An original board (board.js) has no broadcast contestants: just the people playing.
+    function customBoard() { return typeof window !== 'undefined' && !!window.JP_CUSTOM_BOARD; }
     function archiveNames() {
+        if (customBoard()) return [ ];
         return nicknames.slice(0, 3).filter(function(n) { return n && !/Coryat/.test(n); });
     }
     // The contestants in this game: the broadcast's, unless they're switched off.
@@ -3336,7 +3339,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     function isMe(who) { return online() ? who == G.online.me : isHuman(who); }
     function onlineIdOf(who) { return online() ? (G.online.byName[who] || null) : null; }
     function onlineNameOf(uid) { return online() ? (G.online.byId[uid] || null) : null; }
-    function onlineAvailable() { return typeof JPOnline !== 'undefined' && JPOnline.available() && !!(window.chrome && chrome.storage); }
+    function onlineAvailable() { return !customBoard() && typeof JPOnline !== 'undefined' && JPOnline.available() && !!(window.chrome && chrome.storage); }
     function roomSettingsFromS() { let o = { }; for (let k of ROOM_SETTING_KEYS) o[k] = S[k]; return o; }
     // To the room's game page; already on it, straight into the room (a hash change alone reloads nothing).
     function goToRoom(game, roomId) {

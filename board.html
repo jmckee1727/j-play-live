@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Original boards</title>
+<link rel="stylesheet" href="board.css">
+</head>
+<body>
+<div id="jpb-app">
+  <header class="jpb-head">
+    <h1>Original boards</h1>
+    <p class="jpb-lede">Play a board of clues that you or a friend wrote, with the same host voice, ring-in and spoken answers. No J! Archive page needed.</p>
+  </header>
+
+  <section id="jpb-home">
+    <div class="jpb-actions">
+      <button class="jpb-btn jpb-primary" id="jpb-play-starter">Play the starter board</button>
+      <button class="jpb-btn" id="jpb-new">Make a board</button>
+      <label class="jpb-btn jpb-file">Open a board file<input type="file" id="jpb-open" accept=".json,application/json" hidden></label>
+    </div>
+    <p class="jpb-error" id="jpb-home-error" hidden></p>
+    <h2>Your boards</h2>
+    <ul id="jpb-list" class="jpb-list"></ul>
+    <p class="jpb-empty" id="jpb-list-empty">No boards yet. Make one, or open a board file someone shared with you.</p>
+  </section>
+
+  <section id="jpb-editor" hidden>
+    <div class="jpb-row">
+      <label>Title <input id="jpb-title" maxlength="80" placeholder="Family Night #1"></label>
+      <label>By <input id="jpb-author" maxlength="60" placeholder="your name"></label>
+      <label>Rounds <select id="jpb-rounds"><option value="1">1</option><option value="2">2</option></select></label>
+    </div>
+    <p class="jpb-hint">Write each clue as a statement; the answer is what players say back. Put an optional part of an answer in parentheses at the start, like "(Alexander Graham) Bell". Tick DD for a Daily Double. Empty squares are skipped.</p>
+    <div id="jpb-grids"></div>
+    <fieldset class="jpb-final">
+      <legend>Final round (optional)</legend>
+      <label>Category <input id="jpb-fcat" maxlength="60"></label>
+      <label>Clue <textarea id="jpb-fclue" rows="2" maxlength="600"></textarea></label>
+      <label>Answer <input id="jpb-fans" maxlength="200"></label>
+    </fieldset>
+    <p class="jpb-error" id="jpb-edit-error" hidden></p>
+    <div class="jpb-actions">
+      <button class="jpb-btn jpb-primary" id="jpb-save-play">Save and play</button>
+      <button class="jpb-btn" id="jpb-save">Save</button>
+      <button class="jpb-btn" id="jpb-export">Download as a file</button>
+      <button class="jpb-btn jpb-quiet" id="jpb-cancel">Back</button>
+    </div>
+  </section>
+</div>
+
+<div id="content" hidden></div>
+<script src="board.js"></script>
+<script src="board-page.js"></script>
+</body>
+</html>

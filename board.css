@@ -1,0 +1,35 @@
+:root { --bg: #0b1340; --panel: #121c57; --ink: #f4f1e6; --muted: #b8bfdc; --line: #2a3678; --gold: #d4a017; --bad: #ff8f8f; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+#jpb-app { max-width: 1100px; margin: 0 auto; padding: 28px 16px 64px; }
+.jpb-head h1 { margin: 0 0 6px; font-size: 2em; }
+.jpb-lede { margin: 0 0 22px; color: var(--muted); max-width: 640px; }
+h2 { font-size: 1.2em; margin: 28px 0 10px; }
+.jpb-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+.jpb-btn { display: inline-block; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; font: inherit; cursor: pointer; }
+.jpb-btn:hover { border-color: var(--gold); }
+.jpb-primary { background: var(--gold); color: #1a1300; border-color: var(--gold); font-weight: 700; }
+.jpb-quiet { background: transparent; }
+.jpb-error { color: var(--bad); white-space: pre-line; }
+.jpb-list { list-style: none; padding: 0; margin: 0; }
+.jpb-list li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; }
+.jpb-list .jpb-name { flex: 1; }
+.jpb-list .jpb-meta { color: var(--muted); font-size: 0.9em; }
+.jpb-list button { padding: 6px 10px; }
+.jpb-empty, .jpb-hint { color: var(--muted); }
+.jpb-row { display: flex; flex-wrap: wrap; gap: 14px; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9em; color: var(--muted); }
+input, textarea, select { font: inherit; color: var(--ink); background: #0e1749; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+textarea { resize: vertical; }
+.jpb-round h3 { margin: 22px 0 8px; }
+.jpb-grid { display: grid; grid-template-columns: repeat(6, minmax(150px, 1fr)); gap: 8px; overflow-x: auto; }
+.jpb-cat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.jpb-cat .jpb-cname { font-weight: 700; text-transform: uppercase; }
+.jpb-clue { border-top: 1px solid var(--line); padding-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.jpb-clue .jpb-val { color: var(--gold); font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+.jpb-clue .jpb-val label { flex-direction: row; align-items: center; gap: 4px; font-weight: 400; }
+.jpb-clue textarea { min-height: 3.2em; }
+.jpb-final { margin-top: 22px; border: 1px solid var(--line); border-radius: 10px; display: grid; gap: 8px; max-width: 640px; }
+.jpb-final legend { color: var(--gold); }
+body.jpb-playing { background: #fff; color: #000; }
+body.jpb-playing #jpb-app { display: none; }

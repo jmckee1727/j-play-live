@@ -420,7 +420,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     // a compressed grotesque for the board (Anton).
     function installFonts() {
         if (document.getElementById('jp-live-fonts')) return;
-        let url = function(f) { try { return chrome.runtime.getURL('fonts/' + f); } catch (e) { return null; } };
+        let url = function(f) { try { return chrome.runtime.getURL('fonts/' + f); } catch (e) { return customBoard() ? 'fonts/' + f : null; } };
         let clue = url('AveriaSerifLibre-Bold.ttf'), board = url('Anton-Regular.ttf');
         if (!clue || !board) return;
         let st = document.createElement('style');

@@ -226,7 +226,9 @@ var JPAudio = (function() {
     JPClock.onResume(function() { if (ctx && ctx.state == 'suspended') ctx.resume().catch(function() { }); });
 
     function fileUrl(base, ext) {
-        try { return chrome.runtime.getURL('sounds/' + base + '.' + ext); } catch (e) { return null; }
+        try { return chrome.runtime.getURL('sounds/' + base + '.' + ext); } catch (e) { }
+        // An original board served as a plain web page: the files sit beside it.
+        return typeof window !== 'undefined' && window.JP_CUSTOM_BOARD ? 'sounds/' + base + '.' + ext : null;
     }
 
     // Find a bundled sound file for a name (any supported extension). Resolves

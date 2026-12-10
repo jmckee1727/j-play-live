@@ -4645,7 +4645,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             : (nextGameLink() ? '<button class="jp-btn jp-next" title="The next game in the archive opens ready to start, with these settings">Play the next game &rarr;</button> ' : '') +
               (prevGameLink() ? '<button class="jp-btn jp-secondary jp-prev" title="The game before this one opens ready to start">&larr; Previous game</button> ' : '') +
               '<button class="jp-btn jp-secondary jp-again">Play again</button> <button class="jp-btn jp-secondary jp-close">Back to the page</button>';
-        let sub = online() ? esc(modeLabel(G.online.mode)) + ' · ' + esc(gameTitle()) : esc(gameTitle()) + (nextGameLink() ? '' : ' · the newest game in the archive, so there is no next game yet');
+        let sub = online() ? esc(modeLabel(G.online.mode)) + ' · ' + esc(gameTitle()) : esc(gameTitle()) + (nextGameLink() || customBoard() ? '' : ' · the newest game in the archive, so there is no next game yet');
         let chart = dynamicsChart(720, 440);
         showPanel('<div class="jp-final-head"><div><h1>' + title + '</h1><div class="jp-note">' + sub + '</div></div><div class="jp-final-actions">' + actions + '</div></div>' +
             '<div class="jp-final-grid' + (chart ? '' : ' jp-one') + '"><div class="jp-final-left">' + dynamicsTable() + sections + '</div>' +

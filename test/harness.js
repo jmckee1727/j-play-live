@@ -307,10 +307,11 @@ const colorWatch = new w.MutationObserver(() => {
 });
 colorWatch.observe(doc.body, { childList: true, subtree: true, characterData: true });
 // The air date sits in the middle of the top bar during play, and steps aside whenever the bar shows a category or the game's title.
-let dateShown = 0, dateBad = [];
+let dateShown = 0, dateBad = [], branded = new Set();
 const dateWatch = setInterval(() => {
   const d = doc.querySelector('.jp-top .jp-date'), cat = doc.querySelector('.jp-top .jp-cat');
   if (!d || !cat) return;
+  if (BOARD) { const top = doc.querySelector('.jp-top'), stg = doc.querySelector('.jp-stage') || doc.querySelector('.jp-clue') ; [top, stg].forEach(el => { const t = el ? el.textContent : ''; const m = t.match(/[^.]{0,30}(Jeopardy|Daily Double)[^.]{0,30}/); if (m) branded.add(m[0].trim()); }); }
   if (cat.textContent && !d.hidden) dateBad.push('date shown over ' + JSON.stringify(cat.textContent.slice(0, 40)));
   if (!BOARD && !cat.textContent && /^(Board|Jeopardy|Double)/.test(doc.querySelector('.jp-top .jp-round').textContent) && (d.hidden || !/2026/.test(d.textContent) || !/September/.test(d.textContent) || !/18/.test(d.textContent))) dateBad.push('date missing in play: ' + JSON.stringify(d.textContent));
   if (!d.hidden && d.textContent) dateShown++;
@@ -426,6 +427,9 @@ function finish() {
     if (Object.keys(st.played).length < nClues) errors.push('original board: only ' + Object.keys(st.played).length + ' of ' + nClues + ' clues played');
     if (!doc.querySelector('.jp-again')) errors.push('original board: the game did not reach its end');
     if (spoken.some(t => /J! Archive|archive's contestants/i.test(t))) errors.push('original board: the host mentioned the archive');
+    const brandedSaid = spoken.filter(t => /Jeopardy|Daily Double/i.test(t));
+    if (brandedSaid.length) errors.push('original board: show branding spoken: ' + brandedSaid.slice(0, 3).map(t => JSON.stringify(t.slice(0, 80))).join('; '));
+    if (branded.size) errors.push('original board: show branding on screen: ' + Array.from(branded).slice(0, 3).map(t => JSON.stringify(t)).join('; '));
   }
   if (dateBad.length) errors.push('air date: ' + Array.from(new Set(dateBad)).slice(0, 3).join('; '));
   console.log('ERRORS:', errors.length);

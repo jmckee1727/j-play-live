@@ -226,6 +226,37 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
 
     // An original board (board.js) has no broadcast contestants: just the people playing.
     function customBoard() { return typeof window !== 'undefined' && !!window.JP_CUSTOM_BOARD; }
+    // On an original board the game carries no show branding: the rounds,
+    // the bonus clue and the host's lines use plain trivia-night names. One
+    // pass over every string the player sees or hears (host and contestant
+    // speech, the header, panels, the clue strip, podium lines). Archive games
+    // are untouched.
+    const NEUTRAL_TERMS = [
+        [ /This is Jeopardy!/g, 'Welcome to trivia night!' ],
+        [ /Let's make it a true Daily Double\./g, 'Let\'s go all in.' ],
+        [ /\bA true Daily Double!/g, 'All in!' ],
+        [ /"true Daily Double"/g, '"all in"' ],
+        [ /True Daily Double/g, 'All in' ],
+        [ /\b[Aa] true Daily Double/g, 'all in' ],
+        [ /true Daily Double/g, 'all in' ],
+        [ /\bthe Daily Double/g, 'a bonus clue' ],
+        [ /\b(a|A) Daily Double/g, '$1 bonus clue' ],
+        [ /Daily Double(s?)/g, 'Bonus Clue$1' ],
+        [ /Double Jeopardy!? Round/g, 'Round Two' ],
+        [ /\bthe Jeopardy round/g, 'round one' ],
+        [ /Jeopardy!? Round/g, 'Round One' ],
+        [ /Double Jeopardy!?/g, 'round two' ],
+        [ /\b(in|for|to|of|up:|until) Final Jeopardy!?/g, '$1 the final round' ],
+        [ /Final Jeopardy!?/g, 'Final Round' ],
+        [ /as on the show/g, 'the usual way' ],
+        [ /Jeopardy!?/g, 'Trivia' ],
+    ];
+    function neutral(text) {
+        if (!customBoard() || text == null) return text;
+        let t = String(text);
+        NEUTRAL_TERMS.forEach(function(r) { t = t.replace(r[0], r[1]); });
+        return t;
+    }
     function archiveNames() {
         if (customBoard()) return [ ];
         return nicknames.slice(0, 3).filter(function(n) { return n && !/Coryat/.test(n); });
@@ -507,6 +538,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     }
 
     function setHeader(round, cat, val) {
+        round = neutral(round); cat = neutral(cat); val = neutral(val);
         U.round.textContent = String(round || '').replace(/ Round$/, '');
         U.cat.textContent = cat || '';
         U.val.textContent = val || '';
@@ -570,7 +602,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     }
 
     function showPanel(html) {
-        return stage(h('div', 'jp-panel', html));
+        return stage(h('div', 'jp-panel', neutral(html)));
     }
 
     // The clue screen. opts.category ({ name, comments }) puts the category
@@ -578,6 +610,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     let clueEl = null, clueTextEl = null, clueSubEl = null, clueMediaEl = null;
     function showClue(html, opts) {
         opts = opts || { };
+        if (customBoard() && opts.value) opts.value = neutral(opts.value);
         clueEl = h('div', 'jp-clue');
         if (opts.category && opts.category.name) {
             let strip = h('div', 'jp-clue-cat',
@@ -792,7 +825,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         U.podiums.querySelectorAll('.jp-podium').forEach(function(p) { p.classList.remove('jp-lit'); });
         if (who && on !== false) { let p = podium(who); if (p) p.classList.add('jp-lit'); }
     }
-    function podiumLine(who, html) { let p = podium(who); if (p) p.querySelector('.jp-pline').innerHTML = html || ''; }
+    function podiumLine(who, html) { let p = podium(who); if (p) p.querySelector('.jp-pline').innerHTML = neutral(html) || ''; }
     function clearPodiumLines() { U.podiums.querySelectorAll('.jp-pline').forEach(function(e) { e.innerHTML = ''; }); U.podiums.querySelectorAll('.jp-pdelta').forEach(function(e) { e.className = 'jp-pdelta'; e.textContent = ''; }); }
     function markOut(who, out) { let p = podium(who); if (p) p.classList.toggle('jp-out', !!out); }
     function clearOuts() { U.podiums.querySelectorAll('.jp-podium').forEach(function(p) { p.classList.remove('jp-out'); }); }
@@ -906,7 +939,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             ? { engine: 'neural', neuralVoice: S.neuralVoice, rate: S.rate * (rateMul || 1), kind: kind || 'line' }
             : { voice: hostVoice, rate: S.rate * (rateMul || 1) };
     }
-    function hostText(text, kind) { return usingNeural() ? JPReader.forNeural(text, kind || 'line') : text; }
+    function hostText(text, kind) { text = neutral(text); return usingNeural() ? JPReader.forNeural(text, kind || 'line') : text; }
     function hostSay(text, kind) {
         return JPAudio.speak(hostText(text, kind), hostOpts(1, kind));
     }
@@ -918,6 +951,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     }
     function contestantSay(who, text) {
         if (!S.contestantVoices) return Promise.resolve(false);
+        text = neutral(text);
         return JPAudio.speak(contestantUsesNeural() ? JPReader.forNeural(text, 'line') : text, contestantOpts(who));
     }
 

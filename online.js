@@ -15,6 +15,7 @@ window.JPOnline = (function() {
         setItem: function(k, v) { return new Promise(function(r) { try { let o = { }; o[k] = v; chrome.storage.local.set(o, function() { r(); }); } catch (e) { r(); } }); },
         removeItem: function(k) { return new Promise(function(r) { try { chrome.storage.local.remove([ k ], function() { r(); }); } catch (e) { r(); } }); },
     };
+    let token = null;      // the session's access token, for the one call that can't wait
     function available() { return typeof supabase !== 'undefined' && !!supabase.createClient; }
     function init() {
         if (ready) return ready;
@@ -28,7 +29,7 @@ window.JPOnline = (function() {
             user = u;
             return user ? loadProfile().then(function() { return true; }, function() { return true; }) : false;
         }).catch(function(e) { mlog('session: ' + e.message); return false; });
-        client.auth.onAuthStateChange(function(ev, session) { user = session ? session.user : null; if (!user) profile = null; });
+        client.auth.onAuthStateChange(function(ev, session) { token = session ? session.access_token : null; user = session ? session.user : null; if (!user) profile = null; });
         return ready;
     }
     // The saved session, renewed if it's old. A renewal that fails because the network or the service is briefly away
@@ -40,7 +41,7 @@ window.JPOnline = (function() {
         for (let i = 0; ; i++) {
             let r = await client.auth.getSession().catch(function(e) { return { data: { }, error: e }; });
             let session = r.data && r.data.session;
-            if (session) return session.user;
+            if (session) { token = session.access_token; return session.user; }
             let saved = await savedSession();
             if (!saved) return null;   // nothing saved, or the service ended it
             if (i >= waits.length) { mlog('session: renewal still failing (' + (r.error ? r.error.message : '?') + '); staying signed in'); return saved.user || null; }
@@ -121,6 +122,11 @@ window.JPOnline = (function() {
     function enqueue(mode) { return rpc('enqueue', { p_mode: mode }); }
     function matchMe() { return rpc('match_me', { }); }
     function dequeue() { return rpc('dequeue', { }); }
+    // The tab is closing: out of the queue at once, so nobody is matched with someone who isn't there.
+    function dequeueNow() {
+        if (!token) return;
+        try { fetch(URL + '/rest/v1/rpc/dequeue', { method: 'POST', keepalive: true, headers: { apikey: KEY, authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: '{}' }).catch(function() { }); } catch (e) { }
+    }
     // What the service knows about right now: how many others are waiting for each kind of
     // match, and (if set there) the weekly match hour. A service without the function answers
     // null, once per page, and everything works as if nobody had asked.
@@ -382,7 +388,7 @@ window.JPOnline = (function() {
         syncUp: syncUp, myResults: myResults, leaderboard: leaderboard,
         createRoom: createRoom, setPlayerStatus: setPlayerStatus, joinRoom: joinRoom, roomState: roomState, setRoom: setRoom, startRoom: startRoom, leaveRoom: leaveRoom, abandonRoom: abandonRoom, finishRoom: finishRoom,
         onlineNow: onlineNow, matchHour: matchHour, setMatchHour: setMatchHour, matchHourGoogle: matchHourGoogle, matchHourIcs: matchHourIcs,
-        enqueue: enqueue, matchMe: matchMe, dequeue: dequeue, reroll: reroll, noteMaxGame: noteMaxGame,
+        enqueue: enqueue, matchMe: matchMe, dequeue: dequeue, dequeueNow: dequeueNow, reroll: reroll, noteMaxGame: noteMaxGame,
         connect: connect, warmup: warmup, disconnect: disconnect, send: send, on: on, waitFor: waitFor, waitForAny: waitForAny, drain: drain, get log() { return log; }, isPresent: isPresent, presence: presence, syncClock: syncClock, hostNow: hostNow, onReconnect: onReconnect, get rtt() { return rtt; },
         get roomId() { return roomId; }, get hostId() { return hostId; }, log: log,
     };

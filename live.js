@@ -4259,7 +4259,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             let st = null; try { st = await JPOnline.roomState(room.id); } catch (e) { }
             if (!alive(tok) || !online() || G.round) return;
             if (st && st.room && st.room.status == 'abandoned') { matchOff(room, SAID_NO); return; }
-            if (!hostSeen && Date.now() - t0 > 90000) { try { await JPOnline.abandonRoom(room.id); } catch (e) { } matchOff(room, NEVER_CAME); return; }
+            if (!hostSeen && Date.now() - t0 > 60000) { try { await JPOnline.abandonRoom(room.id); } catch (e) { } matchOff(room, NEVER_CAME); return; }
         }
     }
     async function showOnlineWaiting(st) {
@@ -4431,6 +4431,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         tick();
         return w;
     }
+    // The tab is going away. (pagehide alone is too late when Chrome swaps pages between processes.)
+    // If it stays after all, the next tick gets back in line.
+    for (let ev of [ 'beforeunload', 'pagehide' ]) window.addEventListener(ev, function() { if (waiter && waiter.last > 1) { waiter.last = 1; JPOnline.dequeueNow(); } });
     function stopWaiting(leave) {
         let w = waiter; waiter = null;
         if (w) { w.stopped = true; clearInterval(w.timer); try { if (w.port) w.port.disconnect(); } catch (e) { } }

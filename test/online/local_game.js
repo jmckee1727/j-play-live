@@ -96,6 +96,9 @@ async function scenario(browser, name, who) {
                     check('and is waiting again', await sql("select count(*) from queue q join profiles p on p.id = q.user_id where p.name = 'Test " + who[1] + "' and room_id is null") == '1');
                     check('the game that was going on goes on', (await state(host)).played > n0 || !(await host.page.$('.jp-dialog')));
                     check('and that player is out of the line', !(await host.page.$('.jp-wait-chip')));
+                    // Closing the tab leaves the line at once; nobody should be matched with an empty chair.
+                    await ps[1].page.goto('https://j-archive.com/showgame.php?game_id=1'); await wait(1500);
+                    check('leaving the page leaves the line', await sql("select count(*) from queue q join profiles p on p.id = q.user_id where p.name = 'Test " + who[1] + "'") == '0');
                     for (const p of ps) await p.ctx.close(); return log;
                 }
                 const [ tab ] = await Promise.all([ host.ctx.waitForEvent('page'), host.page.click('.jp-offer-join') ]);

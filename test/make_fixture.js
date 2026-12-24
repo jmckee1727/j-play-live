@@ -2,6 +2,7 @@
 // harness and the screenshots run where j-archive.com can't be reached. Every clue and
 // contestant here is invented for the tests; nothing comes from the archive.
 //   node test/make_fixture.js && FIXTURE=synthetic node test/harness.js
+// Also writes short.html, the same game with one row in each round (12 clues and Final), for the online tests.
 const fs = require('fs'), path = require('path');
 const NAMES = [ 'Mark', 'Holly', 'Dev' ];   // podium order, left to right
 const BIOS = [
@@ -57,12 +58,12 @@ function outcome(i) {
     return { wrong: [ ], right: [ a ] };
 }
 function td(cls, text) { return '<td class="' + cls + '">' + text + '</td>'; }
-function round(letter, mult, dds) {
+function round(letter, mult, dds, rows) {
     const cats = letter == 'J' ? CATS : CATS.slice().reverse();
     let h = '<table class="round"><tr>', order = 0;
     for (const c of cats) h += '<td class="category"><table><tr>' + td('category_name', esc(c.name)) + '</tr><tr>' + td('category_comments', c.comments || '') + '</tr></table></td>';
     h += '</tr>';
-    for (let row = 1; row <= 5; row++) {
+    for (let row = 1; row <= rows; row++) {
         h += '<tr>';
         for (let col = 1; col <= 6; col++) {
             const q = cats[col - 1].clues[row - 1], id = 'clue_' + letter + '_' + col + '_' + row, dd = dds.indexOf(col + '_' + row) >= 0, o = outcome(count++);
@@ -82,12 +83,12 @@ function round(letter, mult, dds) {
 function final(rows) {
     return rows.map(r => '<tr>' + td(r[1], r[0]) + '<td rowspan="2" valign="top">' + r[2] + '</td></tr><tr><td>' + r[3] + '</td></tr>').join('');
 }
-const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>J! Archive - Show #9999, aired 2026-12-01</title></head><body><div id="content">' +
+const page = (rows, ddJ, ddDJ) => '<!DOCTYPE html><html><head><meta charset="utf-8"><title>J! Archive - Show #9999, aired 2026-12-01</title></head><body><div id="content">' +
     '<div id="game_title"><h1>Show #9999 - Tuesday, December 1, 2026</h1></div><div id="game_comments"></div>' +
     '<table><tr><td><a href="showgame.php?game_id=9536">[&lt;&lt; previous game]</a></td><td><a href="showgame.php?game_id=9538">[next game &gt;&gt;]</a></td></tr></table>' +
     '<div id="contestants">' + BIOS.slice().reverse().map(b => '<p class="contestants">' + b + '</p>').join('') + '</div>' +
-    '<div id="jeopardy_round"><h2>Jeopardy! Round</h2>' + round('J', 1, [ '4_4' ]) + '<table><tr>' + NAMES.map(n => td('score_player_nickname', n)).join('') + '</tr></table></div>' +
-    '<div id="double_jeopardy_round"><h2>Double Jeopardy! Round</h2>' + round('DJ', 2, [ '2_4', '5_3' ]) + '</div>' +
+    '<div id="jeopardy_round"><h2>Jeopardy! Round</h2>' + round('J', 1, ddJ, rows) + '<table><tr>' + NAMES.map(n => td('score_player_nickname', n)).join('') + '</tr></table></div>' +
+    '<div id="double_jeopardy_round"><h2>Double Jeopardy! Round</h2>' + round('DJ', 2, ddDJ, rows) + '</div>' +
     '<div id="final_jeopardy_round"><h2>Final Jeopardy! Round</h2><table class="final_round"><tr><td class="category"><div><table><tr>' + td('category_name', 'FAMOUS SHIPS') + '</tr><tr>' + td('category_comments', '') + '</tr></table></div></td></tr>' +
     '<tr><td class="clue"><table><tr><td id="clue_FJ" class="clue_text">In 1620 its 102 passengers signed a compact aboard this ship before going ashore</td></tr>' +
     '<tr><td id="clue_FJ_r" class="clue_text" style="display:none;"><table width="100%">' +
@@ -95,5 +96,7 @@ const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>J! Archive
     '</table><em class="correct_response">the Mayflower</em></td></tr></table><var id="clue_FJ_stuck"></var></td></tr></table></div>' +
     '</div></body></html>';
 fs.mkdirSync(path.join(__dirname, 'fixtures'), { recursive: true });
-fs.writeFileSync(path.join(__dirname, 'fixtures', 'synthetic.html'), html);
-console.log('wrote fixtures/synthetic.html', html.length);
+fs.writeFileSync(path.join(__dirname, 'fixtures', 'synthetic.html'), page(5, [ '4_4' ], [ '2_4', '5_3' ]));
+count = 0;
+fs.writeFileSync(path.join(__dirname, 'fixtures', 'short.html'), page(1, [ ], [ '3_1' ]));
+console.log('wrote fixtures/synthetic.html and short.html');

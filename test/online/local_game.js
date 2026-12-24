@@ -7,7 +7,12 @@
 //   host-cut      the host's Wi-Fi goes off for 15 s         host-hole    the host's connection goes dead for 15 s
 //   host-gone     the host never comes back: the others are told, and nothing is scored
 //   two           two players only
-//   match         the unrated queue, two players (needs the stack started with PROPOSED=1)
+//   three         three strangers meet in the ranked queue
+// and with stack.js started with PROPOSED=1:
+//   match         two strangers meet in the unrated queue
+//   busy          one plays another game while waiting, is asked, and joins in a new tab
+//   decline       the same, but says no: the other goes back in line
+//   ghost         one of the two is gone before the match starts: the other goes back in line
 // Checks: everyone reaches the final screen with the same money, the service has the result, and
 // how long the game stood still.
 const { chromium } = require('playwright');
@@ -24,6 +29,7 @@ const sql = q => post('/sql', { q });
 let fails = 0;
 
 function stub() {
+    try { localStorage.length; } catch (e) { return; }      // the blank page before the first one
     window.chrome = { runtime: { id: 'test', getURL: p => 'https://ext.test/' + p, sendMessage: () => Promise.resolve({ ok: false }), onMessage: { addListener() { } } },
         storage: { local: { get(k, cb) { const o = { }; (Array.isArray(k) ? k : [ k ]).forEach(x => { const v = localStorage.getItem('ext:' + x); if (v != null) o[x] = JSON.parse(v); }); setTimeout(() => cb(o), 0); }, set(o, cb) { for (const k in o) localStorage.setItem('ext:' + k, JSON.stringify(o[k])); if (cb) cb(); }, remove(k, cb) { (Array.isArray(k) ? k : [ k ]).forEach(x => localStorage.removeItem('ext:' + x)); if (cb) cb(); } }, onChanged: { addListener() { } } } };
     Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => [ ], speak(u) { setTimeout(() => u.onend && u.onend(), 200); }, cancel() { }, pause() { }, resume() { }, addEventListener() { } } });
@@ -31,15 +37,16 @@ function stub() {
     if (!localStorage.getItem('jpLiveSettings')) localStorage.setItem('jpLiveSettings', JSON.stringify({ voiceEngine: 'system', earEngine: 'chrome', readCategories: false, intro: false, sfx: false, contestantVoices: false, micMode: 'off', settingsVersion: 6, contestantsOn: false, buzzWindowSeconds: 2, answerSeconds: 3, ddAnswerSeconds: 3, fjSeconds: 4, autoAdvanceMs: 100, kitDismissed: true }));
 }
 async function player(browser, name, log) {
-    const port = 8101 + NAMES.indexOf(name), ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }), page = await ctx.newPage();
+    const port = 8101 + NAMES.indexOf(name), ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const code = js.map(f => fs.readFileSync(path.join(EXT, f), 'utf8').replace(/https:\/\/ckcgupksgfadhtyhycdl\.supabase\.co/g, 'http://127.0.0.1:' + port) + '\n//# sourceURL=' + f);
     const styles = css.map(f => fs.readFileSync(path.join(EXT, f), 'utf8')).join('\n');
-    page.on('pageerror', e => { log.push(name + ' page error: ' + e.message); fails++; });
-    await page.route(u => !/^(http|ws):\/\/127\.0\.0\.1/.test(u.href), r => /j-archive\.com\/showgame/.test(r.request().url()) ? r.fulfill({ contentType: 'text/html', body: html }) : r.abort());
-    await page.addInitScript(stub);
+    ctx.on('page', p => p.on('pageerror', e => { log.push(name + ' page error: ' + e.message); fails++; }));
+    await ctx.route(u => !/^(http|ws):\/\/127\.0\.0\.1/.test(u.href), r => /j-archive\.com\/showgame/.test(r.request().url()) ? r.fulfill({ contentType: 'text/html', body: html }) : r.abort());
+    await ctx.addInitScript(stub);
     // Every page load gets the extension's scripts, as Chrome would do it.
-    await page.exposeFunction('__code', () => ({ code, styles }));
-    await page.addInitScript(() => { document.addEventListener('DOMContentLoaded', async () => { const c = await window.__code(); const st = document.createElement('style'); st.textContent = c.styles; document.head.appendChild(st); for (const s of c.code) (0, eval)(s); }); });
+    await ctx.exposeFunction('__code', () => ({ code, styles }));
+    await ctx.addInitScript(() => { const go = async () => { const c = await window.__code(); const st = document.createElement('style'); st.textContent = c.styles; document.head.appendChild(st); for (const s of c.code) (0, eval)(s); }; if (document.readyState == 'loading') document.addEventListener('DOMContentLoaded', go); else go(); });   // a tab opened by a page can be ready already
+    const page = await ctx.newPage();
     await page.goto('https://j-archive.com/showgame.php?game_id=9537');
     await page.click('#live_btn');
     await page.click('.jp-online-box .jp-signin');
@@ -68,7 +75,40 @@ async function scenario(browser, name, who) {
     const t0 = Date.now();
     try {
         const ps = await Promise.all(who.map(n => player(browser, n, log))), host = ps[0];
-        if (name == 'match') for (const p of ps) await p.page.click('.jp-online-box .jp-unrated');
+        if (/^(match|three|busy|decline|ghost)$/.test(name)) {
+            // Whether two are enough is the service's call (supabase/proposed/02): ask it for a short wait here.
+            if (name != 'three') await sql("update meta set value = '8' where key = 'pair_after'");
+            const queue = (p, m) => p.page.click('.jp-online-box .jp-' + m);
+            if (name == 'busy' || name == 'decline') {
+                await queue(host, 'unrated'); await host.page.click('.jp-queue-play');
+                await host.page.waitForFunction(() => jpLiveDebug.state.round == 'J', null, { timeout: 15000 });
+                await host.page.evaluate(bot, 99);
+                check('still in line while playing', await host.page.isVisible('.jp-wait-chip'));
+                await wait(4000); await queue(ps[1], 'unrated');
+                await host.page.waitForSelector('.jp-match-offer', { timeout: 40000 });
+                const n0 = (await state(host)).played;
+                if (name == 'decline') {
+                    await host.page.click('.jp-offer-no');
+                    const back = await ps[1].page.waitForSelector('.jp-queue-note', { timeout: 40000 }).then(e => e.textContent(), () => '');
+                    check('the other player goes back in line', /back in line/.test(back), back);
+                    await ps[1].page.waitForFunction(() => /Waiting/.test(document.querySelector('.jp-queue-time').textContent), null, { timeout: 8000 });
+                    await wait(3000);
+                    check('and is waiting again', await sql("select count(*) from queue q join profiles p on p.id = q.user_id where p.name = 'Test " + who[1] + "' and room_id is null") == '1');
+                    check('the game that was going on goes on', (await state(host)).played > n0 || !(await host.page.$('.jp-dialog')));
+                    check('and that player is out of the line', !(await host.page.$('.jp-wait-chip')));
+                    for (const p of ps) await p.ctx.close(); return log;
+                }
+                const [ tab ] = await Promise.all([ host.ctx.waitForEvent('page'), host.page.click('.jp-offer-join') ]);
+                await wait(6000);
+                check('the first game stays paused in its tab', !!(await host.page.$('.jp-dialog .jp-resume')) && (await state(host)).played <= n0 + 1);
+                host.page = tab;
+            } else if (name == 'ghost') {
+                await queue(host, 'unrated'); await wait(3000); await setNet(host.name, 'cut'); await queue(ps[1], 'unrated');
+                const back = await ps[1].page.waitForSelector('.jp-queue-note', { timeout: 125000 }).then(e => e.textContent(), () => '');
+                check('matched with someone who left: back in line', /back in line/.test(back), back);
+                await setNet(host.name, 'up'); for (const p of ps) await p.ctx.close(); return log;
+            } else for (const p of ps) await queue(p, name == 'three' ? 'ranked' : 'unrated');
+        }
         else {
             await host.page.click('.jp-online-box .jp-lobby');
             const code = (await host.page.textContent('.jp-invite-code, .jp-code')).trim().slice(-6);
@@ -77,8 +117,8 @@ async function scenario(browser, name, who) {
             await host.page.click('.jp-start-room');
         }
         const tq = Date.now();
-        for (const p of ps) await p.page.waitForFunction(() => window.jpLiveDebug && jpLiveDebug.state && jpLiveDebug.state.round == 'J', null, { timeout: 35000 }).catch(async e => { log.push('     ' + p.name + ' stuck at ' + JSON.stringify((await state(p)).text.slice(0, 200)) + ' log: ' + (await p.page.evaluate(() => JPOnline.log.slice(-14).map(e => e.m.slice(0, 110)).join(' | ')))); throw e; });
-        if (name == 'match') check('two players in the queue get a game', true, Math.round((Date.now() - tq) / 1000) + ' s');
+        for (const p of ps) await p.page.waitForFunction(() => window.jpLiveDebug && jpLiveDebug.state && jpLiveDebug.state.round == 'J', null, { timeout: 45000 }).catch(async e => { log.push('     ' + p.name + ' stuck at ' + JSON.stringify((await state(p)).text.slice(0, 200)) + ' log: ' + (await p.page.evaluate(() => JPOnline.log.slice(-14).map(e => e.m.slice(0, 110)).join(' | ')))); throw e; });
+        if (/match|three|busy/.test(name)) check('the queue makes a game', true, Math.round((Date.now() - tq) / 1000) + ' s');
         await Promise.all(ps.map((p, i) => p.page.evaluate(bot, 7919 * (i + 1 + who[0].charCodeAt(0)))));
         const drop = { 'guest-cut': [ 1, 'cut', 12 ], 'guest-hole': [ 1, 'hole', 12 ], 'host-cut': [ 0, 'cut', 15 ], 'host-hole': [ 0, 'hole', 15 ], 'host-gone': [ 0, 'cut', 0 ] }[name];
         if (drop) {
@@ -109,8 +149,14 @@ async function scenario(browser, name, who) {
 (async () => {
     const want = process.argv.slice(2).length ? process.argv.slice(2) : [ 'clean', 'guest-cut', 'guest-hole', 'host-cut' ];
     const browser = await chromium.launch({ headless: true, executablePath: process.env.PW_CHROME || undefined, args: [ '--no-sandbox', '--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessRespectPreflightResults', '--disable-background-timer-throttling', '--disable-renderer-backgrounding' ] });
-    let next = 0;
-    const logs = await Promise.all(want.slice(0, 4).map(s => { const n = s == 'two' || s == 'match' ? 2 : 3, who = NAMES.slice(next, next + n); next += n; return scenario(browser, s, who); }));
+    // The unrated queue is one line for everyone, so its scenarios take turns; the rest run beside them.
+    let next = 0, last = Promise.resolve();
+    const logs = await Promise.all(want.map(s => {
+        const n = /^(two|match|busy|decline|ghost)$/.test(s) ? 2 : 3, who = NAMES.slice(next, next + n); next += n;
+        if (who.length < n) throw new Error('twelve players are not enough for ' + want.join(' '));
+        if (!/^(match|busy|decline|ghost)$/.test(s)) return scenario(browser, s, who);
+        return last = last.then(() => scenario(browser, s, who));
+    }));
     logs.forEach(l => console.log(l.join('\n')));
     await browser.close();
     console.log(fails ? fails + ' FAILED' : 'local online games: ok');

@@ -86,3 +86,11 @@ chrome.runtime.onMessage.addListener(function(msg, sender, sendResponse) {
 // Keep the offscreen document around from the start so the first request is quick.
 chrome.runtime.onInstalled.addListener(function() { ensureOffscreen().catch(function() { }); });
 chrome.runtime.onStartup.addListener(function() { ensureOffscreen().catch(function() { }); });
+
+// A tab looking for an online match must keep saying so, or the service drops it from the queue.
+// Chrome slows a hidden tab's own timers to one tick a minute; ticks from here still get through.
+chrome.runtime.onConnect.addListener(function(port) {
+    if (port.name != 'queue-beat') return;
+    let t = setInterval(function() { try { port.postMessage('beat'); } catch (e) { clearInterval(t); } }, 5000);
+    port.onDisconnect.addListener(function() { clearInterval(t); });
+});

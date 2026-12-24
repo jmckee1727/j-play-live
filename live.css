@@ -483,3 +483,15 @@ table.jp-rewind td.jp-rw-scores { font-size: 0.85em; }
 .jp-open-seats { margin-left: 14px; }
 
 @media (prefers-reduced-motion: reduce) { #jp_live *, #jp_live *::before { animation: none !important; transition: none !important; } }
+
+/* the weekly match hour, who is waiting, and the sign that you're still in line */
+.jp-hour { margin: 10px 0 6px; padding: 8px 12px; border-left: 3px solid #D69F4C; background: rgba(214, 159, 76, 0.12); font-size: 0.92em; line-height: 1.45; }
+.jp-hour.jp-on { background: #D69F4C; color: #071277; border-radius: 6px; border: 0; }
+.jp-hour-add { white-space: normal; opacity: 0.9; }
+.jp-queue-now { margin: 6px 0; font-weight: 600; color: #f3c56f; }
+.jp-queue-now[hidden] { display: none; }
+.jp-queue-note { color: #f3c56f; }
+.jp-queue-time { font-variant-numeric: tabular-nums; }
+#jp_live .jp-foot .jp-wait-chip { background: #D69F4C; color: #071277; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.jp-match-offer .jp-panel { text-align: center; }
+.jp-match-offer .jp-menu-row { justify-content: center; }

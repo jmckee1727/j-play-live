@@ -1774,6 +1774,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             if (!slot.isConnected) return;
             slot.innerHTML = accountBox();
             bindAccountBox(panel, showSetup);
+            fillMatchHour(slot.querySelector('.jp-hour-slot'));
+            watchQueue(slot);
             if (JPOnline.signedIn && !onlineSynced) { onlineSynced = true; syncOnline(); }
             if (JPOnline.signedIn) JPOnline.warmup();                       // wake the realtime service before anyone needs it
         });
@@ -1944,6 +1946,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
 
     function quitLive() {
         runToken++;
+        if (waiter) stopWaiting();
         if (online()) {
             if (!G.recorded && !G.online.dead) { try { if (hostHere()) JPOnline.abandonRoom(G.online.room.id); } catch (e) { } }
             if (typeof JPOnline !== 'undefined') JPOnline.disconnect();
@@ -4233,8 +4236,31 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (!JPOnline.signedIn) { showOnlineSignIn(function() { onlineLanding(roomId); }, 'This is an online game. Sign in to join it.'); return; }
         if (!st || !st.room) { showPanel('<h1>No such game</h1><p>This game\'s room is gone (or you are not one of its players).</p><p><button class="jp-btn jp-cancel">Back</button></p>').querySelector('.jp-cancel').onclick = function() { showSetup(); }; return; }
         if (st.room.archive_game_id != +gameId()) { location.href = 'showgame.php?game_id=' + st.room.archive_game_id + '#jplive-room=' + roomId; return; }
+        if (st.room.status == 'abandoned' && st.room.mode != 'custom') { showQueue(st.room.mode, SAID_NO); return; }   // someone said no while this page loaded
         if (st.room.status == 'done' || st.room.status == 'abandoned') { showPanel('<h1>That game is over</h1><p>This room has already finished.</p><p><button class="jp-btn jp-cancel">Back</button></p>').querySelector('.jp-cancel').onclick = function() { showSetup(); }; return; }
         await showOnlineWaiting(st);
+    }
+    // A match that never got going (someone said no, or never arrived): straight back in line.
+    const SAID_NO = 'One of the players couldn\'t make it, so that match is off. You\'re back in line.';
+    const NEVER_CAME = 'A player never arrived, so that match is off. You\'re back in line.';
+    function matchOff(room, why) {
+        if (!online() || G.online.room.id != room.id || G.round) return;
+        if (G.online.unsub) G.online.unsub();
+        JPOnline.disconnect(); G.online = null; loadSettings();
+        G.humans = humanNames(); G.scores = { }; for (let n of allPlayers()) G.scores[n] = 0; renderPodiums();
+        showQueue(room.mode, why);
+    }
+    async function watchMatchOff(room, tok) {
+        let t0 = Date.now(), hostSeen = false;
+        while (alive(tok) && online() && !G.round) {
+            await new Promise(function(r) { setTimeout(r, 4000); });
+            if (!alive(tok) || !online() || G.round) return;
+            hostSeen = hostSeen || hostHere() || JPOnline.isPresent(room.host);
+            let st = null; try { st = await JPOnline.roomState(room.id); } catch (e) { }
+            if (!alive(tok) || !online() || G.round) return;
+            if (st && st.room && st.room.status == 'abandoned') { matchOff(room, SAID_NO); return; }
+            if (!hostSeen && Date.now() - t0 > 90000) { try { await JPOnline.abandonRoom(room.id); } catch (e) { } matchOff(room, NEVER_CAME); return; }
+        }
     }
     async function showOnlineWaiting(st) {
         let room = st.room, tok = ++runToken;
@@ -4265,6 +4291,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             return;
         }
         if (!alive(tok)) return;
+        if (document.hidden) callAttention('Your match is starting');
+        if (room.mode != 'custom') watchMatchOff(room, tok);
         panel.querySelector('.jp-online-status').innerHTML = hostHere() ? 'Waiting for everyone to arrive. The game starts on its own when they have.' : 'Waiting for the host to start the game…';
         panel.querySelector('.jp-online-players').innerHTML = players(JPOnline.presence());
         let unsub = onlineScoresSync(), unsubVotes = onlineVoteSync();
@@ -4276,10 +4304,11 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             while (alive(tok) && Date.now() < deadline && !all.every(function(id) { return JPOnline.isPresent(id); })) await new Promise(function(r) { setTimeout(r, 500); });
             if (!alive(tok)) return;
             let missing = all.filter(function(id) { return !JPOnline.isPresent(id); });
-            if (missing.length && room.mode == 'ranked') {
-                JPOnline.send('abort', { reason: 'A player never arrived, so this ranked match is off. Nothing is scored.' });
+            // A ranked match needs everyone; an unrated one, somebody besides the host.
+            if (room.mode != 'custom' && missing.length && (room.mode == 'ranked' || missing.length >= all.length - 1)) {
                 try { await JPOnline.abandonRoom(room.id); } catch (e) { }
-                onlineLost('A player never arrived, so this ranked match is off. Nothing is scored.');
+                JPOnline.send('abort', { reason: NEVER_CAME });
+                matchOff(room, NEVER_CAME);
                 return;
             }
             for (let i = 3; i > 0; i--) { panel.querySelector('.jp-online-status').innerHTML = 'Everyone\'s here. Starting in ' + i + '…'; JPOnline.send('countdown', { n: i }); await new Promise(function(r) { setTimeout(r, 1000); }); if (!alive(tok)) return; }
@@ -4291,7 +4320,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             offC();
             if (!alive(tok)) return;
             if (!ev) { onlineLost('The host never started the game.'); return; }
-            if (ev.t == 'abort') { onlineLost(ev.reason); return; }
+            if (ev.t == 'abort') { if (room.mode != 'custom') matchOff(room, NEVER_CAME); else onlineLost(ev.reason); return; }
             startGame();
         }
     }
@@ -4300,7 +4329,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     function accountBox() {
         if (!onlineAvailable()) return '';
         if (!JPOnline.signedIn) {
-            return '<div class="jp-online-box"><h2>Play online</h2><p>Real people on this same board: send a friend a link, or join a three-player match.</p><p><button class="jp-btn jp-secondary jp-signup">Create a free account</button> <button class="jp-btn jp-secondary jp-signin">Sign in</button></p></div>';
+            return '<div class="jp-online-box"><h2>Play online</h2><p>Real people on this same board: send a friend a link, or join a match against whoever is looking.</p><div class="jp-hour-slot"></div><p><button class="jp-btn jp-secondary jp-signup">Create a free account</button> <button class="jp-btn jp-secondary jp-signin">Sign in</button></p></div>';
         }
         let p = JPOnline.profile || { name: '?' };
         let rated = p.ranked_games ? ' · rating <b>' + p.elo + '</b> · average Coryat ' + money(Math.round(p.ranked_coryat_sum / p.ranked_games)) + ' over ' + p.ranked_games + ' ranked game' + (p.ranked_games == 1 ? '' : 's') : '';
@@ -4308,7 +4337,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         return '<div class="jp-online-box"><h2>Play online</h2>' +
             '<div class="jp-online-row"><button class="jp-btn jp-lobby">Play with friends</button> <span class="jp-join-wrap"><input type="text" class="jp-join-code" placeholder="lobby code" aria-label="Lobby code" maxlength="6" style="width:7em;min-width:7em;text-transform:uppercase"> <button class="jp-btn jp-secondary jp-join">Join</button></span></div>' +
             '<div class="jp-online-row"><button class="jp-btn jp-secondary jp-ranked">Ranked match</button> <button class="jp-btn jp-secondary jp-unrated">Unrated match</button> <button class="jp-btn jp-secondary jp-leaderboard">Leaderboard</button></div>' +
-            '<div class="jp-note">With friends: this page\'s game with your settings, for two or three of you. Matches: three players, no archive contestants, ' + ONLINE_MATCH_SETTINGS.buzzWindowSeconds + ' s to ring in and ' + ONLINE_MATCH_SETTINGS.answerSeconds + ' s to respond; ranked ones move your rating.</div>' +
+            '<p class="jp-queue-now" hidden></p><div class="jp-hour-slot"></div>' +
+            '<div class="jp-note">Friends play this page\'s game with your settings. Matches pick a game new to everyone: ' + ONLINE_MATCH_SETTINGS.buzzWindowSeconds + ' s to ring in, ' + ONLINE_MATCH_SETTINGS.answerSeconds + ' s to respond.</div>' +
             '<div class="jp-note jp-acct-line">Signed in as <b>' + esc(p.name) + '</b>' + rated + ' <button class="jp-btn jp-secondary jp-signout"' + small + '>Sign out</button> <button class="jp-btn jp-secondary jp-delete-acct"' + small + ' title="Remove the account and everything kept with it">Delete account</button></div></div>';
     }
     function bindAccountBox(panel, back) {
@@ -4366,35 +4396,163 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             if (typeof JPPlayed !== 'undefined' && ids && ids.length) JPPlayed.importIds(ids);
         } catch (e) { }
     }
-    function showQueue(mode) {
-        let tok = ++runToken, t0 = Date.now(), stopped = false;
-        let panel = showPanel('<h1>' + esc(modeLabel(mode)) + '</h1><p class="jp-online-status">Looking for two more players…</p><p class="jp-note jp-queue-time"></p><div class="jp-queue-tip" hidden><p>The queue needs three players at the same moment, and it\'s quiet right now. With a friend, a lobby starts straight away.</p><p><button class="jp-btn jp-queue-lobby">Create a lobby instead</button></p></div>' +
-            '<p class="jp-note">You\'ll be sent to the game\'s page when three are found; keep this tab open. ' + (mode == 'ranked' ? 'Ranked: your rating moves with your finishing place, and your average Coryat counts.' : 'Unrated: nothing counts but bragging rights.') + '</p>' +
-            '<p><button class="jp-btn jp-secondary jp-cancel">Cancel</button></p>');
-        panel.querySelector('.jp-cancel').onclick = async function() { stopped = true; try { await JPOnline.dequeue(); } catch (e) { } showSetup(); };
-        panel.querySelector('.jp-queue-lobby').onclick = async function() {
-            stopped = true; try { await JPOnline.dequeue(); } catch (e) { }
-            try { showLobby(await JPOnline.createRoom(+gameId(), roomSettingsFromS())); } catch (e) { alert('Could not create the lobby: ' + e.message); showSetup(); }
-        };
-        (async function() {
-            try { await JPOnline.enqueue(mode); } catch (e) { panel.querySelector('.jp-online-status').textContent = 'Could not join the queue: ' + e.message; return; }
-            while (!stopped && alive(tok)) {
-                let s = Math.round((Date.now() - t0) / 1000);
-                let tt = panel.querySelector('.jp-queue-time'); if (tt) tt.textContent = 'Waiting ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-                if (s >= 40) panel.querySelector('.jp-queue-tip').hidden = false;
-                let roomId = null;
-                try { roomId = await JPOnline.matchMe(); } catch (e) { }
-                if (roomId) {
-                    stopped = true;
-                    let st = null; try { st = await JPOnline.roomState(roomId); } catch (e) { }
-                    try { await JPOnline.dequeue(); } catch (e) { }
-                    if (st && st.room) { panel.querySelector('.jp-online-status').textContent = 'Match found! Off to the game…'; goToRoom(st.room.archive_game_id, roomId); }
+    // ---- looking for a match ---------------------------------------------------------
+    // The search outlives the panel that started it: you can play this page's game against the
+    // archive's contestants meanwhile, and are asked when a match turns up.
+    let waiter = null;       // { mode, t0, others, pairAfter, error, stopped, show(), found(st) }
+    function startWaiting(mode) {
+        if (waiter && waiter.mode == mode && !waiter.error) return waiter;
+        stopWaiting(false);
+        let w = waiter = { mode: mode, t0: Date.now(), last: 0, asked: 0, others: null, pairAfter: 0, stopped: false, show: null, found: null };
+        let busy = false;
+        let tick = async function() {
+            if (w.stopped || busy || Date.now() - w.last < 2000) return;
+            busy = true;
+            try {
+                // Out of touch for longer than the service waits (a laptop asleep): back in the queue.
+                if (!w.last || Date.now() - w.last > 25000) {
+                    try { await JPOnline.enqueue(mode); w.error = null; } catch (e) { w.error = e.message; if (w.show) w.show(); if (!w.last) { stopWaiting(false); return; } }
+                }
+                w.last = Date.now();
+                if (w.stopped) { JPOnline.dequeue().catch(function() { }); return; }
+                let room = null; try { room = await JPOnline.matchMe(); } catch (e) { }
+                if (room && !w.stopped) {
+                    let st = null; try { st = await JPOnline.roomState(room); } catch (e) { }
+                    let found = w.found;
+                    stopWaiting();
+                    if (st && st.room && found) { callAttention('Match found!'); found(st); }
                     return;
                 }
-                await new Promise(function(r) { setTimeout(r, 2500); });
-            }
-        })();
+                if (Date.now() - w.asked > 9000) { w.asked = Date.now(); takeOnlineNow(await JPOnline.onlineNow(), w); }
+            } finally { busy = false; }
+        };
+        w.timer = setInterval(function() { if (w.show) w.show(); tick(); }, 1000);
+        try { w.port = chrome.runtime.connect({ name: 'queue-beat' }); w.port.onMessage.addListener(tick); } catch (e) { }
+        tick();
+        return w;
+    }
+    function stopWaiting(leave) {
+        let w = waiter; waiter = null;
+        if (w) { w.stopped = true; clearInterval(w.timer); try { if (w.port) w.port.disconnect(); } catch (e) { } }
+        waitChip();
+        return w && leave !== false ? JPOnline.dequeue().catch(function() { }) : Promise.resolve();
+    }
+    function takeOnlineNow(now, w) {
+        if (!now) return;
+        JPOnline.setMatchHour(now.match_hour);
+        if (w) { w.others = now.waiting ? +now.waiting[w.mode] || 0 : null; w.pairAfter = w.mode == 'unrated' ? +now.pair_after || 0 : 0; }
+    }
+    function waited(w) { let s = Math.round((Date.now() - w.t0) / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+    function othersWaiting(n) { return n == null ? '' : n == 0 ? 'Nobody else is waiting yet' : n == 1 ? '1 other person is waiting' : n + ' other people are waiting'; }
+    // Someone who has gone to another tab hears it and sees it in the tab's name.
+    function callAttention(text) {
+        try { JPAudio.play('lights'); } catch (e) { }
+        if (!document.hidden) return;
+        let was = document.title, on = false, t = setInterval(function() {
+            if (!document.hidden) { clearInterval(t); document.title = was; return; }
+            on = !on; document.title = on ? '▶ ' + text : was;
+        }, 900);
+    }
+    function showQueue(mode, note) {
+        let tok = ++runToken;
+        let panel = showPanel('<h1>' + esc(modeLabel(mode)) + '</h1>' + (note ? '<p class="jp-queue-note">' + esc(note) + '</p>' : '') + '<p class="jp-online-status">Looking for other players…</p><p class="jp-note jp-queue-time"></p>' +
+            '<div class="jp-queue-ways"><p><button class="jp-btn jp-queue-play">Play this game while you wait</button> <button class="jp-btn jp-secondary jp-queue-lobby">Invite a friend instead</button></p>' +
+            '<p class="jp-note">You keep your place in line. When a match is found, it asks before it interrupts, and this game waits for you in its tab.</p></div>' +
+            '<div class="jp-hour-slot"></div>' +
+            '<p class="jp-note">' + (mode == 'ranked' ? 'Ranked, three players: your rating moves with your finishing place, and your average Coryat counts.' : 'Unrated: nothing counts but bragging rights.') + '</p>' +
+            '<p><button class="jp-btn jp-secondary jp-cancel">Cancel</button></p>');
+        let q = function(sel) { return panel.querySelector(sel); };
+        let w = startWaiting(mode);
+        fillMatchHour(q('.jp-hour-slot'));
+        w.show = function() {
+            waitChip();
+            if (!panel.isConnected) return;
+            if (w.error) q('.jp-online-status').textContent = 'Could not join the queue: ' + w.error;
+            else q('.jp-queue-time').textContent = 'Waiting ' + waited(w) + (w.others == null ? '' : ' · ' + othersWaiting(w.others) + (w.others == 1 && w.pairAfter ? '; the two of you start after ' + w.pairAfter + ' seconds' : ''));
+        };
+        w.found = function(st) {
+            if (!liveActive) return;
+            if (panel.isConnected && alive(tok)) { q('.jp-online-status').textContent = 'Match found! Off to the game…'; goToRoom(st.room.archive_game_id, st.room.id); }
+            else offerMatch(st);
+        };
+        w.show();
+        q('.jp-cancel').onclick = async function() { await stopWaiting(); showSetup(); };
+        q('.jp-queue-play').onclick = function() { startGame(); waitChip(); };
+        q('.jp-queue-lobby').onclick = async function() {
+            await stopWaiting();
+            try { showLobby(await JPOnline.createRoom(+gameId(), roomSettingsFromS())); } catch (e) { alert('Could not create the lobby: ' + e.message); showSetup(); }
+        };
         setHint('');
+    }
+    // While you play something else: a small sign that you're still in line, in the bottom bar.
+    function waitChip() {
+        if (!U) return;
+        let el = U.root.querySelector('.jp-wait-chip');
+        if (!waiter || U.stage.querySelector('.jp-queue-ways')) { if (el) el.remove(); return; }
+        if (!el) { el = h('button', 'jp-wait-chip'); el.type = 'button'; U.root.querySelector('.jp-foot').insertBefore(el, U.root.querySelector('.jp-pause-btn')); el.title = 'Still looking for a match. Click to stop looking.'; el.onclick = function() { stopWaiting(); el.blur(); }; }
+        el.innerHTML = 'Looking for a match · ' + waited(waiter) + (waiter.others ? ' · ' + waiter.others + ' waiting' : '') + ' <span aria-hidden="true">✕</span>';
+    }
+    // A match turned up in the middle of another game: that game stops where it is, and the match
+    // opens in a tab of its own. The others are waiting, so no answer in 30 seconds means no.
+    const OFFER_MS = 30000;
+    function offerMatch(st) {
+        if (pauseEl) closePauseMenu();
+        JPClock.pause();
+        let el = pauseEl = h('div', 'jp-dialog jp-match-offer'), until = Date.now() + OFFER_MS, answered = false;
+        let me = JPOnline.user && JPOnline.user.id, names = st.players.filter(function(p) { return p.user_id != me; }).map(function(p) { return esc(p.name); });
+        el.innerHTML = '<div class="jp-panel jp-pause-plain"><h1>Match found!</h1><p><b>' + names.join('</b> and <b>') + '</b> ' + (names.length == 1 ? 'is' : 'are') + ' ready to play. The match opens in a new tab; this game stays paused here.</p>' +
+            '<div class="jp-menu-row"><button class="jp-btn jp-offer-join">Join the match</button><button class="jp-btn jp-secondary jp-offer-no">Not now</button></div><p class="jp-note jp-offer-left"></p></div>';
+        U.root.appendChild(el);
+        let url = new URL('showgame.php?game_id=' + st.room.archive_game_id + '#jplive-room=' + st.room.id, location.href).href;
+        let decline = function(close) {
+            if (answered) return; answered = true;
+            JPOnline.abandonRoom(st.room.id).catch(function() { });     // the others go back in line at once
+            if (close && pauseEl === el) closePauseMenu();
+        };
+        el.querySelector('.jp-offer-join').onclick = function() {
+            answered = true;
+            if (!window.open(url, '_blank')) { location.href = url; return; }
+            closePauseMenu();
+            if (G.round && !G.recorded) showPauseMenu();                 // this game: on hold, with the usual menu
+        };
+        el.querySelector('.jp-offer-no').onclick = function() { decline(true); };
+        (function tick() {
+            if (answered) return;
+            if (!el.isConnected) { decline(); return; }                 // closed with Esc
+            let left = Math.ceil((until - Date.now()) / 1000);
+            if (left <= 0) { decline(true); return; }
+            el.querySelector('.jp-offer-left').textContent = 'They wait ' + left + ' more second' + (left == 1 ? '' : 's') + '.';
+            setTimeout(tick, 250);
+        })();
+        setTimeout(function() { let b = el.querySelector('.jp-offer-join'); if (b) b.focus({ preventScroll: true }); }, 0);
+    }
+    // ---- the weekly match hour, in the player's own time ------------------------------
+    function fillMatchHour(slot) {
+        if (!slot) return;
+        let m = JPOnline.matchHour(); if (!m) return;
+        let at = function(t) { return new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); }, d = new Date(m.start), hrs = (m.start - Date.now()) / 3600000;
+        let when = d.toDateString() == new Date().toDateString() ? 'today' : d.toLocaleDateString(undefined, { weekday: 'long' }) + (hrs > 144 ? ', ' + d.toLocaleDateString(undefined, { month: 'long', day: 'numeric' }) : '');
+        slot.innerHTML = m.on
+            ? '<div class="jp-hour jp-on"><b>Match hour is on</b> until ' + esc(at(m.end)) + '. This is the best time of the week to find a match.</div>'
+            : '<div class="jp-hour"><b>Match hour:</b> ' + esc(when) + ' at ' + esc(at(m.start)) + ', every week. It\'s when players look for each other. <span class="jp-hour-add">Add it to <a class="jp-link jp-hour-google" target="_blank" rel="noopener">Google Calendar</a> or <a class="jp-link jp-hour-ics" download="j-play-live-match-hour.ics">another calendar</a>.</span></div>';
+        if (m.on) return;
+        slot.querySelector('.jp-hour-google').href = JPOnline.matchHourGoogle();
+        slot.querySelector('.jp-hour-ics').href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(JPOnline.matchHourIcs());
+    }
+    // The setup screen's box: who is waiting right now, kept fresh while the screen is up.
+    async function watchQueue(box) {
+        let el = box.querySelector('.jp-queue-now'); if (!el) return;
+        while (el.isConnected && liveActive) {
+            if (!document.hidden) {
+                let now = await JPOnline.onlineNow(); if (!now) return;
+                takeOnlineNow(now); fillMatchHour(box.querySelector('.jp-hour-slot'));
+                let u = +(now.waiting || { }).unrated || 0, r = +(now.waiting || { }).ranked || 0, n = function(k, what) { return k ? (k == 1 ? '1 person is' : k + ' people are') + ' waiting for ' + what + ' match' : ''; };
+                el.textContent = [ n(u, 'an unrated'), n(r, 'a ranked') ].filter(Boolean).join(', and ') + (u || r ? ' right now.' : '');
+                el.hidden = !(u || r);
+                for (let x of [ [ '.jp-unrated', u ], [ '.jp-ranked', r ] ]) { let b = box.querySelector(x[0]); if (b) b.classList.toggle('jp-secondary', !x[1]); }
+            }
+            await new Promise(function(r) { setTimeout(r, 15000); });
+        }
     }
     // Says how a player's microphone check went, for the lobby table.
     function micLabel(m) { return m == 'ok' ? '<span class="jp-plus">mic ok</span>' : m == 'quiet' ? '<span class="jp-note" title="The microphone opened but heard almost nothing: check the input level">mic quiet</span>' : m == 'none' ? '<span class="jp-minus" title="No microphone could be opened">no mic</span>' : m == 'typing' ? '<span class="jp-note">typing</span>' : '<span class="jp-note">mic untested</span>'; }
@@ -4404,6 +4562,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         function fallback() { try { let ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); ok(); } catch (e) { } }
     }
     function showLobby(st) {
+        stopWaiting(false);
         let tok = ++runToken, room = st.room, host = room.host == JPOnline.user.id, stopped = false, me = JPOnline.user.id;
         let link = inviteLink(room.code, room.archive_game_id);
         JPOnline.warmup();

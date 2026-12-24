@@ -95,6 +95,16 @@ The free plan covers it (two active projects per organization). What is there:
 - **Keys**: the extension ships the project URL and the *publishable* key (public by design;
   row-level security is what protects the data). The service-role key lives only in the edge
   functions' environment. Never put it in the extension.
+- **The schema** is in `supabase/schema.sql` and `supabase/realtime.sql`, read out of the live
+  project on Dec 24, 2026. `node test/online/local/stack.js up` runs a throwaway copy of the whole
+  service from them in Docker, and `test/online/local_game.js` plays on it.
+- **Proposed changes** wait in `supabase/proposed/`, each file on its own, none applied. The
+  extension works with or without them. With `01-online-now.sql` the setup screen and the queue say
+  how many others are waiting; with `02-pair-when-quiet.sql` two unrated players start after 45
+  seconds without a third (`meta` key `pair_after`). `PROPOSED=1 node test/online/local/stack.js up`
+  tries them on the copy.
+- **Match hour**: Sunday 8 PM Eastern, built in (`MATCH_HOUR` in `online.js`). Once
+  `01-online-now.sql` is applied, the `meta` row `match_hour` moves it without a release.
 - **Migrations** were applied through the Supabase MCP (`jplay_core`, `jplay_functions`,
   `jplay_realtime_policies`, `jplay_membership_helpers`); the SQL is in the dashboard's
   migration history. `test/online/api.js` and `test/online/e2e_online.js` (three browsers with

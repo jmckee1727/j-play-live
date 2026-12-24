@@ -121,6 +121,61 @@ window.JPOnline = (function() {
     function enqueue(mode) { return rpc('enqueue', { p_mode: mode }); }
     function matchMe() { return rpc('match_me', { }); }
     function dequeue() { return rpc('dequeue', { }); }
+    // What the service knows about right now: how many others are waiting for each kind of
+    // match, and (if set there) the weekly match hour. A service without the function answers
+    // null, once per page, and everything works as if nobody had asked.
+    let noOnlineNow = false;
+    async function onlineNow() {
+        if (!user || noOnlineNow) return null;
+        try { return await rpc('online_now', { }); } catch (e) { if (/online_now|schema cache|does not exist/i.test(e.message)) noOnlineNow = true; return null; }
+    }
+
+    // ---- the weekly match hour -------------------------------------------------------
+    // One hour a week when everyone who wants a match looks for one at the same time. The time is
+    // kept by the clock of one city, so it stays put there when the clocks change. The service
+    // can move it (meta 'match_hour', same fields) without a new version of the extension.
+    const MATCH_HOUR = { day: 0, hour: 20, minutes: 60, tz: 'America/New_York' };   // day 0 = Sunday
+    const DAY2 = [ 'SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA' ];
+    let matchCfg = MATCH_HOUR;
+    function setMatchHour(c) {
+        if (!c || typeof c != 'object') return;
+        let ok = c.day >= 0 && c.day <= 6 && c.hour >= 0 && c.hour <= 23 && c.minutes >= 15 && c.minutes <= 240;
+        try { new Intl.DateTimeFormat('en-US', { timeZone: c.tz }); } catch (e) { ok = false; }
+        if (ok && c.tz) matchCfg = { day: Math.floor(c.day), hour: Math.floor(c.hour), minutes: Math.floor(c.minutes), tz: String(c.tz) };
+    }
+    // The wall clock in a time zone at an instant, as if it were UTC.
+    function wallAt(t, tz) {
+        let o = { }; for (let p of new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(new Date(t))) o[p.type] = +p.value;
+        return Date.UTC(o.year, o.month - 1, o.day, o.hour, o.minute, o.second);
+    }
+    // The instant at which that zone's clock shows `wall`.
+    function fromWall(wall, tz) { let t = wall; for (let i = 0; i < 3; i++) t += wall - wallAt(t, tz); return t; }
+    // The match hour that is on now, or the next one.
+    function matchHour(now, cfg) {
+        cfg = cfg || matchCfg; now = now == null ? Date.now() : now;
+        let w = new Date(wallAt(now, cfg.tz));
+        for (let d = -1; d < 9; d++) {
+            let day = new Date(Date.UTC(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate() + d, cfg.hour));
+            if (day.getUTCDay() != cfg.day) continue;
+            let start = fromWall(day.getTime(), cfg.tz), end = start + cfg.minutes * 60000;
+            if (end > now) return { start: start, end: end, on: start <= now };
+        }
+        return null;
+    }
+    function icsLocal(t, tz) { return new Date(wallAt(t, tz)).toISOString().replace(/[-:]/g, '').slice(0, 15); }
+    const HOUR_TITLE = 'J-Play Live match hour', HOUR_TEXT = 'Open any game on j-archive.com, click Play Live, then Unrated match or Ranked match.';
+    function matchHourGoogle(now) {
+        let m = matchHour(now), tz = matchCfg.tz;
+        return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(HOUR_TITLE) + '&dates=' + icsLocal(m.start, tz) + '/' + icsLocal(m.end, tz) +
+            '&ctz=' + encodeURIComponent(tz) + '&recur=' + encodeURIComponent('RRULE:FREQ=WEEKLY;BYDAY=' + DAY2[matchCfg.day]) + '&details=' + encodeURIComponent(HOUR_TEXT) + '&location=' + encodeURIComponent('https://j-archive.com');
+    }
+    // A calendar file any other calendar opens, with a reminder ten minutes before.
+    function matchHourIcs(now) {
+        let m = matchHour(now), tz = matchCfg.tz;
+        return [ 'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//J-Play Live//Match hour//EN', 'BEGIN:VEVENT', 'UID:match-hour@j-play-live', 'DTSTAMP:' + new Date(now == null ? Date.now() : now).toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z',
+            'DTSTART;TZID=' + tz + ':' + icsLocal(m.start, tz), 'DTEND;TZID=' + tz + ':' + icsLocal(m.end, tz), 'RRULE:FREQ=WEEKLY;BYDAY=' + DAY2[matchCfg.day],
+            'SUMMARY:' + HOUR_TITLE, 'DESCRIPTION:' + HOUR_TEXT.replace(/,/g, '\\,'), 'URL:https://j-archive.com', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + HOUR_TITLE, 'TRIGGER:-PT10M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', '' ].join('\r\n');
+    }
     function reroll(id) { return rpc('reroll_game', { p_room: id }); }
     function noteMaxGame(id) { if (user && id > 0) rpc('note_max_game', { p_id: id }).catch(function() { }); }
 
@@ -326,6 +381,7 @@ window.JPOnline = (function() {
         signUp: signUp, signIn: signIn, signOut: signOut, deleteAccount: deleteAccount, loadProfile: loadProfile, rename: rename, rpc: rpc,
         syncUp: syncUp, myResults: myResults, leaderboard: leaderboard,
         createRoom: createRoom, setPlayerStatus: setPlayerStatus, joinRoom: joinRoom, roomState: roomState, setRoom: setRoom, startRoom: startRoom, leaveRoom: leaveRoom, abandonRoom: abandonRoom, finishRoom: finishRoom,
+        onlineNow: onlineNow, matchHour: matchHour, setMatchHour: setMatchHour, matchHourGoogle: matchHourGoogle, matchHourIcs: matchHourIcs,
         enqueue: enqueue, matchMe: matchMe, dequeue: dequeue, reroll: reroll, noteMaxGame: noteMaxGame,
         connect: connect, warmup: warmup, disconnect: disconnect, send: send, on: on, waitFor: waitFor, waitForAny: waitForAny, drain: drain, get log() { return log; }, isPresent: isPresent, presence: presence, syncClock: syncClock, hostNow: hostNow, onReconnect: onReconnect, get rtt() { return rtt; },
         get roomId() { return roomId; }, get hostId() { return hostId; }, log: log,

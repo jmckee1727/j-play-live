@@ -151,7 +151,7 @@ the show's champion keeps the title, and online games skip the introductions.
 | `clock.js` | `JPClock`: a pausable game clock. Every game timer runs on it, which is what makes Pause freeze the game mid-clue. |
 | `audio.js` | `JPAudio`: text-to-speech (`speak`), sound effects (`play`, with `sounds/` overrides), speech recognition (`listen`). |
 | `judge.js` | `JPJudge`: decides whether your response matches the archive's correct response — "what is" optional, articles ignored, surnames accepted, typos forgiven, and homophones heard the recognizer's way ("low" for lo, "Shawn" for Sean) folded by sound and by a table of the irregular ones. |
-| `test/` | The test rigs: `harness.js` plays whole games in jsdom (several modes), `online/e2e_online.js` runs three browsers against the live service, `ear/prompt_test*.js` measure the studio ear's prompting. `npm install` in `test/`, then `./fetch_fixture.sh`. |
+| `test/` | The test rigs: `harness.js` plays whole games in jsdom (several modes), `online/local/stack.js` runs a throwaway copy of the online service in Docker and `online/local_game.js` plays whole online games on it with connections dropped in the middle, `online/e2e_online.js` runs three browsers against the live service, `ear/prompt_test*.js` measure the studio ear's prompting. `npm install` in `test/`, then `./fetch_fixture.sh`. |
 | `interpret.js` | `JPInterpret`: reads a clue like a contestant to phrase the response ("Who is" / "Who are" / "What is" / "What are"), from the noun after "this", pronouns, the category and plurality. |
 | `reader.js` | `JPReader`: makes archive text speakable — abbreviations ("cont. U.S.", "pres."), Roman numerals ("Henry VIII"), decades ("the '60s"), dashes, ALL-CAPS categories, bracketed asides. |
 | `wagers.js` | `JPWagers`: how the contestants wager. Final Jeopardy! uses the standard game theory (leader shores up or keeps a lock, second place beats the leader by $1 / covers / goes all in, everyone else all in); Daily Doubles use a sensible heuristic. The reasoning is shown at the reveal. |
@@ -192,6 +192,11 @@ to the email) from the box at the top of the setup screen, and the same box offe
   contestants: the three of you fight over every clue, with the same timing for everyone (6 s to
   ring in, 8 s to respond). Ranked games move your **rating** (Elo by finishing place; everyone
   starts at 1200) and your **average Coryat** in ranked play; the **Leaderboard** shows both.
+  While you wait you can **play this page's game**: you keep your place in line, and a match that
+  turns up asks before it interrupts and opens in a tab of its own. If someone says no or never
+  arrives, the others go straight back in line.
+* **Match hour** — Sundays, 8 PM Eastern, shown in your own time with a link that puts it in your
+  calendar: one hour a week when everyone who wants a match looks for one.
 * Your results — scores, Coryat, which games you've played — are kept with the account, so the
   matchmaking never repeats a game and your ✓ marks follow you to another computer. **Delete
   account** removes all of it.

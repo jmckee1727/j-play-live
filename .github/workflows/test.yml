@@ -20,8 +20,44 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci --ignore-scripts
         working-directory: test
-      - run: node test/online/join_test.js && node test/online/replay_test.js && node test/judge/judge_test.js && node test/make_fixture.js
+      - run: node test/online/join_test.js && node test/online/replay_test.js && node test/online/match_hour_test.js && node test/judge/judge_test.js && node test/make_fixture.js
       - name: a whole game
         run: |
           env FIXTURE=synthetic ${{ matrix.mode }} node test/harness.js | tee game.log
           grep -q '^ERRORS: 0' game.log
+  # Whole online games between browsers, on a copy of the service that lives and dies with the job
+  # (test/online/local/stack.js), with connections dropped in the middle. Never the live service.
+  online:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: drops, proposed: "", games: "guest-cut guest-hole host-cut host-hole" }
+          - { name: basics, proposed: "", games: "clean two three host-gone" }
+          - { name: quiet queue, proposed: "1", games: "decline busy ghost" }
+    name: online, ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts && npx playwright install --with-deps chromium && node make_fixture.js
+        working-directory: test
+      - name: start the copy of the service
+        env: { PROPOSED: "${{ matrix.proposed }}" }
+        run: |
+          nohup node test/online/local/stack.js up > stack.log 2>&1 &
+          for i in $(seq 150); do sleep 2; grep -q "READY" stack.log && break; if grep -q "FAILED" stack.log; then break; fi; done
+          cat stack.log; grep -q READY stack.log
+      - run: node test/online/local_game.js ${{ matrix.games }}
+  extension:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts && npx playwright install --with-deps chromium
+        working-directory: test
+      - run: xvfb-run -a node test/beat_test.js

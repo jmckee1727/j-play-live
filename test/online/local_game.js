@@ -41,7 +41,7 @@ async function player(browser, name, log) {
     const code = js.map(f => fs.readFileSync(path.join(EXT, f), 'utf8').replace(/https:\/\/ckcgupksgfadhtyhycdl\.supabase\.co/g, 'http://127.0.0.1:' + port) + '\n//# sourceURL=' + f);
     const styles = css.map(f => fs.readFileSync(path.join(EXT, f), 'utf8')).join('\n');
     ctx.on('page', p => p.on('pageerror', e => { log.push(name + ' page error: ' + e.message); fails++; }));
-    await ctx.route(u => !/^(http|ws):\/\/127\.0\.0\.1/.test(u.href), r => /j-archive\.com\/showgame/.test(r.request().url()) ? r.fulfill({ contentType: 'text/html', body: html }) : r.abort());
+    await ctx.route(u => !/^(http|ws):\/\/127\.0\.0\.1/.test(u.href), r => /j-archive\.com\/showgame/.test(r.request().url()) ? r.fulfill({ contentType: 'text/html', body: html }) : /^https:\/\/ext\.test\/fonts\//.test(r.request().url()) ? r.fulfill({ path: path.join(EXT, new URL(r.request().url()).pathname), headers: { 'access-control-allow-origin': '*' } }) : r.abort());
     await ctx.addInitScript(stub);
     // Every page load gets the extension's scripts, as Chrome would do it.
     await ctx.exposeFunction('__code', () => ({ code, styles }));

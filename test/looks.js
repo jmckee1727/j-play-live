@@ -28,7 +28,7 @@ window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
     const browser = await chromium.launch({ headless: true, executablePath: process.env.PW_CHROME || undefined, args: [ '--no-sandbox', '--autoplay-policy=no-user-gesture-required' ] });
     const errors = [ ];
     async function open(settings, hash, store, local) {
-        const ctx = await browser.newContext({ viewport: { width: W, height: H } });
+        const ctx = await browser.newContext({ viewport: { width: W, height: H }, timezoneId: 'America/New_York' });
         const page = await ctx.newPage();
         page.on('pageerror', e => errors.push(e.message));
         await page.route('**/*', route => {
@@ -64,9 +64,21 @@ window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
         challenge: async () => { const p = await open(BASE, '#jplive-challenge=' + encodeURIComponent('Dana~12400~9800')); await p.waitForTimeout(1200); return p; },
         lobby: async () => { const p = await open(BASE); await start(p); await p.evaluate(st => { Object.defineProperty(JPOnline, 'user', { get: () => ({ id: 'a' }) }); JPOnline.roomState = async () => st; JPOnline.warmup = () => { }; jpLiveDebug.lobby(st); }, LOBBY); await p.waitForTimeout(400); return p; },
     };
+    // For the store: the same screens with a game well under way (only when asked for by name).
+    const midgame = async (n, stop) => {
+        const p = await open(Object.assign({ }, BASE, { autoAdvanceMs: 60, difficulty: 'custom', customMedian: 700, customSpread: 'normal', buzzWindowSeconds: 8 })); await start(p); await p.click('.jp-start');
+        await p.evaluate(({ n, stop }) => { let ans = null, lit = null; const played = () => Object.keys(jpLiveDebug.state.played || { }).length, q = s => document.querySelector(s); window.__bot = setInterval(() => {
+            const cells = [ ...document.querySelectorAll('.jp-cell.jp-pickable') ]; if (cells.length) { if (stop == 'board' && played() >= n) { clearInterval(window.__bot); window.__there = true; return; } cells[(played() * 7) % cells.length].click(); }
+            const l = q('.jp-clue.jp-lit'); if (l && l !== lit) { lit = l; if (stop == 'clue' && played() >= n) { clearInterval(window.__bot); window.__there = true; return; } if (played() % 5 != 1 && played() % 5 != 3) document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true })); } if (!l) lit = null;
+            const w = q('.jp-wager'); if (w) { w.value = Math.max(+w.min || 0, Math.min(+w.max, 1000)); w.dispatchEvent(new Event('input', { bubbles: true })); q('.jp-ok').click(); }
+            const i = q('.jp-answer.jp-show .jp-input'); if (i && !ans) { const c = jpLiveDebug.state.current; i.value = 'What is ' + String(c ? c.correct : '').replace(/<[^>]+>/g, '') + '?'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); if (stop == 'response' && played() >= n) { clearInterval(window.__bot); jpLiveDebug.settings.autoAdvanceMs = 60000; window.__there = true; return; } } ans = i;
+        }, 25); }, { n, stop });
+        await p.waitForFunction(() => window.__there, null, { timeout: 60000 }); await p.waitForTimeout(stop == 'response' ? 500 : 150); return p;
+    };
+    const STORE = { 'store-1-clue': () => midgame(14, 'clue'), 'store-2-board': () => midgame(12, 'board'), 'store-3-response': () => midgame(17, 'response') };
     for (const name of (only.length ? only : Object.keys(SCREENS))) {
         try {
-            const p = await SCREENS[name]();
+            const p = await (SCREENS[name] || STORE[name])();
             if (name == 'page') console.log('script load, ms:', JSON.stringify(p.loadMs));
             await p.screenshot({ path: path.join(OUT, name + '.png') });
             const over = await p.evaluate(() => { const r = document.querySelector('#jp_live'); if (!r || r.style.display == 'none') return ''; const bad = [ ]; r.querySelectorAll('*').forEach(e => { const b = e.getBoundingClientRect(); if (b.width && (b.right > innerWidth + 1 || b.left < -1) && getComputedStyle(e).position != 'absolute') bad.push(e.className); }); return bad.slice(0, 4).join(' | '); });

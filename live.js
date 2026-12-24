@@ -4329,7 +4329,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     function accountBox() {
         if (!onlineAvailable()) return '';
         if (!JPOnline.signedIn) {
-            return '<div class="jp-online-box"><h2>Play online</h2><p>Real people on this same board: send a friend a link, or join a match against whoever is looking.</p><div class="jp-hour-slot"></div><p><button class="jp-btn jp-secondary jp-signup">Create a free account</button> <button class="jp-btn jp-secondary jp-signin">Sign in</button></p></div>';
+            return '<div class="jp-online-box"><h2>Play online</h2><p>Real people on this same board: send a friend a link, or join a match.</p><p><button class="jp-btn jp-secondary jp-signup">Create a free account</button> <button class="jp-btn jp-secondary jp-signin">Sign in</button></p><div class="jp-hour-slot jp-brief"></div></div>';
         }
         let p = JPOnline.profile || { name: '?' };
         let rated = p.ranked_games ? ' · rating <b>' + p.elo + '</b> · average Coryat ' + money(Math.round(p.ranked_coryat_sum / p.ranked_games)) + ' over ' + p.ranked_games + ' ranked game' + (p.ranked_games == 1 ? '' : 's') : '';
@@ -4532,6 +4532,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let m = JPOnline.matchHour(); if (!m) return;
         let at = function(t) { return new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); }, d = new Date(m.start), hrs = (m.start - Date.now()) / 3600000;
         let when = d.toDateString() == new Date().toDateString() ? 'today' : d.toLocaleDateString(undefined, { weekday: 'long' }) + (hrs > 144 ? ', ' + d.toLocaleDateString(undefined, { month: 'long', day: 'numeric' }) : '');
+        if (slot.classList.contains('jp-brief')) { slot.innerHTML = '<p class="jp-note">' + (m.on ? '<b>Match hour is on now</b>, until ' + esc(at(m.end)) + '.' : 'Match hour: ' + esc(when) + ' at ' + esc(at(m.start)) + ', every week.') + '</p>'; return; }
         slot.innerHTML = m.on
             ? '<div class="jp-hour jp-on"><b>Match hour is on</b> until ' + esc(at(m.end)) + '. This is the best time of the week to find a match.</div>'
             : '<div class="jp-hour"><b>Match hour:</b> ' + esc(when) + ' at ' + esc(at(m.start)) + ', every week. It\'s when players look for each other. <span class="jp-hour-add">Add it to <a class="jp-link jp-hour-google" target="_blank" rel="noopener">Google Calendar</a> or <a class="jp-link jp-hour-ics" download="j-play-live-match-hour.ics">another calendar</a>.</span></div>';

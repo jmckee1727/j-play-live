@@ -42,6 +42,14 @@ Not affiliated with Jeopardy Productions, Sony Pictures Television, or the J! Ar
 
 ## Screenshots (1280×800) — in store/screenshots/
 
+For 0.17, in `store/screenshots/0.17/`, all on the made-up game (no real clues), in this order:
+`1-clue.png` a clue with the lights on, `2-online.png` three people online in a close game,
+`3-board.png` the board partway through a round, `4-response.png` a response judged,
+`5-setup.png` the first screen. Made with `node test/looks.js out store-1-clue store-2-board
+store-3-response setup`; the online one is three players on the local copy of the service.
+
+The set in the store now:
+
 1. `1-clue.png` — the clue screen with the category strip and the lights on.
 2. `2-board.png` — the board during the category read-through.
 3. `3-response.png` — a response judged, podiums updated.

@@ -17,6 +17,10 @@ the privacy policy URL, and short test instructions for the reviewer.
 **0.14.0 submitted for review on November 7, 2026** (set to publish automatically once it passes;
 0.13.1 stays public until then).
 
+**0.14.4 is live** (November 28, 2026). **0.16.0 is ready on `push-dec24`**, not merged or submitted.
+Merge it to `main` first: that puts up the page its challenge and invite links point to
+(`index.html`, GitHub Pages). Then submit to the store. 0.15.x was used on unshipped branches, so it is skipped.
+
 ## Updates later
 
 Bump `"version"` in `manifest.json` (the store rejects a version it has already seen — and its

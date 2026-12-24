@@ -4,12 +4,12 @@ Play archived *Jeopardy!* games live on [J! Archive](https://j-archive.com): the
 each clue aloud, you ring in against the original contestants, and you answer by voice.
 Built on top of **j-play 1.4.0** by Wayne Davison (the original "review" mode is still there).
 
-## Try it (before the Chrome Web Store listing is live)
+## Try it
 
-Friends-and-family install page, with the download and the steps in plain language:
-**https://jmckee1727.github.io/j-play-live/**. The zip behind the button is the newest
-[release](https://github.com/jmckee1727/j-play-live/releases/latest) (`j-play-live.zip`,
-the exact package built by `build.sh`).
+Add it from the [Chrome Web Store](https://chromewebstore.google.com/detail/knmdbebngmkekoeoaoekogeaipinklnp).
+**https://jmckee1727.github.io/j-play-live/** (`index.html`) is the page to send people to: it links the
+store, and it is where challenge links (`#challenge=game~name~score~coryat`) and lobby invites
+(`#join=CODE~game`) land, so a friend without the extension gets both the install button and the game.
 
 ## Install (unpacked)
 
@@ -30,8 +30,8 @@ The host can speak with a natural neural voice that runs entirely on your comput
 (open source, Apache 2.0), executed in the browser with ONNX Runtime on the graphics processor
 (WebGPU) or the CPU (WebAssembly). It's a one-time download from Hugging Face (about 326 MB for
 the GPU build, 92 MB for the CPU build), cached by the browser; after that nothing leaves the
-machine. On the setup screen, under **Host voice**, click **Check my computer** and then
-**Download the studio voice**. With WebGPU a clue is synthesized in well under its own length;
+machine. On the setup screen, **Get the studio host** downloads the voice and the studio ear together
+(the separate controls are under **All settings**). With WebGPU a clue is synthesized in well under its own length;
 on the CPU the game synthesizes the round's clues ahead of time so play stays smooth. If the
 studio voice is off, not downloaded, or fails, the system voice is used automatically. The
 contestants get studio voices of their own (distinct from the host's, matched to a guess at

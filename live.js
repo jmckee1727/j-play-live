@@ -1555,10 +1555,47 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 // On the CPU with only the GPU build on disk, run that build rather than download another mid-game.
                 let dtype = dev == 'wasm' && neuralCaps.cached.fp32 && !neuralCaps.cached.q8 ? 'fp32' : undefined;
                 await neuralLoad(dev, dtype);
+                prefetchOpening();
                 prefetchHostLines();
             }
         } catch (e) { }
         if (U && U.stage) refreshNeuralUI(U.stage);
+    }
+
+    // What the host says between Start and the first pick, made while the setup screen is up:
+    // the introductions, the categories, who starts, and the clues at the top of the board.
+    function prefetchOpening() {
+        if (!usingNeural() || !G || G.round || online()) return;
+        let v = S.neuralVoice, line = function(t) { return JPReader.forNeural(t, 'line'); };
+        let was = { champ: G.champ, control: G.control };   // who starts, for the lines' sake; the game itself decides at Start
+        G.champ = pickChampion();
+        G.control = G.champ ? YOU : (realNames()[0] || humans()[0]);
+        if (S.intro !== false) JPNeural.prefetch([ INTRO_FIRST ].concat(introLines().map(function(l) { return l.text; })).map(line), v, S.rate, 10);
+        if (S.readCategories) {
+            JPNeural.prefetch([ line('Let\'s take a look at the categories.') ], v, S.rate * 0.95, 20);
+            for (let i = 0; i < 6; i++) {
+                let c = categoryInfo(i);
+                JPNeural.prefetch([ JPReader.forNeural(categorySpoken(c.name, i), 'category') ], v, S.rate * CATEGORY_RATE, 21 + i);
+                if (c.comments) JPNeural.prefetch([ line(JPReader.commentToSpeech(c.comments)) ], v, S.rate, 21 + i);
+            }
+        }
+        JPNeural.prefetch([ line(roundOpeningLine('J')) ], v, S.rate, 28);
+        prefetchLikely('J', 30);
+        G.champ = was.champ; G.control = was.control;
+    }
+    // The clues most likely to be picked next, moved to the front of the queue: the next one down
+    // in the category just played, then the top of every other category.
+    function prefetchLikely(round, priority) {
+        if (!usingNeural()) return;
+        let top = { }, last = G.current ? position(G.current.num) : null;
+        for (let n of roundNums(round)) { if (G.played[n]) continue; let p = position(n); if (p && (!top[p.col] || p.row < position(top[p.col]).row)) top[p.col] = n; }
+        let nums = Object.keys(top).map(function(k) { return top[k]; });
+        if (last && top[last.col]) nums = [ top[last.col] ].concat(nums.filter(function(n) { return n != top[last.col]; }));
+        nums.forEach(function(n, i) { prefetchClue(n, priority + i); });
+    }
+    function prefetchClue(n, priority) {
+        if (!usingNeural()) return;
+        try { JPNeural.prefetch([ JPReader.forNeural(clueInfo(n).queryText, 'clue') ], S.neuralVoice, S.rate, priority); } catch (e) { }
     }
 
     // Short host lines used all game long: have them ready before the first clue.
@@ -1743,6 +1780,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         };
         panel.querySelector('.jp-scores').onclick = function() { showScores(showSetup); };
         panel.querySelector('.jp-cancel').onclick = function() { quitLive(); };
+        prefetchOpening();
         setTimeout(function() { let b = panel.querySelector('.jp-start'); if (b && panel.isConnected) b.focus({ preventScroll: true }); }, 0);
         setHint('');
         renderPodiums();
@@ -1954,7 +1992,28 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     function dayWord(n) { return [ 'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten' ][n] || String(n); }
     // "Today's contestants": the challengers in podium order, then the returning
     // champion, the way the show's announcer does it. Skippable as a whole.
+    const INTRO_FIRST = 'This is Jeopardy! Let\'s meet today\'s contestants.';
     async function introduceContestants(tok) {
+        let lines = introLines();
+        if (!lines.length) return;
+        setHeader('Jeopardy!', 'Meet today\'s contestants', '');
+        setHint('Click or press ' + anyKeyHtml() + ' to skip.');
+        let r = await hostSaySkippable(INTRO_FIRST, tok);
+        if (!alive(tok)) return;
+        for (let ln of lines) {
+            if (r.skipped) break;
+            (ln.all || [ ln.who ]).forEach(function(w) { podiumLine(w, esc(ln.show)); });
+            lightPodium(ln.who);
+            if (ln.all) U.podiums.querySelectorAll('.jp-podium').forEach(function(p) { if (ln.all.indexOf(p.dataset.who) >= 0) p.classList.add('jp-lit'); });
+            r = await hostSaySkippable(ln.text, tok);
+            if (!alive(tok)) return;
+            if (!r.skipped) { await sleep(250, tok); if (!alive(tok)) return; }
+        }
+        lightPodium(null);
+        clearPodiumLines();
+        setHint('');
+    }
+    function introLines() {
         let real = realNames(), hs = humans(), lines = [ ];
         let champ = youChampion() ? YOU : (real.find(function(n) { return isChampion(n); }) || null);
         let challengers = real.filter(function(n) { return n != champ; });
@@ -1975,23 +2034,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             lines.push({ who: champ, show: 'returning champion' + (b.what ? ', ' + b.what : ''),
                          text: 'And our returning champion, ' + (b.what ? b.what + (b.winnings ? ', whose ' + b.winnings : '') : (b.winnings ? 'whose ' + b.winnings : '')) + '... ' + b.full + '!' });
         }
-        if (!lines.length) return;
-        setHeader('Jeopardy!', 'Meet today\'s contestants', '');
-        setHint('Click or press ' + anyKeyHtml() + ' to skip.');
-        let r = await hostSaySkippable('This is Jeopardy! Let\'s meet today\'s contestants.', tok);
-        if (!alive(tok)) return;
-        for (let ln of lines) {
-            if (r.skipped) break;
-            (ln.all || [ ln.who ]).forEach(function(w) { podiumLine(w, esc(ln.show)); });
-            lightPodium(ln.who);
-            if (ln.all) U.podiums.querySelectorAll('.jp-podium').forEach(function(p) { if (ln.all.indexOf(p.dataset.who) >= 0) p.classList.add('jp-lit'); });
-            r = await hostSaySkippable(ln.text, tok);
-            if (!alive(tok)) return;
-            if (!r.skipped) { await sleep(250, tok); if (!alive(tok)) return; }
-        }
-        lightPodium(null);
-        clearPodiumLines();
-        setHint('');
+        return lines;
     }
     function heShe(who) { return who == YOU ? 'you' : isHuman(who) ? who : (guessGender(who) == 'f' ? 'she' : 'he'); }
     function himHer(who) { return who == YOU ? 'you' : isHuman(who) ? who : (guessGender(who) == 'f' ? 'her' : 'him'); }
@@ -2269,6 +2312,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             } else if (isHuman(G.control)) {
                 setHint('<b>' + (G.control == YOU ? 'You have' : esc(G.control) + ', you have') + ' control.</b> Click a clue on the board.');
                 renderBoard(round, true);
+                prefetchLikely(round, 100);
                 num = await userPick(tok);
                 if (!alive(tok)) return;
             } else {
@@ -2364,6 +2408,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                     if (pickable) {
                         cell.classList.add('jp-pickable');
                         cell.onclick = function() { if (handlers.pick) handlers.pick(n); };
+                        cell.onmouseenter = function() { prefetchClue(n, 90); };      // about to be picked: its reading goes first
                     }
                 }
                 boardEl.appendChild(cell);

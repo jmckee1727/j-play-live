@@ -5,7 +5,7 @@
 // invite lobby. Also prints how long the page's own scripts take to load.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
-const EXT = path.resolve(__dirname, '..');
+const EXT = process.env.EXT || path.resolve(__dirname, '..');
 const OUT = process.argv[2] || '/tmp/jp-looks';
 const only = process.argv.slice(3);
 const [ W, H ] = (process.env.SIZE || '1280x800').split('x').map(Number);

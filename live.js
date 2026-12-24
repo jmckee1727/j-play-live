@@ -1174,13 +1174,23 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     }
 
     // ---- the studio kit: the voice and the ear in one download, offered on the setup screen ----
+    // Which build of the voice the CPU runs. The full-size one makes a line about a third faster than
+    // the small one where there are cores and memory for it (timed with four threads: 4.9 s against
+    // 7.5 s for the same line), for a bigger download. What is already on disk is never downloaded again.
+    function cpuBuild(c) {
+        let d = c && c.cached || { }, roomy = c && c.cores >= 6 && (c.deviceMemory == null || c.deviceMemory >= 8);
+        if (d.fp32 && (roomy || !d.q8)) return 'fp32';
+        if (d.q8) return 'q8';
+        return roomy ? 'fp32' : 'q8';
+    }
+    function voiceMb(c) { return c.webgpu ? c.sizesMB.fp32 : c.sizesMB[cpuBuild(c)]; }
     let kitDownloading = false;   // a first download is under way: a game doesn't wait for it
     function kitState() {
         if (!neuralAvailableHere() || !neuralCaps) return null;
         let c = neuralCaps, has = !!(c.cached && (c.cached.fp32 || c.cached.q8 || c.cached.fp16)) || JPNeural.ready;
         let able = c.webgpu || ((c.cores || 4) >= 4 && (c.deviceMemory == null || c.deviceMemory >= 4));
         let e = earCaps, earHas = !!(e && e.cached && e.cached.base && (e.cached.base.webgpu || e.cached.base.wasm)) || (earAvailableHere() && JPEar.ready);
-        let mb = (has ? 0 : c.webgpu ? c.sizesMB.fp32 : c.sizesMB.q8) + (earHas || !e || !e.sizesMB ? 0 : (e.webgpu ? e.sizesMB.base.webgpu : e.sizesMB.base.wasm));
+        let mb = (has ? 0 : voiceMb(c)) + (earHas || !e || !e.sizesMB ? 0 : (e.webgpu ? e.sizesMB.base.webgpu : e.sizesMB.base.wasm));
         return { has: has, earHas: earHas, able: able, mb: mb };
     }
     function refreshKit(panel) {
@@ -1431,7 +1441,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let hw = (c.webgpu ? 'graphics processor available (WebGPU)' : 'no WebGPU — would use the CPU') + (c.cores ? ', ' + c.cores + ' cores' : '') + (c.deviceMemory ? ', ' + c.deviceMemory + '+ GB memory' : '');
         if (has) return 'Downloaded (' + hw + '). It loads when a game starts.';
         if (c.webgpu) return 'Recommended: this computer can run it well (' + hw + '). One-time download of about ' + c.sizesMB.fp32 + ' MB.';
-        if ((c.cores || 4) >= 4 && (c.deviceMemory == null || c.deviceMemory >= 4)) return 'Should work (' + hw + '). Clues are prepared ahead of time so play stays smooth. One-time download of about ' + c.sizesMB.q8 + ' MB.';
+        if ((c.cores || 4) >= 4 && (c.deviceMemory == null || c.deviceMemory >= 4)) return 'Should work (' + hw + '). Clues are prepared ahead of time so play stays smooth. One-time download of about ' + voiceMb(c) + ' MB.';
         return 'Not recommended on this computer (' + hw + '); the system voice will sound fine.';
     }
 
@@ -1452,7 +1462,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 let c = neuralCaps;
                 let has = c && c.cached && (c.cached.fp32 || c.cached.q8 || c.cached.fp16);
                 dl.style.display = (c && !st.loaded && !st.loading) ? 'inline-block' : 'none';
-                dl.textContent = has ? 'Load the studio voice' : 'Download the studio voice (' + (c && c.webgpu ? c.sizesMB.fp32 : c ? c.sizesMB.q8 : '?') + ' MB)';
+                dl.textContent = has ? 'Load the studio voice' : 'Download the studio voice (' + (c ? voiceMb(c) : '?') + ' MB)';
             }
             let test = sec.querySelector('.jp-neural-test');
             if (test) test.disabled = !st.loaded;
@@ -1475,8 +1485,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (c.deviceMemory) parts.push(c.deviceMemory + (c.deviceMemory >= 8 ? '+' : '') + ' GB memory');
         let cached = c.cached || { };
         if (cached.fp32 && cached.q8) parts.push('both voice builds downloaded');
-        else if (cached.fp32) parts.push('GPU voice build downloaded (' + c.sizesMB.fp32 + ' MB)');
-        else if (cached.q8) parts.push('CPU voice build downloaded (' + c.sizesMB.q8 + ' MB)');
+        else if (cached.fp32) parts.push('full-size voice downloaded (' + c.sizesMB.fp32 + ' MB)');
+        else if (cached.q8) parts.push('small voice downloaded (' + c.sizesMB.q8 + ' MB)');
         else parts.push('voice not downloaded yet');
         let st = JPNeural.state;
         if (st.loaded) parts.push('loaded and ready on ' + (st.device == 'webgpu' ? 'WebGPU' : 'the CPU'));
@@ -1520,13 +1530,14 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     async function neuralDownload(panel) {
         try {
             if (!neuralCaps) neuralCaps = await JPNeural.caps();
-            await neuralLoad(preferredDevice());
+            let dev = preferredDevice();
+            await neuralLoad(dev, dev == 'wasm' ? cpuBuild(neuralCaps) : undefined);
             S.voiceEngine = 'neural'; saveSettings();
             let r = panel.querySelector('input[name="jp-engine"][value="neural"]'); if (r) r.checked = true;
         } catch (e) { /* state.error is set; the status line shows it */ }
         try { neuralCaps = await JPNeural.caps(); } catch (e) { }
         refreshNeuralUI(panel);
-        prefetchOpening(); prefetchHostLines();      // still on the setup screen: get the opening ready
+        await keepHostLines(); prefetchOpening(); prefetchHostLines();      // still on the setup screen: get the opening ready
     }
 
     // "Run on" changed while the voice is loaded: load it again on the chosen processor.
@@ -1534,7 +1545,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         try {
             neuralCaps = await JPNeural.caps();
             let dev = preferredDevice(), c = neuralCaps.cached || { };
-            if (JPNeural.state.device != dev || dev == 'webgpu') await neuralLoad(dev, dev == 'wasm' && c.fp32 && !c.q8 ? 'fp32' : undefined);
+            if (JPNeural.state.device != dev || dev == 'webgpu') await neuralLoad(dev, dev == 'wasm' ? cpuBuild(neuralCaps) : undefined);
         } catch (e) { }
         try { neuralCaps = await JPNeural.caps(); } catch (e) { }
         refreshNeuralUI(panel);
@@ -1553,9 +1564,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             if (neuralCaps.loaded || has) {
                 let dev = preferredDevice();
                 if (has && !neuralCaps.cached.fp32 && dev == 'webgpu') dev = 'wasm';   // only the q8 build is on disk
-                // On the CPU with only the GPU build on disk, run that build rather than download another mid-game.
-                let dtype = dev == 'wasm' && neuralCaps.cached.fp32 && !neuralCaps.cached.q8 ? 'fp32' : undefined;
-                await neuralLoad(dev, dtype);
+                await neuralLoad(dev, dev == 'wasm' ? cpuBuild(neuralCaps) : undefined);
+                await keepHostLines();
                 prefetchOpening();
                 prefetchHostLines();
             }
@@ -1577,7 +1587,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             for (let i = 0; i < 6; i++) {
                 let c = categoryInfo(i);
                 JPNeural.prefetch([ JPReader.forNeural(categorySpoken(c.name, i), 'category') ], v, S.rate * CATEGORY_RATE, 21 + i);
-                if (c.comments) JPNeural.prefetch([ line(JPReader.commentToSpeech(c.comments)) ], v, S.rate, 21 + i);
+                if (c.comments) JPNeural.prefetch([ line(JPReader.commentToSpeech(c.comments)) ], v, S.rate, 21.5 + i);
             }
         }
         JPNeural.prefetch([ line(roundOpeningLine('J')) ], v, S.rate, 28);
@@ -1611,10 +1621,17 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     }
 
     // Short host lines used all game long: have them ready before the first clue.
+    function hostLines() { return HOST_RIGHT.concat(HOST_WRONG, [ 'Here are the categories.', 'The categories in Double Jeopardy.', 'It\'s a Daily Double.' ]); }
+    // They're the same in every game: once made they stay on this computer, and come from there.
+    function keepHostLines() {
+        if (!usingNeural()) return Promise.resolve();
+        let n = function(t) { return JPReader.forNeural(t, 'line'); };
+        return Promise.all([ JPNeural.keep(hostLines().concat([ INTRO_FIRST, 'And joining them today... you!' ]).map(n), S.neuralVoice, S.rate),
+                             JPNeural.keep([ 'Let\'s take a look at the categories.', 'Here are the categories in Double Jeopardy.' ].map(n), S.neuralVoice, S.rate * 0.95) ]);
+    }
     function prefetchHostLines() {
         if (!usingNeural()) return;
-        let lines = HOST_RIGHT.concat(HOST_WRONG, [ 'Here are the categories.', 'The categories in Double Jeopardy.', 'It\'s a Daily Double.' ]);
-        JPNeural.prefetch(lines.map(function(t) { return JPReader.forNeural(t, 'line'); }), S.neuralVoice, S.rate, 150);
+        JPNeural.prefetch(hostLines().map(function(t) { return JPReader.forNeural(t, 'line'); }), S.neuralVoice, S.rate, 150);
     }
 
     // The Microphone and Playback lists. Labels appear once the mic has been allowed.
@@ -2019,7 +2036,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (!alive(tok)) return;
         for (let ln of lines) {
             if (r.skipped) break;
-            (ln.all || [ ln.who ]).forEach(function(w) { podiumLine(w, esc(ln.show)); });
+            if (ln.podiums) ln.podiums.forEach(function(p) { podiumLine(p.who, esc(p.show)); });
+            else (ln.all || [ ln.who ]).forEach(function(w) { podiumLine(w, esc(ln.show)); });
             lightPodium(ln.who);
             if (ln.all) U.podiums.querySelectorAll('.jp-podium').forEach(function(p) { if (ln.all.indexOf(p.dataset.who) >= 0) p.classList.add('jp-lit'); });
             r = await hostSaySkippable(ln.text, tok);
@@ -2034,6 +2052,14 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let real = realNames(), hs = humans(), lines = [ ];
         let champ = youChampion() ? YOU : (real.find(function(n) { return isChampion(n); }) || null);
         let challengers = real.filter(function(n) { return n != champ; });
+        // Where the studio voice takes longer to make a line than to say it, the host keeps it to the
+        // names, in one breath; the podiums still show who everyone is.
+        if (usingNeural() && !online() && JPNeural.pace > 0.9 && real.length && hs.length == 1 && champ != YOU) {
+            let full = function(n) { return contestantBio(n).full; }, all = challengers.map(function(n) { return { who: n, show: contestantBio(n).what }; });
+            if (champ) all.push({ who: champ, show: 'returning champion' });
+            return [ { who: champ || challengers[0], show: '', podiums: all, all: real, text: joinNatural(challengers.map(full).concat(champ ? [ 'our returning champion, ' + full(champ) ] : [ ])) + '.' },
+                     { who: YOU, show: 'challenger', text: 'And joining them today... you!' } ];
+        }
         for (let n of challengers) {
             let b = contestantBio(n);
             lines.push({ who: n, show: b.what, text: (b.what ? b.what.charAt(0).toUpperCase() + b.what.slice(1) + '... ' : '') + b.full + '.' });
@@ -2233,7 +2259,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         for (let i = 0; i < 6; i++) {
             let c = categoryInfo(catIdx + i);
             cats.push(JPReader.forNeural(categorySpoken(c.name, i), 'category'));
-            if (c.comments) notes.push(JPReader.forNeural(JPReader.commentToSpeech(c.comments), 'line'));
+            if (c.comments) notes[i] = JPReader.forNeural(JPReader.commentToSpeech(c.comments), 'line');
         }
         for (let n of roundNums(round)) {
             if (G.played[n]) continue;
@@ -2243,9 +2269,11 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             reveals.push(JPReader.forNeural('The correct response: ' + info.phrase.toLowerCase() + ' ' + JPReader.responseToSpeech(info.abbrev) + '?', 'line'));
         }
         JPNeural.prefetch([ JPReader.forNeural(round == 'J' ? 'Let\'s take a look at the categories.' : 'Here are the categories in Double Jeopardy.', 'line') ], v, S.rate * 0.95, 90);
-        JPNeural.prefetch(cats, v, S.rate * CATEGORY_RATE, 100);
-        JPNeural.prefetch([ JPReader.forNeural(roundOpeningLine(round), 'line') ], v, S.rate * (round == 'DJ' ? 0.97 : 1), 105);
-        JPNeural.prefetch(notes, v, S.rate, 110);
+        cats.forEach(function(t, i) {                      // each category, then its note, as they are read
+            JPNeural.prefetch([ t ], v, S.rate * CATEGORY_RATE, 100 + i);
+            if (notes[i]) JPNeural.prefetch([ notes[i] ], v, S.rate, 100.5 + i);
+        });
+        JPNeural.prefetch([ JPReader.forNeural(roundOpeningLine(round), 'line') ], v, S.rate * (round == 'DJ' ? 0.97 : 1), 106);
         JPNeural.prefetch([ JPReader.forNeural(roundEndLine(round), 'line') ], v, S.rate, 1200);
         JPNeural.prefetch(clueTexts, v, S.rate, 200);
         JPNeural.prefetch(reveals, v, S.rate, 1000);

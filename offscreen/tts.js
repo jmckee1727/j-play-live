@@ -11,6 +11,7 @@
 //                                           if it is garbled, answer { ok: false, badVoice: true, fallbackDtype }
 //   { op: 'unload' }                     -> free the model
 //   { op: 'generate', text, voice, speed } -> 16-bit PCM audio, base64, plus the sample rate
+//   { op: 'recall', items, voice, speed } -> the lines of these kept on this computer (generate with keep: true)
 //   { op: 'voices' }                     -> the voice list
 //
 // The model files come from Hugging Face on first use and are cached by the
@@ -206,6 +207,22 @@ function floatToPcm16Base64(f32) {
     return btoa(s);
 }
 
+// The host's stock lines ("That's right."), kept on this computer once made: the next game has
+// them at once. Audio only, a few MB at most, stored next to the model's files.
+const LINES = 'jplay-lines-v1';
+function lineUrl(text, voice, speed) { return 'https://lines.invalid/' + voice + '/' + (+speed || 1).toFixed(2) + '/' + (current.dtype == 'q8' ? 'q8' : 'fp') + '/' + encodeURIComponent(text); }
+async function recall(opts) {
+    let found = [ ];
+    try {
+        let c = await caches.open(LINES);
+        for (let t of opts.items || [ ]) { let r = await c.match(lineUrl(t, opts.voice, opts.speed)); if (r) found.push(Object.assign({ text: t }, await r.json())); }
+    } catch (e) { }
+    return { ok: true, found: found };
+}
+async function keepLine(opts, r) {
+    try { let c = await caches.open(LINES); if ((await c.keys()).length < 400) await c.put(lineUrl(String(opts.text).trim(), opts.voice || 'am_michael', opts.speed), new Response(JSON.stringify({ rate: r.rate, pcm: r.pcm, ms: r.ms }))); } catch (e) { }
+}
+
 async function generate(opts) {
     if (!tts) return { ok: false, error: 'voice not loaded' };
     let text = String(opts.text || '').trim();
@@ -219,7 +236,7 @@ async function generate(opts) {
         return { ok: true, rate: audio.sampling_rate, pcm: pcm, ms: Math.round(audio.audio.length / audio.sampling_rate * 1000), genMs: Math.round(performance.now() - t0) };
     });
     queue = job.catch(function() { });
-    try { return await job; }
+    try { let r = await job; if (opts.keep && r.ok) keepLine(opts, r); return r; }
     catch (e) { return { ok: false, error: (e && e.message) ? e.message : String(e) }; }
 }
 
@@ -231,6 +248,7 @@ chrome.runtime.onMessage.addListener(function(msg, sender, sendResponse) {
       case 'load': p = load(msg, msg.tabId); break;
       case 'unload': p = unload(); break;
       case 'generate': p = generate(msg); break;
+      case 'recall': p = recall(msg); break;
       case 'voices': p = Promise.resolve({ ok: true, voices: VOICES }); break;
       case 'ping': p = Promise.resolve({ ok: true, loaded: !!tts }); break;
       // the studio ear (offscreen/ear.js)

@@ -16,8 +16,9 @@ const BASE = { voiceEngine: 'system', earEngine: 'chrome', readCategories: false
 
 const STUB = `
 window.__store = window.__store || { };
-window.chrome = { runtime: { id: 'test', getURL: p => 'https://ext.test/' + p, sendMessage: m => Promise.resolve(window.__engine ? window.__engine(m) : { ok: false, error: 'no engine' }), onMessage: { addListener() { } }, lastError: null },
+window.chrome = { runtime: { id: 'test', getURL: p => 'https://ext.test/' + p, sendMessage: m => Promise.resolve(window.__engine ? window.__engine(m) : { ok: false, error: 'no engine' }), onMessage: { addListener(f) { (window.__ls = window.__ls || [ ]).push(f); } }, lastError: null },
   storage: { local: { get(k, cb) { let o = { }; (Array.isArray(k) ? k : [ k ]).forEach(x => { if (x in __store) o[x] = __store[x]; }); cb(o); }, set(o, cb) { Object.assign(__store, o); if (cb) cb(); }, remove(k, cb) { (Array.isArray(k) ? k : [ k ]).forEach(x => delete __store[x]); if (cb) cb(); } }, onChanged: { addListener() { } } } };
+window.__emit = m => (window.__ls || [ ]).forEach(f => f(m, { }, () => { }));
 Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => [ ], speak(u) { setTimeout(() => u.onend && u.onend(), window.__slow ? 60000 : 60); }, cancel() { }, pause() { }, resume() { }, addEventListener() { } } });
 window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
 `;
@@ -46,11 +47,14 @@ window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
         return page;
     }
     const start = async page => { await page.click('#live_btn'); await page.waitForTimeout(500); };
+    // A computer with a graphics processor and nothing downloaded yet.
+    const engine = page => page.evaluate(() => { window.__engine = m => m.op == 'caps' ? { ok: true, webgpu: true, gpu: { vendor: 'apple' }, cores: 8, deviceMemory: 8, cached: { }, sizesMB: { fp32: 326, fp16: 163, q8: 92 } } : m.op == 'ear-caps' ? { ok: true, webgpu: true, cached: { }, sizesMB: { base: { webgpu: 206, wasm: 77 }, small: { webgpu: 586, wasm: 240 } } } : m.op == 'voices' ? { ok: true, voices: [ ] } : m.op == 'load' ? new Promise(() => { }) : { ok: true, tabId: 1 }; });
     const LOBBY = { room: { id: 'r', code: 'QKZTRB', host: 'a', mode: 'custom', status: 'lobby', archive_game_id: 9537, settings: { contestantsOn: true, difficulty: 'medium', buzzWindowSeconds: 5, answerSeconds: 5 } },
         players: [ { user_id: 'a', name: 'Dana', ranked_games: 3, elo: 1233, mic: 'ok', ready: false }, { user_id: 'b', name: 'Priya', ranked_games: 9, elo: 1312, mic: 'ok', ready: true }, { user_id: 'c', name: 'Marcus', ranked_games: 0, mic: null, ready: false } ] };
     const SCREENS = {
         page: async () => open(BASE),
-        setup: async () => { const p = await open(null); await start(p); return p; },
+        setup: async () => { const p = await open(null); await engine(p); await start(p); await p.waitForTimeout(900); return p; },
+        kit: async () => { const p = await SCREENS.setup(); await p.click('.jp-kit-go'); await p.waitForTimeout(300); await p.evaluate(() => { JPNeural.state.progress = { loaded: 141e6, total: 342e6 }; __emit({ type: 'tts-event', event: 'progress', loaded: 141e6, total: 342e6 }); }); await p.waitForTimeout(200); return p; },
         'setup-returning': async () => { const p = await open(BASE); await start(p); return p; },
         settings: async () => { const p = await open(BASE); await start(p); await p.evaluate(() => { const d = document.querySelector('.jp-more-settings'); if (d) { d.open = true; d.scrollIntoView(); } }); await p.waitForTimeout(200); return p; },
         board: async () => { const p = await open(BASE); await start(p); await p.click('.jp-start'); await p.waitForSelector('.jp-board', { timeout: 15000 }); await p.waitForTimeout(700); return p; },

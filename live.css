@@ -495,3 +495,46 @@ table.jp-rewind td.jp-rw-scores { font-size: 0.85em; }
 #jp_live .jp-foot .jp-wait-chip { background: #D69F4C; color: #071277; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .jp-match-offer .jp-panel { text-align: center; }
 .jp-match-offer .jp-menu-row { justify-content: center; }
+
+/* a panel with little in it: a card in the middle */
+.jp-panel.jp-card { height: auto; width: fit-content; min-width: min(560px, 100%); max-width: min(820px, 100%); margin: auto; padding: 28px 40px 26px; font-size: 1.15em; border-width: 2px; border-radius: 10px; background: rgba(3, 7, 56, 0.72); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45); }
+.jp-panel.jp-card h1 { font-size: 1.9em; line-height: 1.15; }
+.jp-panel.jp-card > p:last-child { margin-bottom: 0; }
+/* over a game, a dialog is solid: what's behind it must not show through its words */
+.jp-dialog { background: rgba(0, 2, 24, 0.72); }
+.jp-dialog .jp-panel { background: #070f4a; border-width: 2px; border-radius: 10px; box-shadow: 0 18px 60px rgba(0, 0, 0, 0.6); }
+.jp-panel table.jp-form td { vertical-align: top; }
+.jp-panel table.jp-form td:first-child { padding-top: 11px; }
+.jp-btn { font-family: inherit; }
+#jp_live button, #jp_live input, #jp_live select { font-family: inherit; }
+/* the clue the arrow keys are on */
+.jp-cell.jp-kbd { outline: 4px solid #fff; outline-offset: -4px; z-index: 1; }
+.jp-setup-side .jp-btn { font-size: 0.92em; padding: 8px 11px; margin-right: 4px; }
+.jp-setup-side .jp-online-box .jp-online-row { gap: 6px; }
+.jp-custom-speed[hidden] { display: none; }
+
+/* small windows: everybody's podium stays on the screen, and what you have to fill in stays in view */
+.jp-podium { min-width: 0; overflow-wrap: anywhere; }
+.jp-podium .jp-pscore { min-width: min(6em, 100%); max-width: 100%; }
+.jp-dialog { padding: 20px 14px; }
+.jp-dialog .jp-panel { max-width: min(560px, 100%); }
+.jp-dialog .jp-panel.jp-wide { max-width: min(1100px, 100%); }
+@media (max-width: 1040px), (max-height: 700px) {
+    .jp-podiums { gap: 8px; padding: 6px 12px 4px; }
+    .jp-podium { padding: 19px 6px 4px; border-width: 2px; }
+    .jp-podium .jp-pscore { font-size: 1.55em; padding: 1px 6px; }
+    .jp-podium .jp-pname { font-size: 1.25em; line-height: 1.25; }
+    .jp-podium .jp-pline { font-size: 0.8em; }
+    .jp-stage { padding: 4px 12px; }
+    .jp-panel, .jp-panel.jp-card { padding: 14px 22px; }
+    .jp-panel h1, .jp-panel.jp-card h1 { font-size: 1.5em; }
+    .jp-panel.jp-card { font-size: 1.05em; }
+    .jp-panel.jp-setup-panel { padding: 16px 22px 14px; }
+    .jp-setup-panel .jp-setup-actions { margin: auto -22px -14px; padding: 10px 22px 10px; }
+    .jp-setup-panel .jp-start { font-size: 1.1em; padding: 8px 20px; }
+    .jp-setup-actions .jp-btn { font-size: 0.95em; padding: 7px 12px; margin-right: 4px; }
+    .jp-results td, .jp-results th { padding-left: 4px; padding-right: 4px; }
+}
+@media (max-height: 700px) { .jp-standings-now { display: none; } }   /* the podiums say it already */
+@media (max-width: 1040px) { .jp-result-choice { white-space: normal; } .jp-mic { min-width: 0; } }
+@media (max-width: 1040px) { .jp-panel table.jp-form { table-layout: fixed; } .jp-panel table.jp-form td:first-child { width: 20%; } .jp-panel select, .jp-panel input { max-width: 100%; } }

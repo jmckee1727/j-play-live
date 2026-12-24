@@ -567,7 +567,18 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     }
 
     function showPanel(html) {
-        return stage(h('div', 'jp-panel', html));
+        let p = stage(h('div', 'jp-panel', html));
+        fitPanel(p);
+        return p;
+    }
+    // A panel with little in it is a card in the middle of the screen, not a big empty box. (Screens
+    // with a layout of their own set their class right after, and are left alone.)
+    function fitPanel(p) {
+        requestAnimationFrame(function() {
+            if (!p.isConnected || p.classList.length > 1) return;
+            p.classList.add('jp-card');
+            if (p.scrollHeight > p.clientHeight + 2 || p.offsetHeight > U.stage.clientHeight - 10) p.classList.remove('jp-card');
+        });
     }
 
     // The clue screen. opts.category ({ name, comments }) puts the category
@@ -1011,6 +1022,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         }
         if (isFullScreenKey(e)) { e.preventDefault(); toggleFullScreen(); return; }   // works in the pause menu too
         if (pauseEl && e.key != 'Escape') return;
+        // A button or link reached with Tab answers to Enter and Space, unless that key rings in right now.
+        if ((e.key == 'Enter' || e.key == ' ') && !handlers.buzz && !handlers.cont && e.target.closest && e.target.closest('.jp-panel') && e.target.closest('button, a, summary')) return;
+        if (handlers.pickKey && handlers.pickKey(e)) { e.preventDefault(); return; }
         if (e.repeat && isBuzz(e)) { e.preventDefault(); return; }
         let bi = buzzIndex(e);
         if (bi >= 0) {
@@ -1245,7 +1259,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let roomRows = online() && G.online.overlay;   // timing and contestants are the room's; only your own device settings show
         return '<table class="jp-form">' +
             (roomRows ? '' : '<tr><td>Contestant speed</td><td><select data-s="difficulty">' + dopts + '</select>' +
-            ' <span class="jp-note">custom: median <input type="number" data-s="customMedian" min="60" max="4000" step="10" value="' + (+S.customMedian) + '" style="min-width:5em;width:5em"> ms, spread <select data-s="customSpread" style="min-width:6em">' +
+            ' <span class="jp-note jp-custom-speed"' + (S.difficulty == 'custom' ? '' : ' hidden') + '>custom: median <input type="number" data-s="customMedian" min="60" max="4000" step="10" value="' + (+S.customMedian) + '" style="min-width:5em;width:5em"> ms, spread <select data-s="customSpread" style="min-width:6em">' +
               [[0.4, 'tight'], [0.65, 'normal'], [0.9, 'wide']].map(function(o) { return '<option value="' + o[0] + '"' + (Math.abs(+S.customSpread - o[0]) < 0.01 ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
               '</select></span></td></tr>') +
             (roomRows ? '' : '<tr><td>Media clues</td><td><select data-s="mediaCredit" style="max-width:100%">' +
@@ -1718,6 +1732,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         }
 
         bindPlayers(panel);
+        let speed = panel.querySelector('select[data-s="difficulty"]'), own = panel.querySelector('.jp-custom-speed');
+        if (speed && own) speed.addEventListener('change', function() { own.hidden = speed.value != 'custom'; });
         panel.querySelectorAll('[data-s]').forEach(function(inp) {
             let key = inp.dataset.s;
             if (inp.closest('.jp-players-wrap')) return;
@@ -2356,8 +2372,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 await sleep(250, tok);
                 if (!alive(tok)) return;
             } else if (isHuman(G.control)) {
-                setHint('<b>' + (G.control == YOU ? 'You have' : esc(G.control) + ', you have') + ' control.</b> Click a clue on the board.');
-                renderBoard(round, true);
+                                renderBoard(round, true);
                 prefetchLikely(round, 100);
                 num = await userPick(tok);
                 if (!alive(tok)) return;
@@ -2612,9 +2627,34 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (rec && rec.outcome == 'right') { o(false); return true; }
         return false;
     }
+    // The board by keyboard: arrows move over the clues that are left, Enter (or the ring-in key) takes one.
+    function boardKeys(pick) {
+        const STEP = { ArrowLeft: [ -1, 0 ], ArrowRight: [ 1, 0 ], ArrowUp: [ 0, -1 ], ArrowDown: [ 0, 1 ] };
+        let at = null;
+        return function(e) {
+            if (e.ctrlKey || e.metaKey || e.altKey) return false;
+            if (STEP[e.key]) {
+                let left = roundNums(G.round).filter(function(n) { return !G.played[n]; }).map(function(n) { let p = position(n); return p && { n: n, x: p.col, y: p.row }; }).filter(Boolean);
+                if (!left.length) return false;
+                let cur = left.find(function(c) { return c.n == at; }), dx = STEP[e.key][0], dy = STEP[e.key][1], to;
+                if (!cur) to = left.slice().sort(function(a, b) { return a.y - b.y || a.x - b.x; })[0];
+                else to = left.filter(function(c) { return dx ? (c.x - cur.x) * dx > 0 : (c.y - cur.y) * dy > 0; })
+                    .sort(function(a, b) { let d = function(c) { return dx ? Math.abs(c.x - cur.x) * 10 + Math.abs(c.y - cur.y) : Math.abs(c.x - cur.x) * 10 + Math.abs(c.y - cur.y); }; return d(a) - d(b); })[0];
+                if (to) {
+                    at = to.n;
+                    if (boardEl) boardEl.querySelectorAll('.jp-kbd').forEach(function(x) { x.classList.remove('jp-kbd'); });
+                    let cell = boardCell(at); if (cell) cell.classList.add('jp-kbd');
+                    prefetchClue(at, 90);
+                }
+                return true;
+            }
+            if (at != null && (e.key == 'Enter' || isBuzz(e)) && !G.played[at]) { pick(at); return true; }
+            return false;
+        };
+    }
     function userPick(tok) {
         let useVoice = S.voicePick && S.answerMode == 'speech' && JPAudio.recognitionSupported();
-        setHint('<b>' + (G.control == YOU || !isHuman(G.control) ? 'You have' : esc(G.control) + ', you have') + ' control.</b> ' + (useVoice ? 'Say a category and an amount ("Science for 600"), or click a clue.' : 'Click a clue on the board.') + (useVoice ? ' <span class="jp-heard-pick jp-note"></span>' : '') + (online() ? callOffersHtml() : soloOfferHtml()));
+        setHint('<b>' + (G.control == YOU || !isHuman(G.control) ? 'You have' : esc(G.control) + ', you have') + ' control.</b> ' + (useVoice ? 'Say a category and an amount ("Science for 600"), or click a clue.' : 'Click a clue, or use the arrow keys and <span class="jp-key">Enter</span>.') + (useVoice ? ' <span class="jp-heard-pick jp-note"></span>' : '') + (online() ? callOffersHtml() : soloOfferHtml()));
         bindCallOffers();
         let cancelFn = null;
         let p = new Promise(function(resolve) {
@@ -2623,12 +2663,13 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             function finish(n) {
                 if (done) return;
                 done = true;
-                handlers.pick = null;
+                handlers.pick = null; handlers.pickKey = null;
                 JPClock.off(onPausePick);
                 if (current) { try { if (current.abort) current.abort(); else current.stop(); } catch (e) { } }   // the mic is released before the host speaks
                 resolve(n);
             }
             handlers.pick = function(n) { finish(n); };
+            handlers.pickKey = boardKeys(finish);
             function onPausePick() { if (current) current.stop(); }
             if (!useVoice) return;
             JPClock.onPause(onPausePick);
@@ -4698,12 +4739,12 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let rows = names.map(function(n) {
             return '<tr' + (isHuman(n) ? ' class="jp-you"' : '') + '><td>' + esc(n) + '</td><td class="jp-num">' + money(G.scores[n]) + '</td></tr>';
         }).join('');
-        return (inline ? '<div class="jp-note" style="margin-top:0.8em">Standings</div>' : '') + '<table class="jp-standings' + (inline ? ' jp-inline' : '') + '">' + rows + '</table>';
+        return inline ? '<div class="jp-standings-now"><div class="jp-note" style="margin-top:0.8em">Standings</div><table class="jp-standings jp-inline">' + rows + '</table></div>' : '<table class="jp-standings">' + rows + '</table>';
     }
 
     // Read-only view of the game state, for debugging in the console
     // (e.g. jpLiveDebug.state.scores) and for automated tests.
-    window.jpLiveDebug = { get state() { return G; }, get settings() { return S; }, parsePick: parsePick, parseWager: parseWager, coryatScore: coryatScore, standingsSentence: standingsSentence, roundOpeningLine: roundOpeningLine, showFinalStandings: showFinalStandings, showRoundEnd: function(r) { roundEndPanel(r); return 'ok'; }, rewindTo: rewindTo, clueInfo: clueInfo, mediaClue: mediaClue, voteCallable: function() { return voteCallable(); }, callVote: callVote, concedePhrase: concedePhrase, isSelfConcede: isSelfConcede, voteNeeds: voteNeeds, voteVoters: voteVoters, callPause: callPause, votePanel: renderVotePanel, lastCallPanel: showLastCallPanel, pausedPanel: function(by) { return runPausedPanel(by, runToken, false, 1); }, lobby: function(st) { showLobby(st); }, readChallenge: readChallenge, challengeLink: challengeLink, offers: function() { setHint('<b>Bob</b> has control and is picking…' + callOffersHtml()); bindCallOffers(); } };
+    window.jpLiveDebug = { get state() { return G; }, get settings() { return S; }, parsePick: parsePick, parseWager: parseWager, coryatScore: coryatScore, standingsSentence: standingsSentence, roundOpeningLine: roundOpeningLine, showFinalStandings: showFinalStandings, showRoundEnd: function(r) { roundEndPanel(r); return 'ok'; }, rewindTo: rewindTo, clueInfo: clueInfo, mediaClue: mediaClue, voteCallable: function() { return voteCallable(); }, callVote: callVote, concedePhrase: concedePhrase, isSelfConcede: isSelfConcede, voteNeeds: voteNeeds, voteVoters: voteVoters, callPause: callPause, votePanel: renderVotePanel, lastCallPanel: showLastCallPanel, pausedPanel: function(by) { return runPausedPanel(by, runToken, false, 1); }, lobby: function(st) { showLobby(st); }, setup: function() { showSetup(); }, waiting: function(st) { showOnlineWaiting(st); }, lost: function() { G.online = { room: { id: 'r' } }; onlineLost(); }, readChallenge: readChallenge, challengeLink: challengeLink, offers: function() { setHint('<b>Bob</b> has control and is picking…' + callOffersHtml()); bindCallOffers(); } };
 
     // ---- high scores (this browser; kept in localStorage for j-archive.com) ----
     function loadScores() { try { return JSON.parse(localStorage.getItem('jpLiveScores') || '[]'); } catch (e) { return [ ]; } }
@@ -4946,9 +4987,10 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     }
     function showScores(backTo, player) {
         let panel = showPanel('<h1>High scores</h1>' + scoresPanelHtml(G.recorded && G.recorded.id, player) +
-            '<p><button class="jp-btn jp-back">Back</button> <button class="jp-btn jp-secondary jp-clear-scores">Clear all</button></p>');
+            '<p><button class="jp-btn jp-back">Back</button> ' + (loadScores().length ? '<button class="jp-btn jp-secondary jp-clear-scores">Clear all</button>' : '') + '</p>');
         panel.querySelector('.jp-back').onclick = backTo;
-        panel.querySelector('.jp-clear-scores').onclick = function() { if (confirm('Clear all high scores?')) { saveScores([ ]); showScores(backTo); } };
+        let clear = panel.querySelector('.jp-clear-scores');
+        if (clear) clear.onclick = function() { if (confirm('Clear all high scores?')) { saveScores([ ]); showScores(backTo); } };
         panel.querySelectorAll('.jp-player-pick button').forEach(function(b) { b.onclick = function() { showScores(backTo, b.dataset.player); }; });
         setHint('');
     }

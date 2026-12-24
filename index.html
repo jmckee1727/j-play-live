@@ -120,7 +120,7 @@
   </footer>
 </main>
 <script>
-  // A friend's link: #challenge=game~name~score~coryat or #join=CODE~game. Everything is in the
+  // A friend's link: #challenge=game~name~score~coryat~run or #join=CODE~game. Everything is in the
   // address itself; this page asks no server anything. Text goes in as text, never as markup.
   (function () {
     var m = /^#(challenge|join)=(.+)$/.exec(location.hash);
@@ -133,9 +133,10 @@
       game = parseInt(parts[0], 10);
       var name = String(parts[1] || '').replace(/[^\p{L}\p{N} .'\-]/gu, '').trim().slice(0, 20), score = parseInt(parts[2], 10);
       if (!(game > 0) || !name || !isFinite(score) || Math.abs(score) > 1e6) return;
+      var run = /^1[A-Za-z0-9_-]{122}$/.test(parts[4] || '') ? parts[4] : '';
       title = name + ' scored ' + money(score) + '. Beat that.';
-      text = 'You get the same archived Jeopardy! game: the host reads the clues, you ring in and answer, and your score goes up against ' + name + '\u2019s at the end.';
-      hash = '#jplive-challenge=' + encodeURIComponent([name, score, parts[3] || ''].join('~'));
+      text = 'You get the same archived Jeopardy! game: the host reads the clues, you ring in and answer, ' + (run ? 'and ' + name + ' plays along from the game they finished: ringing in when they did, knowing what they knew.' : 'and your score goes up against ' + name + '\u2019s at the end.');
+      hash = '#jplive-challenge=' + encodeURIComponent([name, score, parts[3] || ''].concat(run || []).join('~'));
       note = 'No account needed.';
     } else {
       var code = String(parts[0] || '').toUpperCase(); game = parseInt(parts[1], 10);

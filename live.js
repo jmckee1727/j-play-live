@@ -229,6 +229,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     }
     // The contestants in this game: the broadcast's, unless they're switched off.
     function realNames() { return S.contestantsOn === false ? [ ] : archiveNames(); }
+    // Someone's saved game played along at a podium of its own (ghost.js): from a friend's link or the service.
+    function ghostNames() { return G && G.ghost && !G.online ? [ G.ghost.name ] : [ ]; }
+    function isGhost(who) { return ghostNames().indexOf(who) >= 0; }
     // The humans at the keyboard: 'You' alone, or the named players of an
     // offline multiplayer game. Every player, contestants first, then humans.
     function humans() { return (G && G.humans && G.humans.length) ? G.humans : [ YOU ]; }
@@ -237,7 +240,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     // podium: the show's (J! Archive lists the podiums left to right, champion
     // first), or you, while you're on a win streak (G.champ, set at the start of
     // a game); then the show's contestants in their own order sit to your right.
-    function allPlayers() { return youChampion() ? humans().concat(realNames()) : realNames().concat(humans()); }
+    function allPlayers() { return youChampion() ? humans().concat(realNames(), ghostNames()) : realNames().concat(ghostNames(), humans()); }
     function youChampion() { return !!(G && G.champ); }
     function nameOf(who) { return who == YOU ? 'you' : who; }
     // The names for a game from the settings: trimmed, unique, never a contestant's.
@@ -955,7 +958,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     function setupNeuralVoices() {
         neuralVoiceMap = { };
         let used = { }; used[S.neuralVoice || 'am_michael'] = true;
-        let names = realNames();
+        let names = realNames().concat(ghostNames());
         names.forEach(function(n) {
             let g = guessGender(n);
             let pick = NEURAL_POOL[g].find(function(v) { return !used[v]; }) || NEURAL_POOL[g == 'm' ? 'f' : 'm'].find(function(v) { return !used[v]; }) || S.neuralVoice;
@@ -989,7 +992,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
 
     function setupVoices() {
         hostVoice = JPAudio.voiceByName(S.hostVoice) || JPAudio.defaultHostVoice();
-        let names = realNames();
+        let names = realNames().concat(ghostNames());
         let vs = JPAudio.contestantVoices(hostVoice, names.length);
         voiceMap = { };
         names.forEach(function(n, i) { voiceMap[n] = vs[i]; });
@@ -1786,7 +1789,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     }
 
     function showSetup() {
-        if (G) G.round = '';
+        if (G) { G.round = ''; G.ghost = online() ? null : ghostForGame(); for (let n of ghostNames()) G.scores[n] = 0; if (G.ghost) setupVoices(); }
         applyMicHold();                                   // no game running: the mic is let go
         setHeader('Play Live', document.title.replace(/^J! Archive - /, ''), '');
         clearTimer();
@@ -2073,13 +2076,14 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (usingNeural() && !online() && JPNeural.pace > 0.9 && real.length && hs.length == 1 && champ != YOU) {
             let full = function(n) { return contestantBio(n).full; }, all = challengers.map(function(n) { return { who: n, show: contestantBio(n).what }; });
             if (champ) all.push({ who: champ, show: 'returning champion' });
-            return [ { who: champ || challengers[0], show: '', podiums: all, all: real, text: joinNatural(challengers.map(full).concat(champ ? [ 'our returning champion, ' + full(champ) ] : [ ])) + '.' },
-                     { who: YOU, show: 'challenger', text: 'And joining them today... you!' } ];
+            return [ { who: champ || challengers[0], show: '', podiums: all, all: real, text: joinNatural(challengers.map(full).concat(champ ? [ 'our returning champion, ' + full(champ) ] : [ ])) + '.' }
+                   ].concat(ghostNames().map(function(n) { return { who: n, show: 'a saved game', text: 'From a game played earlier... ' + n + '.' }; }), [ { who: YOU, show: 'challenger', text: 'And joining them today... you!' } ]);
         }
         for (let n of challengers) {
             let b = contestantBio(n);
             lines.push({ who: n, show: b.what, text: (b.what ? b.what.charAt(0).toUpperCase() + b.what.slice(1) + '... ' : '') + b.full + '.' });
         }
+        for (let n of ghostNames()) lines.push({ who: n, show: 'a saved game', text: 'From a game played earlier... ' + n + '.' });
         if (!youChampion()) {
             if (hs.length == 1) lines.push({ who: YOU, show: 'challenger', text: (real.length ? 'And joining them today... you!' : 'Our contestant today... you!') });
             else lines.push({ who: hs[0], show: 'at the keyboard', text: (real.length ? 'And joining them at the keyboard: ' : 'Our players today: ') + joinNatural(hs) + '.', all: hs });
@@ -2157,6 +2161,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (!online()) saveSettings();
         setupVoices();
         G.humans = online() ? G.online.names : humanNames();
+        G.ghost = online() ? null : ghostForGame(); G.late = { };
+        if (G.ghost) setupVoices();
         // If the studio voice is chosen and still loading, give it a moment (it's usually seconds).
         let earLoading = function() { return !kitDownloading && earAvailableHere() && S.earEngine != 'chrome' && JPEar.state.loading; };
         if ((!kitDownloading && S.voiceEngine == 'neural' && neuralAvailableHere() && JPNeural.state.loading) || earLoading()) {
@@ -2250,6 +2256,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         G.trajectory = clone(snap.trajectory || [ ]);
         G.hstats = clone(snap.hstats || { });
         G.winCue = false;
+        if (G.late) for (let n in G.late) if (!G.played[n]) delete G.late[n];
         G.history = G.history.slice(0, i);
         G.current = null;
         renderPodiums();
@@ -2754,12 +2761,13 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         while (alive(tok) && !resolved) {
             let next = info.sequence[seqIdx] || null;
             while (next && responded[next.who]) next = info.sequence[++seqIdx] || null;
+            let ghost = ghostRing(info, responded, out);
             setTimer(S.buzzWindowSeconds, 'green');
             let isRebound = Object.keys(responded).length > 0 || Object.keys(out).length > 0;
             // Playing alone and you've already missed this clue: the contestants still to
             // respond ring in within a second, so the rest of the clue doesn't drag (John, Nov 13).
             let hurry = !online() && humans().length == 1 && userOut() ? 1000 : 0;
-            let ev = await race(tok, next, S.buzzWindowSeconds * 1000, function(who) { return !out[who]; }, function(who) { return locked[who] || 0; }, function(who, t) { locked[who] = t; }, ringInMult(info, isRebound), hurry);
+            let ev = await race(tok, next, S.buzzWindowSeconds * 1000, function(who) { return !out[who]; }, function(who) { return locked[who] || 0; }, function(who, t) { locked[who] = t; }, ringInMult(info, isRebound), hurry, ghost);
             if (!alive(tok)) break;
             clearTimer();
 
@@ -2772,6 +2780,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 setLit(false);
                 let res = await userAnswers(info, S.answerSeconds, tok, info.value, who);
                 if (!alive(tok)) break;
+                if (res.rec && ev.t != null) { res.rec.t = Math.round(ev.t); res.rec.again = isRebound; }
                 if (userRec) { userRec.others = [ ]; }         // an earlier human's miss: only their own money is theirs to edit
                 userRec = res.rec || null; userAt = events.length;
                 if (userRec) {
@@ -2785,7 +2794,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 } else {
                     out[who] = true;
                     markOut(who, true);
-                    if (!next && userOut()) {
+                    if (!next && !ghostRing(info, responded, out) && userOut()) {
                         await revealCorrect(info, tok, true);
                         resolved = true;
                     } else {
@@ -2796,7 +2805,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 }
             } else if (ev.type == 'contestant') {
                 (G.ringIns || (G.ringIns = [ ])).push({ t: ev.t, hurry: !!hurry });   // for the tests
-                if (next && !userOut()) G.stats.buzzLost++;
+                if (!userOut()) G.stats.buzzLost++;
                 JPAudio.play('buzz');
                 if (online() && G.online.localBuzz) setHint('<b>' + esc(ev.who) + '</b> beat you to it.');
                 lightPodium(ev.who);
@@ -2810,7 +2819,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 setSub('<span class="jp-who">' + esc(ev.who) + ':</span> ' + esc(text));
                 await csay(ev.who, JPReader.responseToSpeech(text.replace(/^\(|\)$/g, '')), tok);
                 if (!alive(tok)) break;
-                let credit = othersCredit(info, info.value);
+                let credit = isGhost(ev.who) ? info.value : othersCredit(info, info.value);      // a saved game's player had no more to go on than you
                 (G.cresults || (G.cresults = [ ])).push({ who: ev.who, num: num, right: ev.right, value: info.value, dd: false });
                 if (ev.right) {
                     adjustScore(ev.who, credit);
@@ -2828,8 +2837,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                     setSub('<span class="jp-who">' + esc(ev.who) + ':</span> ' + esc(text) + ' &nbsp; <span class="jp-incorrect">' + esc(pick(HOST_WRONG)) + '</span>' + creditNote(credit, info.value));
                     await say(pick(HOST_WRONG), tok);
                     if (!alive(tok)) break;
-                    seqIdx++;
-                    let more = info.sequence.slice(seqIdx).some(function(x) { return !responded[x.who]; });
+                    if (next && ev.who == next.who) seqIdx++;
+                    let more = info.sequence.slice(seqIdx).some(function(x) { return !responded[x.who]; }) || !!ghostRing(info, responded, { x: true });
                     if (!more && userOut()) {
                         await revealCorrect(info, tok, true);
                         resolved = true;
@@ -2850,7 +2859,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             // Those who actually followed you are the ones whose money moves with your result
             // (they are the archived sequence, played out as far as it went).
             let followed = events.slice(userAt);
-            if (followed.length) userRec.others = followed.map(function(e) { return { who: e.who, right: e.right, delta: (e.right ? 1 : -1) * othersCredit(info, info.value) }; });
+            if (followed.length) userRec.others = followed.map(function(e) { return { who: e.who, right: e.right, delta: (e.right ? 1 : -1) * (isGhost(e.who) ? info.value : othersCredit(info, info.value)) }; });
             reconcileOthers(userRec);   // a "y" pressed while they were still answering
             if (G.pendingControl) setControl(controlFor(userRec));   // ...and the board goes with it
         }
@@ -2863,6 +2872,14 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         showAnswerStrip(false);
     }
 
+    // What the saved game's player does while these lights are on, or null.
+    function ghostRing(info, responded, out) {
+        if (!ghostNames().length || responded[G.ghost.name]) return null;
+        let missed = Object.keys(responded).length > 0 || Object.keys(out).length > 0;
+        let r = JPGhost.ring(G.ghost.run, info.num, missed, S.buzzWindowSeconds * 1000);
+        return r && { who: G.ghost.name, right: r.right, t: r.t };
+    }
+
     function clueHtml(info) {
         return info.queryHtml.replace(/<a [^>]*>(.*?)<\/a>/g, '$1');   // the media itself is rendered by showClue (opts.media)
     }
@@ -2870,31 +2887,44 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     // Wait for the first of: the user's buzz, the next archived contestant's
     // simulated buzz, or the ring-in window closing.
     // maxMs (optional): the latest the contestant rings in.
-    function race(tok, contestant, windowMs, userAllowed, getLock, setLock, mult, maxMs) {
+    // ghost (optional): a saved game's player, who rings in at a time of their own.
+    function race(tok, contestant, windowMs, userAllowed, getLock, setLock, mult, maxMs, ghost) {
         if (online()) return raceOnline(tok, contestant, windowMs, userAllowed, getLock, setLock, mult);
         return new Promise(function(resolve) {
-            let done = false;
+            let done = false, lit = JPClock.now();
             let timers = [ ];
             function finish(ev) {
                 if (done) return;
                 done = true;
                 timers.forEach(JPClock.clearTimeout);
                 handlers.buzz = null;
+                if (ev.type == 'contestant') beatenPress(lit, userAllowed);
                 resolve(ev);
             }
             if (contestant) {
                 let t = clamp(reaction(mult), 60, Math.min(windowMs - 30, maxMs || Infinity));
                 timers.push(JPClock.setTimeout(function() { finish({ type: 'contestant', who: contestant.who, right: contestant.right, t: t }); }, t));
             }
+            if (ghost) timers.push(JPClock.setTimeout(function() { finish({ type: 'contestant', who: ghost.who, right: ghost.right, t: ghost.t }); }, Math.min(ghost.t, maxMs || Infinity)));
             timers.push(JPClock.setTimeout(function() { finish({ type: 'timeout' }); }, windowMs));
             handlers.buzz = function(who) {
                 if (!who) who = humans()[0];
                 let now = JPClock.now();
                 if (now < getLock(who)) { setLock(who, now + S.lockoutMs); G.stats.lockouts++; hstat(who, 'lockouts'); JPAudio.play('lockout'); flashLocked(); return; }
                 if (!userAllowed(who)) return;
-                finish({ type: 'user', who: who });
+                finish({ type: 'user', who: who, t: now - lit });
             };
         });
+    }
+    // Just beaten to it: a press in the second after is a ring-in that came too late, not a wish to
+    // skip ahead. When it came is kept for your saved game.
+    function beatenPress(lit, allowed) {
+        let num = G.current && G.current.num, late = function(who) {
+            if (!who) who = humans()[0];
+            if (allowed(who) && who == humans()[0] && num != null) { let l = G.late || (G.late = { }); if (l[num] == null) l[num] = JPClock.now() - lit; }
+        };
+        handlers.buzz = late;
+        JPClock.setTimeout(function() { if (handlers.buzz === late) handlers.buzz = null; }, 900);
     }
     // After a lost race online: each ring-in's time from that player's own lights, e.g. "(Kathy 0.21 s, you 0.24 s)".
     function raceTimesNote() {
@@ -3157,7 +3187,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
 
     async function playDailyDouble(info, tok) {
         let who = G.control;
-        let maxVal = roundMaxValue(G.round);
+        let maxVal = roundMaxValue(G.round), most = Math.max(G.scores[who], maxVal);
         JPAudio.play('dd');
         showClue('<div class="jp-clue-big">DAILY DOUBLE</div>', { noUpper: true, category: info.category });
         podiumLine(who, 'Daily Double!');
@@ -3185,7 +3215,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             let max = Math.max(G.scores[who], maxVal);
             let others = allPlayers().filter(function(n) { return n != who; }).map(function(n) { return G.scores[n]; });
             let cluesLeft = roundNums(G.round).filter(function(n) { return !G.played[n]; }).length;
-            let d = JPWagers.dailyDoubleWager(G.scores[who], others, maxVal, cluesLeft);
+            let d = JPWagers.dailyDoubleWager(G.scores[who], others, maxVal, cluesLeft), gd = isGhost(who) ? JPGhost.dailyDouble(G.ghost.run, info.num, max) : null;
+            if (gd && gd.wager != null) d = { wager: gd.wager, why: 'the same share as in the game they played' };
             wager = clamp(Math.round(d.wager), 5, max);
             showClue('<div class="jp-clue-big">DAILY DOUBLE</div><div class="jp-clue-medium">' + esc(who) + ' wagers ' + money(wager) +
                      '</div><div class="jp-clue-why">' + esc(d.why) + '</div>', { noUpper: true, category: info.category });
@@ -3211,6 +3242,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (isHuman(who)) {
             let res = await userAnswers(info, S.ddAnswerSeconds, tok, wager, who);
             if (!alive(tok)) return;
+            if (res.rec) res.rec.max = most;
             if (!res.correct) { await say('The correct response: ' + info.phrase.toLowerCase() + ' ' + JPReader.responseToSpeech(info.abbrev) + '?', tok); if (!alive(tok)) return; }
             await say((res.correct ? 'That takes you to ' : 'That takes you down to ') + money(G.scores[who]) + '.', tok);
         } else {
@@ -3221,12 +3253,13 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             // broadcast; the contestant in control here plays it out the same way).
             let ddWho = clues[info.num].dd_who;
             let right = ddWho ? ((clues[info.num].scores || { })[ddWho] > 0) : false;
-            let text = right ? (info.phrase + ' ' + JPJudge.stripHtml(info.abbrev) + '?') : (wrongResponseText(clues[info.num], ddWho || who) || '(an incorrect response)');
+            if (isGhost(who)) right = JPGhost.dailyDouble(G.ghost.run, info.num, 0).right;
+            let text = right ? (info.phrase + ' ' + JPJudge.stripHtml(info.abbrev) + '?') : (!isGhost(who) && wrongResponseText(clues[info.num], ddWho || who) || '(an incorrect response)');
             podiumLine(who, '<span class="jp-pending">' + esc(text) + '</span>');          // white until the host rules on it
             setSub('<span class="jp-who">' + esc(who) + ':</span> ' + esc(text));
             await csay(who, JPReader.responseToSpeech(text.replace(/^\(|\)$/g, '')), tok);
             if (!alive(tok)) return;
-            let ddCredit = othersCredit(info, wager);
+            let ddCredit = isGhost(who) ? wager : othersCredit(info, wager);
             (G.cresults || (G.cresults = [ ])).push({ who: who, num: info.num, right: right, value: info.value, dd: true });
             adjustScore(who, right ? ddCredit : -ddCredit);
             podiumLine(who, '<span class="' + (right ? 'jp-correct' : 'jp-incorrect') + '">' + esc(text) + '</span>');
@@ -3285,6 +3318,11 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 players[n] = { wager: clamp(Math.round(d.wager), 0, sc), why: d.why, right: p.right, response: p.response };
             } else
                 markOut(n, true);
+        }
+        for (let n of ghostNames()) {
+            if (!(G.scores[n] > 0)) { markOut(n, true); continue; }
+            let f = JPGhost.final(G.ghost.run, G.scores[n]), d = f.wager == null ? JPWagers.finalWager(n, G.scores) : { wager: f.wager, why: 'the same share as in the game they played' };
+            players[n] = { wager: clamp(Math.round(d.wager), 0, G.scores[n]), why: d.why, right: f.right, response: f.right ? JPJudge.stripHtml(fj.correct) : '(an incorrect response)' };
         }
         // The humans wager in turn (a table-mate looks away while the others type); online, everyone at once.
         let hIn = humans().filter(function(hm) { return G.scores[hm] > 0; });
@@ -3410,7 +3448,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             await say(right ? 'That is correct!' : 'That is incorrect.', tok);
             if (!alive(tok)) return;
             if (isYou) {
-                let fjRec = addResult({ kind: 'fj', round: 'FJ', category: fj.category.name, value: 0, amount: wager, who: who, said: resp, correct: JPJudge.stripHtml(fj.correct), outcome: right ? 'right' : 'wrong' });
+                let fjRec = addResult({ kind: 'fj', round: 'FJ', max: preScores[who], category: fj.category.name, value: 0, amount: wager, who: who, said: resp, correct: JPJudge.stripHtml(fj.correct), outcome: right ? 'right' : 'wrong' });
                 // The judge can be overruled here too (y/n), now or from the final screen; the standings and the saved game follow.
                 if (!online()) setHint('Misjudged? <span class="jp-key">y</span> = ' + (who == YOU ? 'I was' : esc(who) + ' was') + ' right, <span class="jp-key">n</span> = wrong (also later: Edit results).');
                 if (!online()) handlers.override = function(isRight) {
@@ -4744,7 +4782,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
 
     // Read-only view of the game state, for debugging in the console
     // (e.g. jpLiveDebug.state.scores) and for automated tests.
-    window.jpLiveDebug = { get state() { return G; }, get settings() { return S; }, parsePick: parsePick, parseWager: parseWager, coryatScore: coryatScore, standingsSentence: standingsSentence, roundOpeningLine: roundOpeningLine, showFinalStandings: showFinalStandings, showRoundEnd: function(r) { roundEndPanel(r); return 'ok'; }, rewindTo: rewindTo, clueInfo: clueInfo, mediaClue: mediaClue, voteCallable: function() { return voteCallable(); }, callVote: callVote, concedePhrase: concedePhrase, isSelfConcede: isSelfConcede, voteNeeds: voteNeeds, voteVoters: voteVoters, callPause: callPause, votePanel: renderVotePanel, lastCallPanel: showLastCallPanel, pausedPanel: function(by) { return runPausedPanel(by, runToken, false, 1); }, lobby: function(st) { showLobby(st); }, setup: function() { showSetup(); }, waiting: function(st) { showOnlineWaiting(st); }, lost: function() { G.online = { room: { id: 'r' } }; onlineLost(); }, readChallenge: readChallenge, challengeLink: challengeLink, offers: function() { setHint('<b>Bob</b> has control and is picking…' + callOffersHtml()); bindCallOffers(); } };
+    window.jpLiveDebug = { get state() { return G; }, get settings() { return S; }, parsePick: parsePick, parseWager: parseWager, coryatScore: coryatScore, standingsSentence: standingsSentence, roundOpeningLine: roundOpeningLine, showFinalStandings: showFinalStandings, showRoundEnd: function(r) { roundEndPanel(r); return 'ok'; }, rewindTo: rewindTo, clueInfo: clueInfo, mediaClue: mediaClue, voteCallable: function() { return voteCallable(); }, callVote: callVote, concedePhrase: concedePhrase, isSelfConcede: isSelfConcede, voteNeeds: voteNeeds, voteVoters: voteVoters, callPause: callPause, votePanel: renderVotePanel, lastCallPanel: showLastCallPanel, pausedPanel: function(by) { return runPausedPanel(by, runToken, false, 1); }, lobby: function(st) { showLobby(st); }, setup: function() { showSetup(); }, waiting: function(st) { showOnlineWaiting(st); }, lost: function() { G.online = { room: { id: 'r' } }; onlineLost(); }, readChallenge: readChallenge, myRun: myRun, get challenge() { return challenge; }, set challenge(c) { challenge = c; }, challengeLink: challengeLink, offers: function() { setHint('<b>Bob</b> has control and is picking…' + callOffersHtml()); bindCallOffers(); } };
 
     // ---- high scores (this browser; kept in localStorage for j-archive.com) ----
     function loadScores() { try { return JSON.parse(localStorage.getItem('jpLiveScores') || '[]'); } catch (e) { return [ ]; } }
@@ -4789,7 +4827,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             fj: fj ? { played: 1, right: fj.outcome == 'right' ? 1 : 0, wager: fj.amount || 0 } : { played: 0, right: 0, wager: 0 },
             answered: recs.length, correct: recs.filter(function(r) { return r.outcome == 'right'; }).length, clues: st.clues, buzzWins: h.buzzWins || 0,
             difficulty: S.difficulty, contestants: realNames().map(function(n) { return { name: n, score: G.scores[n] }; }),
-            others: others.map(function(n) { return { name: n, score: G.scores[n] }; }),
+            others: others.map(function(n) { return { name: n, score: G.scores[n] }; }).concat(ghostNames().map(function(n) { return { name: n, score: G.scores[n], saved: true }; })),
         });
     }
     function entryPlayer(e) { return e.player || YOU; }
@@ -4868,6 +4906,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     const HUMAN_COLORS = [ '#D9A520', '#F4F4F4', '#E8632B' ];   // the people at the keyboard: gold, white, orange
     function playerColor(who) {
         if (isHuman(who)) return HUMAN_COLORS[Math.max(0, humans().indexOf(who)) % HUMAN_COLORS.length];
+        if (isGhost(who)) return '#9C86F0';
         let i = realNames().indexOf(who); return PLAYER_COLORS[Math.max(0, i) % PLAYER_COLORS.length];
     }
     function dynamicsHtml() { return '<h2>Game dynamics</h2>' + dynamicsTable() + dynamicsChart(); }
@@ -5056,7 +5095,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     // ---- challenges: "I scored this on that game; beat me" ------------------------
     // A link to the J-Play Live page with the game, a name and the score in it. The page says who
     // sent it, offers the extension to someone who doesn't have it, and opens the game with
-    // #jplive-challenge=name~score~coryat, which this file reads. Nothing goes through a server.
+    // #jplive-challenge=name~score~coryat~run (ghost.js), which this file reads. Nothing goes through a server.
     const SITE = 'https://jmckee1727.github.io/j-play-live/';
     const STORE = 'https://chromewebstore.google.com/detail/knmdbebngmkekoeoaoekogeaipinklnp';
     let challenge = null;   // { name, score, coryat } for this page's game
@@ -5065,17 +5104,41 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let p = t.split('~'), score = parseInt(p[1], 10), cor = parseInt(p[2], 10);
         let name = String(p[0] || '').replace(/[^\p{L}\p{N} .'\-]/gu, '').trim().slice(0, 20);
         if (!name || !isFinite(score) || Math.abs(score) > 1000000) return null;
-        return { name: name, score: score, coryat: isFinite(cor) && Math.abs(cor) <= 1000000 ? cor : null };
+        return { name: name, score: score, coryat: isFinite(cor) && Math.abs(cor) <= 1000000 ? cor : null, run: typeof JPGhost !== 'undefined' ? JPGhost.decode(p[3]) : null };
     }
-    function challengeLink(name, entry) { return SITE + '#challenge=' + encodeURIComponent([ gameId(), name.replace(/~/g, ''), entry.score, entry.coryat == null ? '' : entry.coryat ].join('~')).replace(/%20/g, '+'); }
+    function challengeLink(name, entry) { return SITE + '#challenge=' + encodeURIComponent([ gameId(), name.replace(/~/g, ''), entry.score, entry.coryat == null ? '' : entry.coryat ].concat(myRun() || [ ]).join('~')).replace(/%20/g, '+'); }
     function inviteLink(code, game) { return SITE + '#join=' + encodeURIComponent(code + '~' + game); }
     function challengeBanner() {
-        return challenge ? '<div class="jp-challenge"><b>' + esc(challenge.name) + '</b> scored <b>' + money(challenge.score) + '</b> on this game. Beat that.</div>' : '';
+        if (!challenge) return '';
+        if (!challenge.run) return '<div class="jp-challenge"><b>' + esc(challenge.name) + '</b> scored <b>' + money(challenge.score) + '</b> on this game. Beat that.</div>';
+        return '<div class="jp-challenge"><b>Play against ' + esc(challenge.name) + '</b>, who scored <b>' + money(challenge.score) + '</b> on this game. They ring in when they did that day and know what they knew.</div>';
     }
     function challengeResult(entry) {
         if (!challenge || !entry) return '';
-        let d = entry.score - challenge.score, who = esc(challenge.name);
-        return '<div class="jp-challenge">' + (d > 0 ? '<b>You beat ' + who + '</b> by ' + money(d) + ' (' + money(entry.score) + ' to ' + money(challenge.score) + ').' : d < 0 ? '<b>' + who + ' still has you</b> by ' + money(-d) + ' (' + money(challenge.score) + ' to ' + money(entry.score) + ').' : 'Dead even with <b>' + who + '</b> at ' + money(d ? 0 : entry.score) + '.') + '</div>';
+        let gh = G.ghost && ghostNames()[0], theirs = gh ? G.scores[gh] : challenge.score, d = entry.score - theirs, who = esc(challenge.name);
+        return '<div class="jp-challenge">' + (d > 0 ? '<b>You beat ' + who + '</b> by ' + money(d) + ' (' + money(entry.score) + ' to ' + money(theirs) + ').' : d < 0 ? '<b>' + who + ' still has you</b> by ' + money(-d) + ' (' + money(theirs) + ' to ' + money(entry.score) + ').' : '<b>A tie with ' + who + '</b> at ' + money(entry.score) + '.') + '</div>';
+    }
+    // The saved game that plays along: one opponent, for one person at the keyboard.
+    function ghostForGame() {
+        if (!challenge || !challenge.run || humanNames().length != 1) return null;
+        let name = challenge.name, taken = archiveNames().concat([ YOU ]);
+        while (taken.some(function(n) { return n.toLowerCase() == name.toLowerCase(); })) name += ' 2';
+        return { name: name, run: challenge.run };
+    }
+    // Your game as someone else can play against it (ghost.js), once it's finished.
+    function myRun() {
+        if (typeof JPGhost === 'undefined' || online() || humans().length != 1 || !G.recorded) return null;
+        let run = { clues: { }, fj: null }, share = function(r) { return r.max > 0 ? clamp(r.amount / r.max, 0, 1) : 0; };
+        for (let n in G.late || { }) run.clues[n] = { late: true, t: G.late[n] };
+        for (let r of G.results) {
+            if (r.outcome == 'none') { if (r.kind != 'fj') delete run.clues[r.num]; continue; }
+            let right = r.outcome == 'right';
+            if (r.kind == 'fj') run.fj = { bet: share(r), right: right };
+            else if (r.kind == 'dd') run.clues[r.num] = { bet: share(r), right: right };
+            else run.clues[r.num] = { right: right, t: r.t == null ? 1000 : r.t, again: !!r.again };
+        }
+        let text = JPGhost.encode(run);
+        return JPGhost.decode(text) ? text : null;
     }
     // The button on the final screen: a name (once), then the message is on the clipboard.
     function openChallenge(row, entry) {
@@ -5087,8 +5150,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             let name = inp.value.trim();
             if (!name) { inp.focus(); return; }
             S.challengeName = name; saveSettings();
-            copyText('I scored ' + money(entry.score) + ' on ' + gameTitle() + ' in J-Play Live. Think you can beat me? ' + challengeLink(name, entry), btn, 'Copied');
-            row.querySelector('.jp-chal-note').textContent = 'Paste it in a text or a chat. It opens this same game, with your score to beat.';
+            copyText('I scored ' + money(entry.score) + ' on ' + gameTitle() + ' in J-Play Live. Think you can beat me? You play against my actual game: ' + challengeLink(name, entry), btn, 'Copied');
+            row.querySelector('.jp-chal-note').textContent = 'Paste it in a text or a chat. It opens this same game and you play along at a podium, ringing in when you did.';
         };
         btn.onclick = go;
         inp.addEventListener('keydown', function(e) { if (e.key == 'Enter') { e.preventDefault(); go(); } e.stopPropagation(); });

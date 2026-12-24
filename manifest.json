@@ -50,6 +50,7 @@
         "ear.js",
         "vendor/supabase.js",
         "online.js",
+        "ghost.js",
         "live.js"
       ]
     }

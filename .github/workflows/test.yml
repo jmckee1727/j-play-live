@@ -62,3 +62,15 @@ jobs:
         working-directory: test
       - run: xvfb-run -a node test/beat_test.js
       - run: node test/make_fixture.js && node test/keys_test.js && node test/ghost_test.js
+  # The real voice on a plain processor (downloads it from Hugging Face): only when a commit says [voice].
+  voice:
+    if: contains(github.event.head_commit.message, '[voice]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts && npx playwright install --with-deps chromium && node make_fixture.js
+        working-directory: test
+      - run: xvfb-run -a node test/voice_real.js

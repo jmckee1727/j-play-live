@@ -12,6 +12,7 @@
 //   match         two strangers meet in the unrated queue
 //   busy          one plays another game while waiting, is asked, and joins in a new tab
 //   decline       the same, but says no: the other goes back in line
+//   saved         never online together: one's finished game, offered, is played against by the other
 //   ghost         one of the two is gone before the match starts: the other goes back in line
 // Checks: everyone reaches the final screen with the same money, the service has the result, and
 // how long the game stood still.
@@ -75,6 +76,33 @@ async function scenario(browser, name, who) {
     const t0 = Date.now();
     try {
         const ps = await Promise.all(who.map(n => player(browser, n, log))), host = ps[0];
+        if (name == 'saved') {
+            // Never online together: one finishes a game and offers it; the other plays against it; the first hears.
+            const [ a, b ] = ps, finish = async (p, seed) => { await p.page.click('.jp-start'); await p.page.waitForFunction(() => jpLiveDebug.state.round == 'J', null, { timeout: 15000 }); await p.page.evaluate(bot, seed); await p.page.waitForSelector('.jp-again', { timeout: 150000 }); };
+            const setup = async p => { await p.page.goto('https://j-archive.com/showgame.php?game_id=9538'); await wait(800); await p.page.click('#live_btn'); await p.page.waitForSelector('.jp-online-box .jp-signout', { timeout: 15000 }); await wait(1200); };
+            check('nothing to play against yet', !(await b.page.isVisible('.jp-saved-go')));
+            await finish(a, 4242);
+            await a.page.waitForSelector('.jp-offer-yes', { timeout: 10000 });
+            check('nothing is offered before the yes', await sql('select count(*) from saved_games') == '0');
+            await a.page.click('.jp-offer-yes'); await wait(1200);
+            check('after the yes, the game is there for others', await sql('select count(*) from saved_games') == '1');
+            await a.page.goto('about:blank');
+            await setup(b);
+            check('the other one is offered it', await b.page.isVisible('.jp-saved-go'), await b.page.textContent('.jp-saved').catch(() => ''));
+            await Promise.all([ b.page.waitForURL(/game_id=9537/, { timeout: 10000 }), b.page.click('.jp-saved-go') ]);
+            await b.page.waitForSelector('.jp-challenge', { timeout: 15000 });
+            const pods = await b.page.evaluate(() => [ ...document.querySelectorAll('.jp-pname') ].map(x => x.textContent));
+            check('and plays with them at a podium', pods.includes('Test ' + who[0]), pods.join());
+            await finish(b, 99); await wait(1500);
+            const st = await state(b);
+            check('the result is kept', await sql('select score || \' \' || their_score from saved_game_plays') == st.scores.You + ' ' + st.scores['Test ' + who[0]], JSON.stringify(st.scores));
+            await setup(b); check('not the same game twice', !(await b.page.isVisible('.jp-saved-go')));
+            await setup(a); const news = await a.page.textContent('.jp-news').catch(() => '');
+            check('the first one hears about it', news.includes('Test ' + who[1]) && /played against your game/.test(news), news);
+            await setup(a); check('once', !(await a.page.$('.jp-news')));
+            await a.page.click('.jp-saved-stop'); await wait(800); check('and can take the game back', await sql('select count(*) from saved_games') == '0');
+            for (const p of ps) await p.ctx.close(); return log;
+        }
         if (/^(match|three|busy|decline|ghost)$/.test(name)) {
             // Whether two are enough is the service's call (supabase/proposed/02): ask it for a short wait here.
             if (name != 'three') await sql("update meta set value = '8' where key = 'pair_after'");
@@ -155,7 +183,7 @@ async function scenario(browser, name, who) {
     // The unrated queue is one line for everyone, so its scenarios take turns; the rest run beside them.
     let next = 0, last = Promise.resolve();
     const logs = await Promise.all(want.map(s => {
-        const n = /^(two|match|busy|decline|ghost)$/.test(s) ? 2 : 3, who = NAMES.slice(next, next + n); next += n;
+        const n = /^(two|match|busy|decline|ghost|saved)$/.test(s) ? 2 : 3, who = NAMES.slice(next, next + n); next += n;
         if (who.length < n) throw new Error('twelve players are not enough for ' + want.join(' '));
         if (!/^(match|busy|decline|ghost)$/.test(s)) return scenario(browser, s, who);
         return last = last.then(() => scenario(browser, s, who));

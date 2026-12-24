@@ -145,6 +145,7 @@ the show's champion keeps the title, and online games skip the introductions.
 | --- | --- |
 | `manifest.json` | Extension manifest (MV3). The game runs on `j-archive.com/showgame*` pages; `played.js` on every `j-archive.com` page. |
 | `played.js`, `played.css` | `JPPlayed`: the games you've finished (extension storage), the `✓` marks on the archive's lists, the note on a played game's page and the "pick up where you left off" panel. |
+| `ghost.js` | `JPGhost`: a finished game as 123 characters (ring-in times, right or wrong, wagers), and what its player does when it is played against. |
 | `online.js` | `JPOnline`: accounts (Supabase Auth), the cloud copy of your results, lobbies, the matchmaking queue, the leaderboard, and the room channel (broadcast + presence + a clock synced to the host). The game glue itself is the "online play" section of `live.js`. |
 | `vendor/supabase.js` | supabase-js (MIT), the service client. Loaded on game pages; nothing runs until you sign in. |
 | `archive.js` | The original j-play code: scrapes the page into `clues[]` (indexed by broadcast order), parses responses, and provides the review mode. Small additions are marked `j-play-live`. |
@@ -195,6 +196,13 @@ to the email) from the box at the top of the setup screen, and the same box offe
   While you wait you can **play this page's game**: you keep your place in line, and a match that
   turns up asks before it interrupts and opens in a tab of its own. If someone says no or never
   arrives, the others go straight back in line.
+* **Saved games** — play against someone who isn't online. *Challenge a friend* on the final screen
+  copies a link that carries your whole game: your friend plays the same board with you at a podium,
+  ringing in when you did and right where you were right (`ghost.js`; 123 characters, no account, no
+  server). With an account you can offer your finished games to other players too, once the service
+  has `supabase/proposed/05-saved-games.sql`: *Play a saved game* finds one you haven't played, and
+  its player hears how it went. Where somebody beat them to a clue that day, how often they were
+  right in the rest of the game decides.
 * **Match hour** — Sundays, 8 PM Eastern, shown in your own time with a link that puts it in your
   calendar: one hour a week when everyone who wants a match looks for one.
 * Your results — scores, Coryat, which games you've played — are kept with the account, so the

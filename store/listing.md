@@ -21,7 +21,7 @@ Open a game page on j-archive.com, click ▶ Play Live, and the host reads each 
 • High scores and statistics, kept on your computer: win rate, Coryat scores, Daily Double and Final Jeopardy! results, streaks.
 • Play together on one keyboard: two or three of you, each with your own ring-in key (one on the mouse), with the original contestants or without them — up to six podiums, and a saved game for everyone.
 • Games you've played get a ✓ in the archive's lists, and a small panel on every archive page offers the next game after the last one you played.
-• Challenge a friend: when a game ends, copy a link with your score. They play the same board whenever they like and see whether they beat you. No account needed.
+• Challenge a friend: when a game ends, copy a link with your whole game in it. They play the same board whenever they like, with you at a podium, ringing in when you did. No account needed.
 • Online play, with a free account: a lobby for two or three friends (a code or a link), or a queue for a ranked or unrated match on a game none of you has played (play another game while you wait, or come at match hour, Sundays 8 PM Eastern), with a rating by finishing place, average Coryat, and a leaderboard. Ruled wrong when you were right? Call a vote between clues; a majority of the players reverses it, and the money and the board follow. Anyone can ask for a pause.
 • The host reads the categories at the start of each round, the way the show does.
 • Daily Doubles and Final Jeopardy! with wagering, including the game-theory-savvy wagers the contestants make against the live standings.
@@ -42,7 +42,7 @@ Not affiliated with Jeopardy Productions, Sony Pictures Television, or the J! Ar
 
 ## Screenshots (1280×800) — in store/screenshots/
 
-For 0.17, in `store/screenshots/0.17/`, all on the made-up game (no real clues), in this order:
+For the next release, in `store/screenshots/next/`, all on the made-up game (no real clues), in this order:
 `1-clue.png` a clue with the lights on, `2-online.png` three people online in a close game,
 `3-board.png` the board partway through a round, `4-response.png` a response judged,
 `5-setup.png` the first screen. Made with `node test/looks.js out store-1-clue store-2-board

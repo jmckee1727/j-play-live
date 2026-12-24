@@ -97,7 +97,7 @@ window.JPOnline = (function() {
     // entries: the extension's saved games (yours only); returns the ids of every game you've played, per the service.
     async function syncUp(entries) {
         let rows = (entries || [ ]).filter(function(e) { return e.gameId && e.id; }).map(function(e) {
-            return { user_id: user.id, archive_game_id: +e.gameId, mode: (e.others && e.others.length) ? 'local' : 'solo', local_id: e.id, played_at: e.date, score: e.score || 0, coryat: e.coryat, place: e.place, players: 1 + ((e.others || [ ]).length), won: !!e.won, answered: e.answered, correct: e.correct, dd: e.dd || null, fj: e.fj || null, opponents: (e.contestants || [ ]).concat(e.others || [ ]) };
+            return { user_id: user.id, archive_game_id: +e.gameId, mode: (e.others || [ ]).some(function(o) { return !o.saved; }) ? 'local' : 'solo', local_id: e.id, played_at: e.date, score: e.score || 0, coryat: e.coryat, place: e.place, players: 1 + ((e.others || [ ]).length), won: !!e.won, answered: e.answered, correct: e.correct, dd: e.dd || null, fj: e.fj || null, opponents: (e.contestants || [ ]).concat(e.others || [ ]) };
         });
         for (let i = 0; i < rows.length; i += 100) {
             let r = await client.from('results').upsert(rows.slice(i, i + 100), { onConflict: 'user_id,local_id', ignoreDuplicates: true });
@@ -135,6 +135,20 @@ window.JPOnline = (function() {
         if (!user || noOnlineNow) return null;
         try { return await rpc('online_now', { }); } catch (e) { if (/online_now|schema cache|does not exist/i.test(e.message)) noOnlineNow = true; return null; }
     }
+
+    // ---- saved games: playing against people who aren't online (ghost.js) ---------------
+    // A service without these functions answers null once, and nothing about them is shown.
+    let noSaved = false;
+    async function savedCall(fn, args) {
+        if (!user || noSaved) return null;
+        try { return await rpc(fn, args || { }); } catch (e) { if (/saved_game|offer_game|withdraw_games|schema cache|does not exist/i.test(e.message)) noSaved = true; mlog(fn + ': ' + e.message); return null; }
+    }
+    function savedHome() { return savedCall('saved_games_home'); }              // { news: [ { name, game, score, yours } ], mine, open }
+    function findSaved() { return savedCall('find_saved_game'); }               // { id, game, name, score, run } or null
+    function getSaved(id) { return savedCall('saved_game', { p_id: id }); }
+    function offerGame(game, run, score) { return savedCall('offer_game', { p_game: game, p_run: run, p_score: score }); }
+    function finishSaved(id, score, theirs) { return savedCall('finish_saved_game', { p_id: id, p_score: score, p_their_score: theirs }); }
+    function withdrawGames() { return savedCall('withdraw_games'); }
 
     // ---- the weekly match hour -------------------------------------------------------
     // One hour a week when everyone who wants a match looks for one at the same time. The time is
@@ -387,6 +401,7 @@ window.JPOnline = (function() {
         signUp: signUp, signIn: signIn, signOut: signOut, deleteAccount: deleteAccount, loadProfile: loadProfile, rename: rename, rpc: rpc,
         syncUp: syncUp, myResults: myResults, leaderboard: leaderboard,
         createRoom: createRoom, setPlayerStatus: setPlayerStatus, joinRoom: joinRoom, roomState: roomState, setRoom: setRoom, startRoom: startRoom, leaveRoom: leaveRoom, abandonRoom: abandonRoom, finishRoom: finishRoom,
+        savedHome: savedHome, findSaved: findSaved, getSaved: getSaved, offerGame: offerGame, finishSaved: finishSaved, withdrawGames: withdrawGames,
         onlineNow: onlineNow, matchHour: matchHour, setMatchHour: setMatchHour, matchHourGoogle: matchHourGoogle, matchHourIcs: matchHourIcs,
         enqueue: enqueue, matchMe: matchMe, dequeue: dequeue, dequeueNow: dequeueNow, reroll: reroll, noteMaxGame: noteMaxGame,
         connect: connect, warmup: warmup, disconnect: disconnect, send: send, on: on, waitFor: waitFor, waitForAny: waitForAny, drain: drain, get log() { return log; }, isPresent: isPresent, presence: presence, syncClock: syncClock, hostNow: hostNow, onReconnect: onReconnect, get rtt() { return rtt; },

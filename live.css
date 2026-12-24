@@ -538,3 +538,8 @@ table.jp-rewind td.jp-rw-scores { font-size: 0.85em; }
 @media (max-height: 700px) { .jp-standings-now { display: none; } }   /* the podiums say it already */
 @media (max-width: 1040px) { .jp-result-choice { white-space: normal; } .jp-mic { min-width: 0; } }
 @media (max-width: 1040px) { .jp-panel table.jp-form { table-layout: fixed; } .jp-panel table.jp-form td:first-child { width: 20%; } .jp-panel select, .jp-panel input { max-width: 100%; } }
+.jp-saved { margin: 8px 0; }
+.jp-saved .jp-note { line-height: 1.4; }
+.jp-offer { margin: 0 0 10px; padding: 9px 14px; border-left: 3px solid #D69F4C; background: rgba(214, 159, 76, 0.12); }
+.jp-offer .jp-btn { padding: 4px 14px; font-size: 0.95em; margin: 2px 4px 2px 0; }
+.jp-news a { color: #071277; text-decoration: underline; }

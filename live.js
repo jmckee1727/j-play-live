@@ -1139,7 +1139,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     }
     // The setup screen's opening paragraph, for one player or several.
     function setupIntro() {
-        let names = realNames(), hs = humanNames();
+        let names = realNames().concat(ghostNames()), hs = humanNames();
         let title = names.length ? (hs.length == 1 ? 'You' : hs.length == 2 ? 'The two of you' : 'The three of you') + ' <span class="jp-vs">vs.</span> ' + esc(joinNatural(names))
                                  : hs.length == 1 ? 'Just you and the board' : esc(joinNatural(hs));
         let key = function(i) { return '<span class="jp-key">' + keyName(humanKey(i)) + '</span>'; };
@@ -1812,6 +1812,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             bindAccountBox(panel, showSetup);
             fillMatchHour(slot.querySelector('.jp-hour-slot'));
             watchQueue(slot);
+            showSavedGames(panel, slot);
             if (JPOnline.signedIn && !onlineSynced) { onlineSynced = true; syncOnline(); }
             if (JPOnline.signedIn) JPOnline.warmup();                       // wake the realtime service before anyone needs it
         });
@@ -2161,7 +2162,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (!online()) saveSettings();
         setupVoices();
         G.humans = online() ? G.online.names : humanNames();
-        G.ghost = online() ? null : ghostForGame(); G.late = { };
+        G.ghost = online() ? null : ghostForGame(); G.late = { }; G.savedDone = false;
         if (G.ghost) setupVoices();
         // If the studio voice is chosen and still loading, give it a moment (it's usually seconds).
         let earLoading = function() { return !kitDownloading && earAvailableHere() && S.earEngine != 'chrome' && JPEar.state.loading; };
@@ -4444,7 +4445,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         return '<div class="jp-online-box"><h2>Play online</h2>' +
             '<div class="jp-online-row"><button class="jp-btn jp-lobby">Play with friends</button> <span class="jp-join-wrap"><input type="text" class="jp-join-code" placeholder="lobby code" aria-label="Lobby code" maxlength="6" style="width:7em;min-width:7em;text-transform:uppercase"> <button class="jp-btn jp-secondary jp-join">Join</button></span></div>' +
             '<div class="jp-online-row"><button class="jp-btn jp-secondary jp-ranked">Ranked match</button> <button class="jp-btn jp-secondary jp-unrated">Unrated match</button> <button class="jp-btn jp-secondary jp-leaderboard">Leaderboard</button></div>' +
-            '<p class="jp-queue-now" hidden></p><div class="jp-hour-slot"></div>' +
+            '<p class="jp-queue-now" hidden></p><div class="jp-saved" hidden></div><div class="jp-hour-slot"></div>' +
             '<div class="jp-note">Friends play this page\'s game with your settings. Matches pick a game new to everyone: ' + ONLINE_MATCH_SETTINGS.buzzWindowSeconds + ' s to ring in, ' + ONLINE_MATCH_SETTINGS.answerSeconds + ' s to respond.</div>' +
             '<div class="jp-note jp-acct-line">Signed in as <b>' + esc(p.name) + '</b>' + rated + ' <button class="jp-btn jp-secondary jp-signout"' + small + '>Sign out</button> <button class="jp-btn jp-secondary jp-delete-acct"' + small + ' title="Remove the account and everything kept with it">Delete account</button></div></div>';
     }
@@ -4568,12 +4569,13 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let panel = showPanel('<h1>' + esc(modeLabel(mode)) + '</h1>' + (note ? '<p class="jp-queue-note">' + esc(note) + '</p>' : '') + '<p class="jp-online-status">Looking for other players…</p><p class="jp-note jp-queue-time"></p>' +
             '<div class="jp-queue-ways"><p><button class="jp-btn jp-queue-play">Play this game while you wait</button> <button class="jp-btn jp-secondary jp-queue-lobby">Invite a friend instead</button></p>' +
             '<p class="jp-note">You keep your place in line. When a match is found, it asks before it interrupts, and this game waits for you in its tab.</p></div>' +
-            '<div class="jp-hour-slot"></div>' +
+            '<div class="jp-saved" hidden></div><div class="jp-hour-slot"></div>' +
             '<p class="jp-note">' + (mode == 'ranked' ? 'Ranked, three players: your rating moves with your finishing place, and your average Coryat counts.' : 'Unrated: nothing counts but bragging rights.') + '</p>' +
             '<p><button class="jp-btn jp-secondary jp-cancel">Cancel</button></p>');
         let q = function(sel) { return panel.querySelector(sel); };
         let w = startWaiting(mode);
         fillMatchHour(q('.jp-hour-slot'));
+        showSavedGames(null, panel);
         w.show = function() {
             waitChip();
             if (!panel.isConnected) return;
@@ -4635,6 +4637,50 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             setTimeout(tick, 250);
         })();
         setTimeout(function() { let b = el.querySelector('.jp-offer-join'); if (b) b.focus({ preventScroll: true }); }, 0);
+    }
+    // ---- saved games: someone to play at any hour ---------------------------------------
+    // panel: the setup screen, for the news (or null); box: where the offer to play one goes.
+    async function showSavedGames(panel, box) {
+        if (!onlineAvailable() || !JPOnline.signedIn) return;
+        let home = await JPOnline.savedHome(); if (!home || !box.isConnected) return;
+        let el = box.querySelector('.jp-saved'), open = +home.open || 0, mine = +home.mine || 0;
+        if (el && (open || mine)) {
+            el.hidden = false;
+            el.innerHTML = (open ? '<button class="jp-btn jp-secondary jp-saved-go">Play a saved game</button> <span class="jp-note">' + (open == 1 ? 'One game by another player' : open + ' games by other players') + ' to play against now, nobody has to be online.</span>' : '') +
+                (mine && panel ? '<div class="jp-note">' + (mine == 1 ? 'One game of yours is' : mine + ' games of yours are') + ' open to others. <a href="#" class="jp-link jp-saved-stop">Take ' + (mine == 1 ? 'it' : 'them') + ' back</a></div>' : '');
+            let go = el.querySelector('.jp-saved-go'), stop = el.querySelector('.jp-saved-stop');
+            if (go) go.onclick = async function() {
+                go.disabled = true;
+                let g = await JPOnline.findSaved();
+                if (!g) { go.disabled = false; el.querySelector('.jp-note').textContent = 'None left that you haven\'t played. New ones come in as others finish games.'; return; }
+                if (waiter) await stopWaiting();
+                saveSettings();
+                location.href = 'showgame.php?game_id=' + g.game + '#jplive-saved=' + g.id;
+                if (+g.game == +gameId()) location.reload();
+            };
+            if (stop) stop.onclick = async function(e) { e.preventDefault(); await JPOnline.withdrawGames(); S.offerGames = false; saveSettings(); stop.parentNode.textContent = 'Taken back. Your games are yours alone again.'; };
+        }
+        if (panel && (home.news || [ ]).length) {
+            let n = h('div', 'jp-challenge jp-news');
+            n.innerHTML = home.news.slice(0, 3).map(function(x) { let d = x.yours - x.score, them = '<b>' + esc(x.name) + '</b>'; return '<div>' + them + ' played against your game: ' + (d > 0 ? 'you won' : d < 0 ? 'they won' : 'a tie') + ', ' + money(Math.max(x.score, x.yours)) + (d ? ' to ' + money(Math.min(x.score, x.yours)) : '') + '. <a class="jp-link" href="showgame.php?game_id=' + (+x.game) + '">The game</a></div>'; }).join('') + (home.news.length > 3 ? '<div>And ' + (home.news.length - 3) + ' more.</div>' : '');
+            panel.querySelector('.jp-setup-main').insertAdjacentElement('afterbegin', n);
+        }
+    }
+    // A game just ended: the player of the saved game hears how it went, and yours can be offered to others.
+    async function afterSavedGame() {
+        if (G.savedDone || online() || !onlineAvailable()) return;
+        G.savedDone = true;
+        await JPOnline.init(); if (!JPOnline.signedIn || !G.recorded) return;
+        if (challenge && challenge.id && G.ghost) JPOnline.finishSaved(challenge.id, G.scores[YOU], G.scores[G.ghost.name]);
+        let run = myRun(); if (!run || S.offerGames === false) return;
+        if (S.offerGames) { JPOnline.offerGame(+gameId(), run, G.scores[YOU]); return; }
+        if (!(await JPOnline.savedHome())) return;
+        let row = U.stage.querySelector('.jp-chal-row'); if (!row) return;
+        let ask = h('div', 'jp-offer');
+        ask.innerHTML = 'Let other players play against this game, and the ones you finish from now on? They see your name, your score and which clues you got. <button class="jp-btn jp-offer-yes">Yes</button> <button class="jp-btn jp-secondary jp-offer-not">No</button>';
+        row.insertAdjacentElement('afterend', ask);
+        ask.querySelector('.jp-offer-yes').onclick = async function() { S.offerGames = true; saveSettings(); await JPOnline.offerGame(+gameId(), myRun() || run, G.scores[YOU]); ask.textContent = 'Done. You\'ll hear on the first screen when someone takes it on.'; };
+        ask.querySelector('.jp-offer-not').onclick = function() { S.offerGames = false; saveSettings(); ask.remove(); };
     }
     // ---- the weekly match hour, in the player's own time ------------------------------
     function fillMatchHour(slot) {
@@ -5087,6 +5133,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let er = U.stage.querySelector('.jp-edit-results');
         if (er) er.onclick = function() { showPauseMenu(); swapPauseContents('results'); };
         bindDynamics(U.stage);
+        afterSavedGame();
         U.stage.querySelector('.jp-again').onclick = function() { if (online()) { JPOnline.disconnect(); G.online = null; loadSettings(); G.humans = humanNames(); G.scores = { }; for (let n of allPlayers()) G.scores[n] = 0; G.recorded = null; G.recordedAll = null; renderPodiums(); } showSetup(); };
         U.stage.querySelector('.jp-close').onclick = function() { quitLive(); };
         setHint('');
@@ -5231,6 +5278,17 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             startLiveGame();
             return;
         }
+        let msaved = location.hash.match(/^#jplive-saved=([0-9a-f-]{36})$/);
+        if (msaved) {
+            try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
+            if (!document.getElementById('live_btn') || !onlineAvailable()) return;
+            JPOnline.init().then(function() { return JPOnline.getSaved(msaved[1]); }).then(function(g) {
+                let run = g && JPGhost.decode(g.run);
+                if (run && +g.game == +gameId()) challenge = { name: String(g.name).slice(0, 20), score: +g.score || 0, coryat: null, run: run, id: g.id };
+                startLiveGame();
+            });
+            return;
+        }
         let mroom = location.hash.match(/^#jplive-room=([0-9a-f-]{36})$/), mjoin = location.hash.match(/^#jplive-join=([A-Za-z]{4,8})$/);
         if (mroom) { onlineLanding(mroom[1]); return; }
         if (!document.getElementById('live_btn') || !onlineAvailable()) return;
@@ -5246,7 +5304,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         }
     }
     // archive.js builds the page (and the Play Live button) at load; look after it.
-    if (/^#jplive-(next|continue|prev|online|room=|join=|challenge=)/.test(location.hash)) {
+    if (/^#jplive-(next|continue|prev|online|room=|join=|challenge=|saved=)/.test(location.hash)) {
         let tries = 0;
         let t = setInterval(function() { if (document.getElementById('live_btn') || ++tries > 50) { clearInterval(t); autoOpenIfRequested(); continueIfRequested(); onlineIfRequested(); } }, 100);
     }

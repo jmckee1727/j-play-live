@@ -101,7 +101,8 @@ The free plan covers it (two active projects per organization). What is there:
 - **Proposed changes** wait in `supabase/proposed/`, each file on its own, none applied. The
   extension works with or without them. With `01-online-now.sql` the setup screen and the queue say
   how many others are waiting; with `02-pair-when-quiet.sql` two unrated players start after 45
-  seconds without a third (`meta` key `pair_after`). `PROPOSED=1 node test/online/local/stack.js up`
+  seconds without a third (`meta` key `pair_after`); with `05-saved-games.sql` finished games can be
+  offered to others to play against (off until the player says yes; the privacy policy has the wording). `PROPOSED=1 node test/online/local/stack.js up`
   tries them on the copy.
 - **Match hour**: Sunday 8 PM Eastern, built in (`MATCH_HOUR` in `online.js`). Once
   `01-online-now.sql` is applied, the `meta` row `match_hour` moves it without a release.

@@ -24,7 +24,7 @@ async function launch(u) {
   const dir = '/tmp/pw-online-' + u.n.toLowerCase();
   fs.rmSync(dir, { recursive: true, force: true });
   const ctx = await chromium.launchPersistentContext(dir, {
-    channel: 'chromium', headless: true, executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome',
+    channel: 'chromium', headless: true, executablePath: process.env.PW_CHROME || '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome',
     args: [ '--disable-extensions-except=' + EXT, '--load-extension=' + EXT, '--no-proxy-server', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required' ],
     ignoreHTTPSErrors: true, viewport: { width: 1400, height: 850 },
   });

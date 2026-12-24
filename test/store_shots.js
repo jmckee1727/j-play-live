@@ -6,7 +6,7 @@ const OUT = path.join(EXT, 'store', 'screenshots');
 const html = fs.readFileSync(path.join(__dirname, 'fixtures', 'game9537.html'), 'utf8');
 (async () => {
   const dir = '/tmp/pw-store-shots'; fs.rmSync(dir, { recursive: true, force: true });
-  const ctx = await chromium.launchPersistentContext(dir, { channel: 'chromium', headless: true, executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', args: ['--disable-extensions-except=' + EXT, '--load-extension=' + EXT, '--no-proxy-server'], ignoreHTTPSErrors: true, viewport: { width: 1280, height: 800 } });
+  const ctx = await chromium.launchPersistentContext(dir, { channel: 'chromium', headless: true, executablePath: process.env.PW_CHROME || '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', args: ['--disable-extensions-except=' + EXT, '--load-extension=' + EXT, '--no-proxy-server'], ignoreHTTPSErrors: true, viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
   const cdp = await ctx.newCDPSession(page); const worlds = [];
   cdp.on('Runtime.executionContextCreated', e => { if (/J-Play Live/.test(e.context.name)) worlds.push(e.context.id); });

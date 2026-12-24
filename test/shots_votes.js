@@ -7,7 +7,7 @@ const html = fs.readFileSync(path.join(__dirname, 'fixtures', 'game9537.html'), 
 fs.mkdirSync(OUT, { recursive: true });
 (async () => {
   const dir = '/tmp/pw-shots-votes'; fs.rmSync(dir, { recursive: true, force: true });
-  const ctx = await chromium.launchPersistentContext(dir, { channel: 'chromium', headless: true, executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', args: ['--disable-extensions-except=' + EXT, '--load-extension=' + EXT, '--no-proxy-server'], ignoreHTTPSErrors: true, viewport: { width: 1600, height: 900 } });
+  const ctx = await chromium.launchPersistentContext(dir, { channel: 'chromium', headless: true, executablePath: process.env.PW_CHROME || '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', args: ['--disable-extensions-except=' + EXT, '--load-extension=' + EXT, '--no-proxy-server'], ignoreHTTPSErrors: true, viewport: { width: 1600, height: 900 } });
   const page = await ctx.newPage();
   await page.route('https://j-archive.com/**', route => route.fulfill({ status: 200, contentType: 'text/html', body: html }));
   const cdp = await ctx.newCDPSession(page); const worlds = [];

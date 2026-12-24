@@ -1191,11 +1191,11 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     }
 
     // ---- the studio kit: the voice and the ear in one download, offered on the setup screen ----
-    // Which build of the voice the CPU runs. The full-size one makes a line about a third faster than
-    // the small one where there are cores and memory for it (timed with four threads: 4.9 s against
-    // 7.5 s for the same line), for a bigger download. What is already on disk is never downloaded again.
+    // Which build of the voice the CPU runs. The full-size one makes a line in about 40% less time
+    // than the small one where there are cores and memory for it (test/voice_real.js on a plain
+    // four-core server: 0.89 s of work per second of speech against 1.54), for a bigger download. What is already on disk is never downloaded again.
     function cpuBuild(c) {
-        let d = c && c.cached || { }, roomy = c && c.cores >= 6 && (c.deviceMemory == null || c.deviceMemory >= 8);
+        let d = c && c.cached || { }, roomy = c && c.cores >= 4 && (c.deviceMemory == null || c.deviceMemory >= 8);
         if (d.fp32 && (roomy || !d.q8)) return 'fp32';
         if (d.q8) return 'q8';
         return roomy ? 'fp32' : 'q8';

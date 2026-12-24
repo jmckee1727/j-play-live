@@ -28,6 +28,12 @@ const HF_BASE = 'https://huggingface.co/' + MODEL_ID + '/resolve/main/';
 // ONNX Runtime's WebAssembly comes from the extension, never from a CDN.
 env.wasmPaths = chrome.runtime.getURL('vendor/');
 
+// On the processor, ONNX Runtime takes half the cores it is told of, four at most: two on a common
+// four-core computer. One core left for the game is enough, and the voice is a quarter faster for
+// it; the runtime reads this number when it starts and the build here offers no other way in.
+const CORES = navigator.hardwareConcurrency || null;
+if (CORES > 2 && CORES < 8) { try { Object.defineProperty(navigator, 'hardwareConcurrency', { value: Math.min(4, CORES - 1) * 2, configurable: true }); } catch (e) { } }
+
 let tts = null;
 let loading = null;
 let current = { device: null, dtype: null };
@@ -121,7 +127,7 @@ async function caps() {
         webgpu: !!gpu,
         gpu: gpu,
         deviceMemory: navigator.deviceMemory || null,
-        cores: navigator.hardwareConcurrency || null,
+        cores: CORES,
         crossOriginIsolated: !!self.crossOriginIsolated,
         cached: cached,
         loaded: !!tts,

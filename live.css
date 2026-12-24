@@ -11,6 +11,7 @@
 }
 
 #jp_live, #jp_live * { box-sizing: border-box; }
+html.jp-live-on, html.jp-live-on body { overflow: hidden !important; }
 
 /* The show's look: clue text in a Korinna-like serif (Averia Serif Libre), board and
    values in a compressed grotesque (Anton); the fonts ship with the extension
@@ -245,6 +246,7 @@
     font-size: 1.05em;
     line-height: 1.45;
 }
+.jp-panel { scrollbar-width: thin; scrollbar-color: rgba(214, 159, 76, 0.55) transparent; }
 .jp-panel h1 { color: gold; margin: 0 0 0.4em; font-size: 2em; text-shadow: 3px 3px 2px #000; }
 /* The setup screen's buttons stay in view at the bottom while the settings scroll above them. */
 .jp-setup-actions { position: sticky; bottom: -22px; margin: 1em -34px -22px; padding: 12px 34px 16px; background: #06104f; border-top: 2px solid rgba(255, 215, 0, 0.55); box-shadow: 0 -8px 16px rgba(0,0,0,0.35); }

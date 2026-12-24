@@ -1593,6 +1593,17 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (last && top[last.col]) nums = [ top[last.col] ].concat(nums.filter(function(n) { return n != top[last.col]; }));
         nums.forEach(function(n, i) { prefetchClue(n, priority + i); });
     }
+    // "Science for 600", in the voice of whoever is likely to say it: made while the clue before it
+    // is on the screen (the contestants follow the broadcast's order, so the next clue is known).
+    function prefetchPick(round, playing) {
+        if (!contestantUsesNeural() || !S.contestantVoices || online()) return;
+        let next = roundNums(round).find(function(n) { return n != playing && !G.played[n]; });
+        if (next == null) return;
+        let info, who = [ G.control ];
+        try { info = clueInfo(next); if (playing != null) who = clueInfo(playing).right.concat(who); } catch (e) { return; }
+        let text = JPReader.forNeural(JPReader.categoryToSpeech(info.category.name) + ' for ' + info.value, 'line');
+        who.filter(function(w, i) { return !isHuman(w) && who.indexOf(w) == i; }).forEach(function(w) { JPNeural.prefetch([ text ], neuralVoiceMap[w] || S.neuralVoice, S.rate, playing == null ? 106 : 40); });
+    }
     function prefetchClue(n, priority) {
         if (!usingNeural()) return;
         try { JPNeural.prefetch([ JPReader.forNeural(clueInfo(n).queryText, 'clue') ], S.neuralVoice, S.rate, priority); } catch (e) { }
@@ -1602,7 +1613,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     function prefetchHostLines() {
         if (!usingNeural()) return;
         let lines = HOST_RIGHT.concat(HOST_WRONG, [ 'Here are the categories.', 'The categories in Double Jeopardy.', 'It\'s a Daily Double.' ]);
-        JPNeural.prefetch(lines.map(function(t) { return JPReader.forNeural(t, 'line'); }), S.neuralVoice, S.rate, 50);
+        JPNeural.prefetch(lines.map(function(t) { return JPReader.forNeural(t, 'line'); }), S.neuralVoice, S.rate, 150);
     }
 
     // The Microphone and Playback lists. Labels appear once the mic has been allowed.
@@ -1924,6 +1935,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         for (let n of allPlayers()) G.scores[n] = 0;
         document.addEventListener('keydown', onKey, true);
         U.root.style.display = 'flex';
+        document.documentElement.classList.add('jp-live-on');   // the archive page's own scroll bar steps aside
         showSetup();
         neuralAutoLoad();
         earAutoLoad();
@@ -1937,6 +1949,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             G.online = null;
         }
         liveActive = false;
+        document.documentElement.classList.remove('jp-live-on');
         handlers = { buzz: null, override: null, cont: null, pick: null };
         JPAudio.stopSpeaking();
         JPAudio.stopLoop();
@@ -2251,8 +2264,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
 
     async function playRound(round, tok, resumed) {
         G.round = round;
+        prefetchRound(round);        // empties the queue first, so the short lines go in after it
         prefetchHostLines();
-        prefetchRound(round);
+        prefetchPick(round, null);
         setHeader(roundTitle(round), '', '');
         clearTimer();
         showAnswerStrip(false);
@@ -2329,6 +2343,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 if (!alive(tok)) return;
             }
             pushHistory(round, num);
+            prefetchPick(round, num);
             await playClue(num, tok);
             if (!alive(tok)) return;
             recordTrajectory(num);

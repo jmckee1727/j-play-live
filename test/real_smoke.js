@@ -15,10 +15,9 @@ function check(name, ok, info) { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
     const ctx = await chromium.launchPersistentContext(dir, { channel: process.env.PW_CHROME ? undefined : 'chromium', executablePath: process.env.PW_CHROME || undefined, headless: !process.env.HEADED, viewport: { width: 1280, height: 800 },
         args: [ '--disable-extensions-except=' + EXT, '--load-extension=' + EXT, '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required' ] });
     const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page), worlds = [ ], bad = [ ];
-    page.on('pageerror', e => bad.push(e.message));
     cdp.on('Runtime.executionContextCreated', e => { if (/J-Play Live/.test(e.context.name)) worlds.push(e.context.id); });
     cdp.on('Runtime.executionContextsCleared', () => { worlds.length = 0; });
-    cdp.on('Runtime.exceptionThrown', e => bad.push(((e.exceptionDetails.exception || { }).description || e.exceptionDetails.text || '').slice(0, 200)));
+    cdp.on('Runtime.exceptionThrown', e => { if (worlds.indexOf(e.exceptionDetails.executionContextId) >= 0) bad.push(((e.exceptionDetails.exception || { }).description || e.exceptionDetails.text || '').slice(0, 200)); });   // the extension's own errors, not the archive page's
     await cdp.send('Runtime.enable');
     const inExt = async expr => { const r = await cdp.send('Runtime.evaluate', { expression: expr, contextId: worlds[worlds.length - 1], returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception || { }).description || r.exceptionDetails.text); return r.result.value; };
     const url = 'https://j-archive.com/showgame.php?game_id=' + GAME;
@@ -44,12 +43,13 @@ function check(name, ok, info) { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
         await page.screenshot({ path: OUT + '/3-ready.png' });
         check('the studio voice loaded', await inExt('JPNeural.ready'), await inExt('JSON.stringify(JPNeural.state)'));
         check('the studio ear loaded', await inExt('JPEar.ready'));
-        const time = async label => { const r = JSON.parse(await inExt('(async () => { const out = [ ]; JPNeural.clearPrefetch(); for (const t of [ "This river flows north through Khartoum and Cairo before reaching the Mediterranean.", "Basil, pine nuts, garlic, olive oil and Parmesan go into this green sauce from Genoa.", "Prospero, a duke turned magician, rules an island in this late play." ]) { const r = await JPNeural.synth(t, "am_michael", 1.01 + Math.random() / 100, 0); out.push({ sound: r.ms, made: r.genMs }); } return JSON.stringify({ on: JPNeural.state.device, clues: out }); })()')); console.log('time to make a clue, ' + label + ':', JSON.stringify(r)); };
+        const time = async label => { const r = JSON.parse(await inExt('(async () => { const out = [ ]; for (const t of [ "This river flows north through Khartoum and Cairo before reaching the Mediterranean.", "Basil, pine nuts, garlic, olive oil and Parmesan go into this green sauce from Genoa.", "Prospero, a duke turned magician, rules an island in this late play." ]) { const r = await JPNeural.synth(t, "am_michael", 1.01 + Math.random() / 100, 0); out.push({ sound: r.ms, made: r.genMs }); } return JSON.stringify({ on: JPNeural.state.device, clues: out }); })()')); console.log('time to make a clue, ' + label + ':', JSON.stringify(r)); };
         await time('as loaded');
         if (caps.webgpu && process.env.CPU) { await inExt('JPNeural.load("wasm").then(() => 1)'); await time('on the CPU'); await inExt('JPNeural.load("webgpu").then(() => 1)'); }
     }
     // A few clues of play, with the wait before each line of speech.
     await inExt(`(() => { window.__w = [ ]; const s = JPNeural.speak, st = AudioBufferSourceNode.prototype.start; let c = null; JPNeural.speak = function(t) { c = { t: t.slice(0, 40), at: performance.now(), wait: null }; __w.push(c); return s.apply(this, arguments); }; AudioBufferSourceNode.prototype.start = function() { if (c && c.wait == null) c.wait = Math.round(performance.now() - c.at); return st.apply(this, arguments); }; return 1; })()`);
+    await page.waitForTimeout(+process.env.SETUP_MS || 12000);   // someone reading the setup screen
     await page.click('.jp-start');
     await page.waitForSelector('.jp-board', { timeout: 120000 });
     await page.waitForSelector('.jp-clue.jp-lit', { timeout: 180000 });

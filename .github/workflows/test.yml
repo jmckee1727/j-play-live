@@ -1,0 +1,25 @@
+# Plays whole made-up games on every push (test/make_fixture.js: no archive page, no accounts, no network).
+name: tests
+on:
+  push:
+    branches-ignore: [ packages ]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [ "PLAIN=1", "SWEEP=1", "MULTI=2", "CHAMP=1" ]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts
+        working-directory: test
+      - run: node test/online/join_test.js && node test/online/replay_test.js && node test/judge/judge_test.js && node test/make_fixture.js
+      - name: a whole game
+        run: env FIXTURE=synthetic ${{ matrix.mode }} node test/harness.js | tee game.log && grep -q '^ERRORS: 0' game.log

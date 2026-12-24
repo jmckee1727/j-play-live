@@ -3343,6 +3343,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (+game == +gameId() && document.getElementById('live_btn')) { JPOnline.disconnect(); onlineLanding(roomId); }
         else location.href = 'showgame.php?game_id=' + game + '#jplive-room=' + roomId;
     }
+    // How long a host who has dropped off gets to come back before the game is called off
+    // (a Wi-Fi blip or a laptop lid; their game carries on from where it was).
+    const HOST_GRACE_MS = 40000;
     function modeLabel(mode) { return mode == 'ranked' ? 'Ranked match' : mode == 'unrated' ? 'Unrated match' : 'Custom lobby'; }
 
     // A message of `type` from `who` about this moment, or the host's word for
@@ -3357,7 +3360,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         // decides for them; it used to be a second and a half, which cost a player on a
         // brief Wi-Fi blip their Final Jeopardy! wager.
         let goneFor = G.online.goneAt && G.online.goneAt[who] ? Date.now() - G.online.goneAt[who] : 0;
-        let wait = hostHere() ? (JPOnline.isPresent(id) ? timeoutMs : Math.min(timeoutMs, Math.max(1500, 30000 - goneFor))) : timeoutMs + 12000;
+        let wait = hostHere() ? (JPOnline.isPresent(id) ? timeoutMs : Math.min(timeoutMs, Math.max(1500, 30000 - goneFor))) : timeoutMs + HOST_GRACE_MS;
         if (hostHere() && !JPOnline.isPresent(id) && wait > 1500) setHint('Waiting for <b>' + esc(who) + '</b> to reconnect…');
         let ev = await JPOnline.waitFor(type, match, wait);
         if (ev) return ev;
@@ -3368,6 +3371,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     function onlineLost(why) {
         if (!online() || G.online.dead) return;
         G.online.dead = true;
+        hostAwayNote(0);
         runToken++;
         JPAudio.stopSpeaking(); JPAudio.stopLoop();
         if (!G.recorded) { try { JPOnline.abandonRoom(G.online.room.id); } catch (e) { } }
@@ -3378,13 +3382,29 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         panel.querySelector('.jp-cancel').onclick = function() { quitLive(); };
         setHint('');
     }
+    // A strip across the top while the host is away: the game waits, and everyone can see why.
+    function hostAwayNote(since) {
+        let el = U && U.root.querySelector('.jp-away-note');
+        if (!since) { if (el) el.remove(); return; }
+        if (!el) { el = h('div', 'jp-away-note'); U.root.appendChild(el); }
+        let tick = function() {
+            if (!el.isConnected || !online() || G.online.hostGoneAt != since) { el.remove(); return; }
+            let left = Math.max(0, Math.ceil((since + HOST_GRACE_MS - Date.now()) / 1000));
+            el.innerHTML = '<b>' + esc(onlineNameOf(G.online.hostId) || 'The host') + '</b> dropped off. Waiting for them to come back… ' + left + ' s';
+            if (left) setTimeout(tick, 500);
+        };
+        tick();
+    }
     function onlinePresence(present) {
         if (!online()) return;
         let hostId = G.online.hostId;
         if (!hostHere() && !present[hostId] && G.round && !G.recorded) {
-            if (!G.online.hostGoneAt) G.online.hostGoneAt = Date.now();
-            setTimeout(function() { if (online() && G.online.hostGoneAt && !JPOnline.isPresent(hostId)) onlineLost(); }, 12000);
-        } else G.online.hostGoneAt = null;
+            if (!G.online.hostGoneAt) {
+                let since = G.online.hostGoneAt = Date.now(), room = G.online.room.id;
+                hostAwayNote(since);
+                setTimeout(function() { if (online() && G.online.room.id == room && G.online.hostGoneAt == since && !JPOnline.isPresent(hostId)) onlineLost(); }, HOST_GRACE_MS);
+            }
+        } else { G.online.hostGoneAt = null; hostAwayNote(0); }
         for (let p of G.online.players) {
             let nm = G.online.byId[p.user_id];
             let gone = !present[p.user_id];
@@ -3836,7 +3856,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             if (!alive(tok)) return;
             if (ev && ev.t == 'interlude') { await followInterlude(ev, tok); if (!alive(tok)) return; if (p.kind == 'lastcall') showLastCallPanel(Date.now() + 4000); }
             else if (ev) end = ev;
-            else if (!JPOnline.isPresent(G.online.hostId) && Date.now() - (G.online.hostGoneAt || Date.now()) > 12000) { onlineLost(); return; }
+            else if (!JPOnline.isPresent(G.online.hostId) && Date.now() - (G.online.hostGoneAt || Date.now()) > HOST_GRACE_MS) { onlineLost(); return; }
         }
         if (!alive(tok)) return;
         if (p.kind == 'lastcall') G.online.lastCall = false;
@@ -4074,18 +4094,17 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let players = function(present) {
             return '<table class="jp-standings jp-inline">' + st.players.map(function(p) { let here = present && present[p.user_id]; return '<tr><td>' + esc(byId[p.user_id]) + (p.user_id == room.host ? ' <span class="jp-note">(host)</span>' : '') + (p.user_id == JPOnline.user.id ? ' <span class="jp-note">(you)</span>' : '') + '</td><td>' + (here ? '<span class="jp-plus">here</span>' : '<span class="jp-note">not yet…</span>') + '</td></tr>'; }).join('') + '</table>';
         };
-        // The realtime service can take a minute or more to come up when nobody has used it
-        // for days; keep trying for a while rather than sending everyone back to the lobby.
-        let joined = false, t0 = Date.now();
-        for (let attempt = 1; !joined && alive(tok); attempt++) {
-            try { await JPOnline.connect(room.id, room.host, function(present) { onlinePresence(present); let pl = panel.querySelector('.jp-online-players'); if (pl && pl.isConnected) pl.innerHTML = players(present); }); joined = true; }
-            catch (e) {
-                if (Date.now() - t0 > 180000) { panel.querySelector('.jp-online-status').textContent = 'Could not join the game: ' + e.message + ' Leave and try again in a minute.'; return; }
-                panel.querySelector('.jp-online-status').innerHTML = 'The game service is waking up — trying again (' + attempt + ')…';
-                await new Promise(function(r) { setTimeout(r, 4000); });
-            }
+        // The realtime service can take a minute or more to come up when nobody has used it for
+        // days; connect() keeps trying for a while rather than sending everyone back to the lobby.
+        try {
+            await JPOnline.connect(room.id, room.host, function(present) { onlinePresence(present); let pl = panel.querySelector('.jp-online-players'); if (pl && pl.isConnected) pl.innerHTML = players(present); },
+                { onRetry: function(n) { let s = panel.querySelector('.jp-online-status'); if (s) s.textContent = 'The game service is waking up — trying again (' + n + ')…'; } });
+        } catch (e) {
+            if (!alive(tok)) return;
+            panel.querySelector('.jp-online-status').innerHTML = 'Could not join the game: ' + esc(e.message) + '. <button class="jp-btn jp-secondary jp-try-again">Try again</button>';
+            panel.querySelector('.jp-try-again').onclick = function() { showOnlineWaiting(st); };
+            return;
         }
-        if (!alive(tok)) return;
         if (!alive(tok)) return;
         panel.querySelector('.jp-online-status').innerHTML = hostHere() ? 'Waiting for everyone to arrive. The game starts on its own when they have.' : 'Waiting for the host to start the game…';
         panel.querySelector('.jp-online-players').innerHTML = players(JPOnline.presence());

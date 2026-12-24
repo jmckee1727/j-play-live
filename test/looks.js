@@ -1,0 +1,75 @@
+// Pictures of the main screens, on the made-up game (test/make_fixture.js): no network, no
+// extension install; the scripts run in the page with a small stand-in for chrome.*.
+//   PW_CHROME=/path/to/chrome node test/looks.js [outdir] [screen ...]
+// SIZE=1280x800 (default). Screens: page setup setup-returning settings board clue answer final challenge
+// invite lobby. Also prints how long the page's own scripts take to load.
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+const EXT = path.resolve(__dirname, '..');
+const OUT = process.argv[2] || '/tmp/jp-looks';
+const only = process.argv.slice(3);
+const [ W, H ] = (process.env.SIZE || '1280x800').split('x').map(Number);
+const manifest = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8'));
+const html = fs.readFileSync(path.join(__dirname, 'fixtures', 'synthetic.html'), 'utf8');
+const css = manifest.content_scripts.map(c => c.css || [ ]).flat(), js = manifest.content_scripts.map(c => c.js || [ ]).flat();
+const BASE = { voiceEngine: 'system', earEngine: 'chrome', readCategories: false, intro: false, sfx: false, contestantVoices: false, micMode: 'off', settingsVersion: 6, onboardedVoice: true };
+
+const STUB = `
+window.__store = window.__store || { };
+window.chrome = { runtime: { id: 'test', getURL: p => 'https://ext.test/' + p, sendMessage: m => Promise.resolve(window.__engine ? window.__engine(m) : { ok: false, error: 'no engine' }), onMessage: { addListener() { } }, lastError: null },
+  storage: { local: { get(k, cb) { let o = { }; (Array.isArray(k) ? k : [ k ]).forEach(x => { if (x in __store) o[x] = __store[x]; }); cb(o); }, set(o, cb) { Object.assign(__store, o); if (cb) cb(); }, remove(k, cb) { (Array.isArray(k) ? k : [ k ]).forEach(x => delete __store[x]); if (cb) cb(); } }, onChanged: { addListener() { } } } };
+Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => [ ], speak(u) { setTimeout(() => u.onend && u.onend(), window.__slow ? 60000 : 60); }, cancel() { }, pause() { }, resume() { }, addEventListener() { } } });
+window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
+`;
+
+(async () => {
+    fs.mkdirSync(OUT, { recursive: true });
+    const browser = await chromium.launch({ headless: true, executablePath: process.env.PW_CHROME || undefined, args: [ '--no-sandbox', '--autoplay-policy=no-user-gesture-required' ] });
+    const errors = [ ];
+    async function open(settings, hash, store, local) {
+        const ctx = await browser.newContext({ viewport: { width: W, height: H } });
+        const page = await ctx.newPage();
+        page.on('pageerror', e => errors.push(e.message));
+        await page.route('**/*', route => {
+            const u = new URL(route.request().url());
+            if (u.hostname == 'ext.test') { const f = path.join(EXT, u.pathname); return fs.existsSync(f) ? route.fulfill({ path: f, headers: { 'access-control-allow-origin': '*' } }) : route.abort(); }
+            if (u.hostname == 'j-archive.com' && /showgame/.test(u.pathname)) return route.fulfill({ contentType: 'text/html', body: html });
+            return route.abort();
+        });
+        await page.addInitScript(STUB + (store ? 'Object.assign(__store, ' + JSON.stringify(store) + ');' : ''));
+        await page.addInitScript(o => { if (o.s) localStorage.setItem('jpLiveSettings', JSON.stringify(o.s)); for (const k in o.l || { }) localStorage.setItem(k, JSON.stringify(o.l[k])); }, { s: settings, l: local });
+        await page.goto('https://j-archive.com/showgame.php?game_id=9537' + (hash || ''), { waitUntil: 'domcontentloaded' });
+        for (const f of css) await page.addStyleTag({ content: fs.readFileSync(path.join(EXT, f), 'utf8') });
+        const code = js.map(f => fs.readFileSync(path.join(EXT, f), 'utf8') + '\n//# sourceURL=' + f);
+        page.loadMs = await page.evaluate(cs => { let t = { }; const t0 = performance.now(); for (const c of cs) { const a = performance.now(); (0, eval)(c); t[(c.match(/sourceURL=(.*)$/) || [ ])[1]] = +(performance.now() - a).toFixed(1); } t.total = +(performance.now() - t0).toFixed(1); return t; }, code);
+        await page.waitForTimeout(200);
+        return page;
+    }
+    const start = async page => { await page.click('#live_btn'); await page.waitForTimeout(500); };
+    const LOBBY = { room: { id: 'r', code: 'QKZTRB', host: 'a', mode: 'custom', status: 'lobby', archive_game_id: 9537, settings: { contestantsOn: true, difficulty: 'medium', buzzWindowSeconds: 5, answerSeconds: 5 } },
+        players: [ { user_id: 'a', name: 'Dana', ranked_games: 3, elo: 1233, mic: 'ok', ready: false }, { user_id: 'b', name: 'Priya', ranked_games: 9, elo: 1312, mic: 'ok', ready: true }, { user_id: 'c', name: 'Marcus', ranked_games: 0, mic: null, ready: false } ] };
+    const SCREENS = {
+        page: async () => open(BASE),
+        setup: async () => { const p = await open(null); await start(p); return p; },
+        'setup-returning': async () => { const p = await open(BASE); await start(p); return p; },
+        settings: async () => { const p = await open(BASE); await start(p); await p.evaluate(() => { const d = document.querySelector('.jp-more-settings'); if (d) { d.open = true; d.scrollIntoView(); } }); await p.waitForTimeout(200); return p; },
+        board: async () => { const p = await open(BASE); await start(p); await p.click('.jp-start'); await p.waitForSelector('.jp-board', { timeout: 15000 }); await p.waitForTimeout(700); return p; },
+        clue: async () => { const p = await open(Object.assign({ }, BASE, { buzzWindowSeconds: 15, difficulty: 'custom', customMedian: 4000 })); await start(p); await p.click('.jp-start'); await p.waitForSelector('.jp-clue.jp-lit', { timeout: 30000 }); await p.waitForTimeout(100); return p; },
+        answer: async () => { const p = await SCREENS.clue(); await p.keyboard.press('Space'); await p.waitForTimeout(400); return p; },
+        final: async () => { const p = await open(BASE); await start(p); await p.click('.jp-start'); await p.waitForSelector('.jp-board', { timeout: 15000 }); await p.evaluate(() => { const G = jpLiveDebug.state; G.scores = { Mark: 14200, Holly: 9800, Dev: 3000, You: 18600 }; let s = { Mark: 0, Holly: 0, Dev: 0, You: 0 }; for (let i = 1; i <= 60; i++) { const w = [ 'You', 'Mark', 'Holly', 'You', 'Dev' ][i % 5]; s[w] += 400; G.trajectory.push({ num: i, round: i <= 30 ? 'J' : 'DJ', label: 'Clue ' + i, scores: Object.assign({ }, s) }); } jpLiveDebug.showFinalStandings(); }); await p.waitForTimeout(500); return p; },
+        challenge: async () => { const p = await open(BASE, '#jplive-challenge=' + encodeURIComponent('Dana~12400~9800')); await p.waitForTimeout(1200); return p; },
+        lobby: async () => { const p = await open(BASE); await start(p); await p.evaluate(st => { Object.defineProperty(JPOnline, 'user', { get: () => ({ id: 'a' }) }); JPOnline.roomState = async () => st; JPOnline.warmup = () => { }; jpLiveDebug.lobby(st); }, LOBBY); await p.waitForTimeout(400); return p; },
+    };
+    for (const name of (only.length ? only : Object.keys(SCREENS))) {
+        try {
+            const p = await SCREENS[name]();
+            if (name == 'page') console.log('script load, ms:', JSON.stringify(p.loadMs));
+            await p.screenshot({ path: path.join(OUT, name + '.png') });
+            const over = await p.evaluate(() => { const r = document.querySelector('#jp_live'); if (!r || r.style.display == 'none') return ''; const bad = [ ]; r.querySelectorAll('*').forEach(e => { const b = e.getBoundingClientRect(); if (b.width && (b.right > innerWidth + 1 || b.left < -1) && getComputedStyle(e).position != 'absolute') bad.push(e.className); }); return bad.slice(0, 4).join(' | '); });
+            console.log(name, 'ok', over ? 'OVERFLOW ' + over : '');
+            await p.context().close();
+        } catch (e) { console.log(name, 'FAILED', e.message.split('\n')[0]); errors.push(name + ': ' + e.message.split('\n')[0]); }
+    }
+    await browser.close();
+    console.log('page errors:', errors.length, [ ...new Set(errors) ].slice(0, 8));
+})();

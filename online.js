@@ -21,7 +21,9 @@ window.JPOnline = (function() {
         if (!available()) return (ready = Promise.resolve(false));
         // Signing in once keeps you signed in on this computer: the service's sessions don't expire (no time box or
         // inactivity limit), the session sits in the extension's storage, and its tokens are renewed as you play.
-        client = supabase.createClient(URL, KEY, { auth: { storage: storage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'jpLiveAuth' } });
+        client = supabase.createClient(URL, KEY, { auth: { storage: storage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'jpLiveAuth' },
+            // A dropped connection is noticed by a missed heartbeat: every 10 seconds, not the default 30.
+            realtime: { heartbeatIntervalMs: 10000 } });
         ready = restore().then(function(u) {
             user = u;
             return user ? loadProfile().then(function() { return true; }, function() { return true; }) : false;
@@ -134,33 +136,91 @@ window.JPOnline = (function() {
     // numbers, and a message seen twice is dropped. Without this, a message missed during
     // the drop was gone for good and that player's game stalled ("Connection lost").
     let sentN = 0, sentLog = [ ], lastFrom = { }, seenIds = { }, joins = 0, reconnectCb = null;
-    function connect(id, host, onPresence) {
+    let conn = 0;          // counts connect()/disconnect() calls: work left over from an earlier room stops itself
+    let stopTrying = null; // ends a connect() that is still trying
+    function nap(ms) { return new Promise(function(r) { setTimeout(r, ms); }); }
+    // Joins the room's channel, trying again until it gets in: the realtime service refuses or
+    // ignores the first tries while it wakes up. Rejects at the deadline, or when disconnect()
+    // is called meanwhile. Once in, the channel is kept up: supabase-js rejoins after a dropped
+    // socket by itself, and a channel the service closed (which it never reopens) or can't get
+    // back within a few seconds is replaced here.
+    //   opts: { onRetry(n, why), tryMs, retryMs, deadlineMs }
+    function connect(id, host, onPresence, opts) {
         disconnect();
+        opts = Object.assign({ tryMs: 12000, retryMs: 1500, deadlineMs: 180000, onRetry: null }, opts || { });
         roomId = id; hostId = host; presenceCb = onPresence || null; inbox = [ ]; present = { }; offset = 0; rtt = null;
         sentN = 0; sentLog = [ ]; lastFrom = { }; seenIds = { }; joins = 0;
-        return new Promise(function(resolve, reject) {
-            let done = false;
-            channel = client.channel('room:' + id, { config: { private: true, broadcast: { self: false, ack: false }, presence: { key: user.id } } });
-            channel.on('broadcast', { event: 'g' }, function(m) { deliver(m.payload); });
-            channel.on('presence', { event: 'sync' }, function() {
-                let st = channel.presenceState(), now = { };
+        let mine = conn, t0 = Date.now(), left = new Promise(function(r) { stopTrying = r; });
+        return (async function() {
+            for (let n = 1; ; n++) {
+                let r = await Promise.race([ openChannel(id, mine, opts), left ]);
+                if (mine != conn) throw new Error('left the game while joining');
+                if (r === true) { stopTrying = null; return true; }
+                if (Date.now() - t0 > opts.deadlineMs) { disconnect(); throw new Error('could not join the game channel (' + r + ')'); }
+                mlog('join try ' + n + ' failed (' + r + ')');
+                if (opts.onRetry) { try { opts.onRetry(n, r); } catch (e) { } }
+                await Promise.race([ nap(Math.min(opts.retryMs * n, 5000)), left ]);
+                if (mine != conn) throw new Error('left the game while joining');
+            }
+        })();
+    }
+    // One channel for the room: resolves true when it's joined, or the reason it wasn't.
+    async function openChannel(id, mine, opts) {
+        if (channel) { let old = channel; channel = null; try { await Promise.race([ client.removeChannel(old), nap(500) ]); } catch (e) { } }
+        if (mine != conn) return 'left';
+        return new Promise(function(resolve) {
+            let settled = false, joined = false, dead = false, watchdog = null;
+            let ch = channel = client.channel('room:' + id, { config: { private: true, broadcast: { self: false, ack: false }, presence: { key: user.id } } });
+            let current = function() { return mine == conn && channel === ch && !dead; };
+            let settle = function(v) { if (!settled) { settled = true; clearTimeout(limit); if (v !== true) dead = true; resolve(v); } };
+            let limit = setTimeout(function() { settle('no answer'); }, opts.tryMs);
+            ch.on('broadcast', { event: 'g' }, function(m) { if (current()) deliver(m.payload); });
+            ch.on('presence', { event: 'sync' }, function() {
+                if (!current()) return;
+                let st = ch.presenceState(), now = { };
                 for (let k in st) now[k] = (st[k][0] || { });
                 present = now;
                 if (presenceCb) presenceCb(present);
             });
-            channel.subscribe(function(status, err) {
+            ch.subscribe(function(status, err) {
+                if (!current()) return;
                 mlog('channel ' + status + (err ? ': ' + err.message : ''));
                 if (status == 'SUBSCRIBED') {
-                    channel.track({ user_id: user.id, name: profile ? profile.name : '?', at: Date.now() });
-                    if (++joins > 1) { mlog('rejoined; asking for what was missed'); send('replay', { since: Object.assign({ }, lastFrom) }); if (reconnectCb) { try { reconnectCb(); } catch (e) { } } }
-                    if (!done) { done = true; resolve(true); }
-                }
-                else if ((status == 'CHANNEL_ERROR' || status == 'TIMED_OUT' || status == 'CLOSED') && !done) { done = true; reject(new Error('could not join the game channel (' + status + ')')); }
+                    clearTimeout(watchdog); watchdog = null;
+                    joined = true;
+                    ch.track({ user_id: user.id, name: profile ? profile.name : '?', at: Date.now() });
+                    if (++joins > 1) {
+                        mlog('rejoined; asking for what was missed');
+                        send('replay', { since: Object.assign({ }, lastFrom) });
+                        // And the other way round: what this player sent lately may have gone into a dead
+                        // connection (a drop is noticed late), so it goes out again; the others drop repeats.
+                        repeat(sentLog.filter(function(p) { return p.ts > Date.now() - 90000; }));
+                        if (reconnectCb) { try { reconnectCb(); } catch (e) { } }
+                    }
+                    settle(true);
+                } else if (!joined) settle(status);
+                else if (status == 'CLOSED') reopen(id, mine, opts, ch);
+                else if (!watchdog) watchdog = setTimeout(function() { watchdog = null; if (current()) reopen(id, mine, opts, ch); }, 8000);
             });
-            setTimeout(function() { if (!done) { done = true; reject(new Error('the game channel did not answer')); } }, 15000);
         });
     }
-    function disconnect() { if (channel) { try { client.removeChannel(channel); } catch (e) { } } channel = null; roomId = null; listeners = [ ]; reconnectCb = null; }
+    // A channel lost in the middle of a game: open a new one, for as long as the game is still on.
+    async function reopen(id, mine, opts, lost) {
+        if (channel !== lost) return;
+        mlog('channel lost; opening another');
+        for (let n = 1; mine == conn; n++) {
+            let r = await openChannel(id, mine, opts);
+            if (r === true || mine != conn) return;
+            await nap(Math.min(opts.retryMs * n, 5000));
+        }
+    }
+    function disconnect() {
+        conn++;
+        if (stopTrying) { let f = stopTrying; stopTrying = null; f('left'); }
+        let old = channel; channel = null;
+        if (old) { try { client.removeChannel(old); } catch (e) { } }
+        roomId = null; listeners = [ ]; reconnectCb = null;
+    }
     // The realtime service goes cold when nobody has opened a channel for days, and the
     // first players then wait minutes at "Joining the game…" while it comes up. Opening a
     // throwaway public channel as soon as someone heads for online play wakes it early.
@@ -203,8 +263,12 @@ window.JPOnline = (function() {
         let since = req.since && req.since[user.id] != null ? +req.since[user.id] : 0;
         let missed = sentLog.filter(function(p) { return p.n > since; }).slice(-120);
         mlog('replay for ' + req.from + ': ' + missed.length + ' message(s) after ' + since);
-        // Paced (20 a second), so a long catch-up stays under the service's message rate.
-        missed.forEach(function(p, i) { setTimeout(function() { if (channel) channel.send({ type: 'broadcast', event: 'g', payload: p }); }, i * 50); });
+        repeat(missed);
+    }
+    // Paced (20 a second), so a long catch-up stays under the service's message rate.
+    function repeat(list) {
+        let mine = conn;
+        list.slice(-120).forEach(function(p, i) { setTimeout(function() { if (channel && mine == conn) channel.send({ type: 'broadcast', event: 'g', payload: p }); }, i * 50); });
     }
     function onReconnect(fn) { reconnectCb = fn || null; }
     function on(type, fn, pred) { let l = { type: type, fn: fn, pred: pred }; listeners.push(l); return function() { let i = listeners.indexOf(l); if (i >= 0) listeners.splice(i, 1); }; }

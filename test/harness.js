@@ -9,12 +9,13 @@
 // CHAMP=1 (you won your last two games, other games: you're the returning champion at the first
 // podium), NOINTRO=1 (no contestant introductions), EASY=1 (the Easy difficulty: after your miss,
 // playing alone, the contestants still ring in within a second).
-// Needs test/fixtures/game9537.html (test/fetch_fixture.sh).
+// Needs test/fixtures/game9537.html (test/fetch_fixture.sh); FIXTURE=synthetic plays the made-up
+// game from test/make_fixture.js instead (no network needed).
 const { JSDOM, VirtualConsole } = require('jsdom');
 const fs = require('fs');
 const path = require('path');
 const EXT = path.resolve(__dirname, '..');
-const html = fs.readFileSync(path.join(__dirname, 'fixtures', 'game9537.html'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, 'fixtures', (process.env.FIXTURE || 'game9537') + '.html'), 'utf8');
 const errors = [];
 const vc = new VirtualConsole();
 vc.on('jsdomError', e => { if (!/Could not load|not implemented/i.test(e.message || '')) errors.push('jsdomError: ' + (e.message || e)); });
@@ -305,7 +306,7 @@ const dateWatch = setInterval(() => {
   const d = doc.querySelector('.jp-top .jp-date'), cat = doc.querySelector('.jp-top .jp-cat');
   if (!d || !cat) return;
   if (cat.textContent && !d.hidden) dateBad.push('date shown over ' + JSON.stringify(cat.textContent.slice(0, 40)));
-  if (!cat.textContent && /^(Board|Jeopardy|Double)/.test(doc.querySelector('.jp-top .jp-round').textContent) && (d.hidden || !/2026/.test(d.textContent) || !/September/.test(d.textContent) || !/18/.test(d.textContent))) dateBad.push('date missing in play: ' + JSON.stringify(d.textContent));
+  if (!cat.textContent && /^(Board|Jeopardy|Double)/.test(doc.querySelector('.jp-top .jp-round').textContent) && (d.hidden || !(process.env.FIXTURE ? /December 1, 2026/ : /September 18, 2026/).test(d.textContent))) dateBad.push('date missing in play: ' + JSON.stringify(d.textContent));
   if (!d.hidden && d.textContent) dateShown++;
 }, 120);
 let lastRound = '';
@@ -362,7 +363,7 @@ function finish() {
     if (!process.env.NOINTRO && spoken.some(t => /whose 1-day cash winnings/.test(t))) errors.push("the show's champion was introduced as champion");
   } else if (!MULTI && !process.env.NOCONT) {
     if (seats[0] != 'Mark' || seats[seats.length - 1] != 'You') errors.push('seating: ' + seats.join(','));
-    if (!process.env.NOINTRO && !spoken.some(t => /returning champion, an executive communications lead from Northglenn, Colorado, whose 1-day cash winnings total \$20,800\.\.\. Mark Ramirez/.test(t))) errors.push("no champion introduction for the show's champion");
+    if (!process.env.NOINTRO && !process.env.FIXTURE && !spoken.some(t => /returning champion, an executive communications lead from Northglenn, Colorado, whose 1-day cash winnings total \$20,800\.\.\. Mark Ramirez/.test(t))) errors.push("no champion introduction for the show's champion");
   }
   const humans = st.humans || ['You'];
   console.log('saved entries:', saved.length, saved.map(e => (e.player || 'You') + ' $' + e.score + (e.won ? ' won' : '') + ' coryat ' + e.coryat + ' ' + e.correct + '/' + e.answered).join(' | '));

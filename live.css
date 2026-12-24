@@ -408,6 +408,7 @@ table.jp-rewind td.jp-rw-scores { font-size: 0.85em; }
 .jp-podium.jp-gone { opacity: 0.45; }
 .jp-podium.jp-gone .jp-pname::after { content: " (away)"; font-size: 0.55em; letter-spacing: 0; text-transform: none; }
 .jp-online-status { font-size: 1.1em; }
+.jp-away-note { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 4; padding: 8px 18px; background: #D69F4C; color: #071277; font-weight: bold; border-radius: 6px; box-shadow: 0 4px 18px rgba(0,0,0,0.5); white-space: nowrap; }
 
 /* the final screen: everything in one view — title and buttons up top, standings and your game on the left, the chart on the right */
 .jp-panel.jp-final-panel { padding: 16px 28px 18px; max-width: 1500px; }

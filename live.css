@@ -157,6 +157,7 @@ html.jp-live-on, html.jp-live-on body { overflow: hidden !important; }
 .jp-clue > *:not(.jp-clue-cat):not(.jp-clue-nomedia) { position: relative; }
 .jp-clue-cat { row-gap: 0.1em; }
 .jp-clue-cat { z-index: 1; }
+#jp_live .jp-clue-cat { width: auto; max-width: calc(100% - 20px); margin: 0; }   /* inside the lights whatever the page's own styles say */
 .jp-clue.jp-lit { outline: 10px solid #fff; outline-offset: -10px; box-shadow: 0 0 30px #fff; }
 .jp-clue.jp-locked { outline: 10px solid #ff3b3b; outline-offset: -10px; }
 .jp-clue-text {

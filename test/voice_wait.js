@@ -15,13 +15,14 @@ const html = fs.readFileSync(path.join(__dirname, 'fixtures', 'synthetic.html'),
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     page.on('pageerror', e => console.log('page error', e.message));
     await page.route('**/*', r => /j-archive\.com\/showgame/.test(r.request().url()) ? r.fulfill({ contentType: 'text/html', body: html }) : r.abort());
+    if (process.env.KIT) await page.addInitScript(() => { window.__kit = true; });   // nothing downloaded yet: the one-click download first
     await page.addInitScript(g => {
         window.__store = { }; window.__ls = [ ];
         const engine = async m => {
             if (m.type == 'tts-ensure') return { ok: true, tabId: 1 };
-            if (m.op == 'caps') return { ok: true, webgpu: false, cores: 8, deviceMemory: 8, cached: { q8: true }, loaded: false, sizesMB: { fp32: 326, q8: 92 } };
+            if (m.op == 'caps') return { ok: true, webgpu: false, cores: 8, deviceMemory: 8, cached: window.__kit ? { } : { q8: true }, loaded: !!window.__loaded, sizesMB: { fp32: 326, q8: 92 } };
             if (m.op == 'voices') return { ok: true, voices: [ ] };
-            if (m.op == 'load') { await new Promise(r => setTimeout(r, 300)); return { ok: true, device: 'wasm', dtype: 'q8' }; }
+            if (m.op == 'load') { await new Promise(r => setTimeout(r, 300)); window.__loaded = true; return { ok: true, device: 'wasm', dtype: 'q8' }; }
             if (m.op == 'generate') { await new Promise(r => setTimeout(r, g)); return { ok: true, rate: 24000, pcm: btoa(String.fromCharCode.apply(null, new Uint8Array(48000 * 0.8))), ms: 800, genMs: g }; }
             return { ok: false };
         };
@@ -40,6 +41,7 @@ const html = fs.readFileSync(path.join(__dirname, 'fixtures', 'synthetic.html'),
         AudioBufferSourceNode.prototype.start = function() { if (cur && cur.wait == null) cur.wait = Math.round(performance.now() - cur.asked); return start.apply(this, arguments); };
     });
     await page.click('#live_btn');
+    if (process.env.KIT) await page.click('.jp-kit-go');
     await page.waitForTimeout(+process.env.SETUP_MS || 6000);   // someone reading the setup screen
     await page.click('.jp-start');
     await page.waitForSelector('.jp-board', { timeout: 90000 });

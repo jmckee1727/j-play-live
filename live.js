@@ -1526,6 +1526,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         } catch (e) { /* state.error is set; the status line shows it */ }
         try { neuralCaps = await JPNeural.caps(); } catch (e) { }
         refreshNeuralUI(panel);
+        prefetchOpening(); prefetchHostLines();      // still on the setup screen: get the opening ready
     }
 
     // "Run on" changed while the voice is loaded: load it again on the chosen processor.

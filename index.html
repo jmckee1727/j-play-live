@@ -45,6 +45,7 @@
     <section>
       <h2>What else it does</h2>
       <dl class="more">
+        <div><dt>A game of the day</dt><dd>Once you’ve played, there’s one game a day that’s the same for everyone, with a result to share that gives no answers away.</dd></div>
         <div><dt>Play a friend, live</dt><dd>Send a link and you’re on the same board from your own computers. This part needs a free account.</dd></div>
         <div><dt>Or whenever they like</dt><dd>After a game, Challenge a friend copies a link with your whole game in it. They play against you, ringing in when you did.</dd></div>
         <div><dt>Two or three at one keyboard</dt><dd>Everyone gets a name, a key and a score.</dd></div>
@@ -67,19 +68,25 @@
   <p>Not affiliated with Jeopardy Productions, Sony Pictures Television, or the J! Archive. <em>Jeopardy!</em> is a trademark of Jeopardy Productions, Inc. The game is read from the J! Archive page you have open; nothing is copied or stored elsewhere.</p>
 </div></footer>
 <script src="tryit.js"></script>
+<script src="daily.js"></script>
 <script>
   // A friend's link: #challenge=game~name~score~coryat~run or #join=CODE~game. Everything is in the
   // address itself; this page asks no server anything. Text goes in as text, never as markup.
   (function () {
     var phone = /Mobi|Android|iPhone|iPad/.test(navigator.userAgent);
     if (phone) document.getElementById('needs').textContent = 'You\u2019ll need a computer: open this page in Chrome on a Mac or PC.';
-    var m = /^#(challenge|join)=(.+)$/.exec(location.hash);
+    var daily = location.hash == '#daily';           // from someone's daily result: it opens today's game, whoever sent it
+    var m = daily ? [ '', 'daily', '' ] : /^#(challenge|join)=(.+)$/.exec(location.hash);
     if (!m) return;
     var parts; try { parts = decodeURIComponent(m[2].replace(/\+/g, ' ')).split('~'); } catch (e) { return; }
     var $ = function (id) { return document.getElementById(id); };
     var money = function (n) { return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US'); };
     var game, title, text, hash, note;
-    if (m[1] == 'challenge') {
+    if (daily) {
+      game = JPDaily.gameFor(JPDaily.dayKey(), 0);
+      title = 'Play today\u2019s game'; text = 'One archived game a day, the same for everyone who plays. The host reads the clues, you ring in and answer, and at the end you get a result to send back.';
+      hash = '#jplive-daily'; note = 'No account needed.';
+    } else if (m[1] == 'challenge') {
       game = parseInt(parts[0], 10);
       var name = String(parts[1] || '').replace(/[^\p{L}\p{N} .'\-]/gu, '').trim().slice(0, 20), score = parseInt(parts[2], 10);
       if (!(game > 0) || !name || !isFinite(score) || Math.abs(score) > 1e6) return;

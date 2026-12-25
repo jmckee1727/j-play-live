@@ -517,6 +517,9 @@ table.jp-rewind td.jp-rw-info { min-width: 14em; }
 .jp-chal-row input { margin-left: 6px; }
 .jp-rate-no { background: none; border: 0; color: var(--soft); font-size: 1.2em; cursor: pointer; }
 
+/* today's game */
+.jp-daily-marks { display: flex; flex-wrap: wrap; gap: 2px 20px; margin-top: 4px; }
+
 /* ---- online ---- */
 .jp-online-row { margin: 8px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .jp-join-wrap { display: inline-flex; gap: 6px; align-items: center; }

@@ -189,8 +189,8 @@ window.JPPlayed = (function() {
     // game, the previous one, the newest, or online); the other ways are links.
     function panel(c) {
         try { if (sessionStorage.getItem('jpLiveContinueHidden')) return; } catch (e) { }
-        if (document.querySelector('.jp-continue')) return;
-        JPPlayed.readDates(function(d) {
+        JPPlayed.readDates(function(d) { JPDaily.read(function(day) {
+            if (document.querySelector('.jp-continue')) return;
             let style = JPPlayed.style(c), nx = JPPlayed.nextUp(c), pv = JPPlayed.prevUp(c), newest = JPPlayed.newestComplete(d);
             let last = c.last, lastTitle = last ? (c.games[last.id] || last).t : '';
             let showNo = function(t) { let m = String(t || '').match(/#(\d+)/); return m ? 'Show #' + m[1] : t; };
@@ -207,6 +207,9 @@ window.JPPlayed = (function() {
             else if (style == 'new' && !newest) opts.unshift({ key: 'here', label: 'Play your first game', href: 'showgame.php?game_id=' + JPPlayed.FIRST_GAME + '#jplive-play' });
             if (style != 'new') opts.push({ key: 'online', label: 'Play online', href: 'showgame.php?game_id=' + ((nx && (nx.id || nx.after)) || (newest && newest.id) || here || 9537) + '#jplive-online', note: 'with a friend, or find a match' });
             let order = { online: [ 'online', 'next', 'newest', 'prev' ], newest: [ 'newest', 'prev', 'next', 'online' ], 'new': [ 'here', 'newest', 'next', 'online' ], backward: [ 'prev', 'next', 'newest', 'online' ], forward: [ 'next', 'newest', 'prev', 'online' ] }[style] || [ 'next', 'online' ];
+            // Today's game comes first until you've played it. Someone new starts with a game picked for that.
+            let today = JPDaily.dayKey(), did = day.done[today], todays = day.game[today] || JPDaily.gameFor(today, 0);
+            if (style != 'new' && !did) { opts.unshift({ key: 'daily', label: 'Play today\'s game', href: 'showgame.php?game_id=' + todays + '#jplive-daily', note: 'one a day, the same for everyone' }); order.unshift('daily'); }
             let main = null;
             for (let k of order) { main = opts.find(function(o) { return o.key == k && o.href; }); if (main) break; }
             // Already on the page the big button would open: play it here.
@@ -214,6 +217,8 @@ window.JPPlayed = (function() {
             let body = '';
             if (style == 'new') body += '<div class="jp-continue-last">Any game on this site can be played live.</div>';
             else if (last) body += '<div class="jp-continue-last">Last played: ' + esc(lastTitle) + (last.id == here ? ' (this page)' : '') + '</div>';
+            let inRow = JPDaily.streak(day.done, today);
+            if (did) body += '<div class="jp-continue-last">Today\'s game: ' + esc(money(did.score)) + (inRow > 1 ? ', ' + inRow + ' days in a row' : '') + '</div>';
             if (main) body += '<div class="jp-continue-actions">' + (onIt ? '<button class="jp-continue-go" data-key="' + main.key + '">' + esc(main.label) + '</button>' : '<a class="jp-continue-go" href="' + esc(main.href) + '">' + esc(main.label) + '</a>') + (main.note ? ' <span class="jp-continue-note">' + esc(main.note) + '</span>' : '') + '</div>';
             let rest = opts.filter(function(o) { return o !== main; });
             if (rest.length) body += '<div class="jp-continue-more">' + rest.map(function(o) { return o.href ? '<div><a href="' + esc(o.href) + '">' + esc(o.label) + '</a>' + (o.note ? ' <span class="jp-continue-note">' + esc(o.note) + '</span>' : '') + '</div>' : '<div class="jp-continue-dim">' + esc(o.label) + (o.note ? ' <span class="jp-continue-note">' + esc(o.note) + '</span>' : '') + '</div>'; }).join('') + '</div>';
@@ -221,8 +226,11 @@ window.JPPlayed = (function() {
             document.body.appendChild(box);
             box.querySelector('.jp-continue-x').onclick = function() { box.remove(); try { sessionStorage.setItem('jpLiveContinueHidden', '1'); } catch (e) { } };
             let go = box.querySelector('button.jp-continue-go');
-            if (go) go.onclick = function() { let b = document.getElementById('live_btn'); if (b) b.click(); box.remove(); };
-        });
+            if (go) go.onclick = function() {
+                if (main.key == 'daily') { location.hash = '#jplive-daily'; location.reload(); return; }      // the page looks at the address as it loads
+                let b = document.getElementById('live_btn'); if (b) b.click(); box.remove();
+            };
+        }); });
     }
     function run() {
         noteNewest();
@@ -238,7 +246,7 @@ window.JPPlayed = (function() {
     // A game finished on this page: the badges and the note follow.
     try {
         if (chrome.storage && chrome.storage.onChanged) chrome.storage.onChanged.addListener(function(ch, area) {
-            if (area != 'local' || !(ch.jpLivePlayed || ch.jpLiveLast)) return;
+            if (area != 'local' || !(ch.jpLivePlayed || ch.jpLiveLast || ch.jpLiveDaily)) return;
             JPPlayed.read(function(c) {
                 if (ch.jpLivePlayed) c.games = ch.jpLivePlayed.newValue || { };
                 if (ch.jpLiveLast) c.last = ch.jpLiveLast.newValue || null;

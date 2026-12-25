@@ -9,7 +9,7 @@ Built on top of **j-play 1.4.0** by Wayne Davison (the original "review" mode is
 Add it from the [Chrome Web Store](https://chromewebstore.google.com/detail/knmdbebngmkekoeoaoekogeaipinklnp).
 **https://jmckee1727.github.io/j-play-live/** (`index.html`) is the page to send people to: it links the
 store, and it is where challenge links (`#challenge=game~name~score~coryat`) and lobby invites
-(`#join=CODE~game`) land, so a friend without the extension gets both the install button and the game.
+(`#join=CODE~game`) land, so a friend without the extension gets both the install button and the game. `#daily`, at the end of a shared daily result, opens today's game (`daily.js`: the date picks it, no server).
 
 ## Install (unpacked)
 

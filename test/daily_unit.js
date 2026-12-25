@@ -1,0 +1,23 @@
+// The date arithmetic and the shared text of the daily game (daily.js).   node test/daily_unit.js
+const kept = { }; global.localStorage = { getItem: k => kept[k] || null, setItem: (k, v) => { kept[k] = v; } };
+const D = require('../daily.js'); let bad = 0; const ok = (n, c, i) => { if (!c) bad++; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || i == null ? '' : ': ' + i)); };
+const day = n => new Date(Date.UTC(2026, 11, 25 + n)).toISOString().slice(0, 10);
+ok('the first day is number 1', D.number('2026-12-25') == 1 && D.number('2027-01-01') == 8 && D.number('2028-03-01') == D.number('2028-02-28') + 2);
+const all = Array.from({ length: D.COUNT }, (_, i) => D.gameFor(day(i), 0));
+ok('no game twice until every one has had its day', new Set(all).size == D.COUNT); ok('all of them in range', Math.min(...all) == D.FROM && Math.max(...all) == D.FROM + D.COUNT - 1);
+ok('neighbors in time are far apart', all.every((g, i) => !i || Math.abs(g - all[i - 1]) > 500));
+ok('morning and night of a day are the same game, the next day another', D.dayKey(new Date(2027, 2, 14, 0, 1)) == '2027-03-14' && D.dayKey(new Date(2027, 2, 14, 23, 59)) == '2027-03-14' && D.dayKey(new Date(2027, 2, 15, 0, 0)) == '2027-03-15');
+ok('a clock set years back still gets a game', D.gameFor('2019-05-05', 0) >= D.FROM);
+ok('the ones to fall back on are found again', [ 0, 3, D.TRIES - 1 ].every(a => D.attemptOf('2027-01-05', D.gameFor('2027-01-05', a)) == a) && D.attemptOf('2027-01-05', 1) == -1);
+ok('a game in part is not enough', !D.complete({ clues: 53, people: 3, final: true }) && !D.complete({ clues: 60, people: 2, final: true }) && !D.complete({ clues: 60, people: 3, final: false }) && D.complete({ clues: 57, people: 3, final: true }));
+const s = D.streak; ok('days in a row', s({ }, day(9)) == 0 && s({ [day(9)]: 1 }, day(9)) == 1 && s({ [day(7)]: 1, [day(8)]: 1 }, day(9)) == 2 && s({ [day(6)]: 1, [day(7)]: 1 }, day(9)) == 0 && s({ [day(5)]: 1, [day(7)]: 1, [day(8)]: 1, [day(9)]: 1, junk: 1 }, day(9)) == 3);
+const recs = [ { round: 'J', outcome: 'right' }, { round: 'J', outcome: 'wrong' }, { round: 'J', outcome: 'none' }, { round: 'DJ', outcome: 'right' }, { round: 'FJ', outcome: 'wrong' } ];
+const res = { run: 'a', score: 14200, place: 1, of: 4, level: 'Easy', one: D.marks(recs, 'J'), two: D.marks(recs, 'DJ'), fin: D.marks(recs, 'FJ') };
+const text = D.shareText('2026-12-26', res, 'https://x.test/#daily'); console.log(text);
+ok('the shared text', text == 'J-Play Live daily game #2\n$14,200, won (Easy)\nRound 1 \u{1F7E9}\u274C\nRound 2 \u{1F7E9}\nFinal \u274C\nhttps://x.test/#daily', text);
+ok('nothing answered, money below zero', D.shareText('2026-12-26', { score: -400, place: 4, of: 4, one: '', two: '', fin: '' }, 'L') == 'J-Play Live daily game #2\n-$400, came 4th\nL');
+D.finish('2026-12-26', res, (v, mine) => { ok('the first finish counts', mine && v.done['2026-12-26'].score == 14200);
+    D.finish('2026-12-26', Object.assign({ }, res, { run: 'b', score: 99999 }), (v, mine) => { ok('a second one does not', !mine && v.done['2026-12-26'].score == 14200);
+        D.finish('2026-12-26', Object.assign({ }, res, { score: 15000 }), (v, mine) => { ok('a corrected call in the first does', mine && v.done['2026-12-26'].score == 15000); }); }); });
+for (let i = 0; i < 450; i++) D.settle(day(i), D.gameFor(day(i), 0)); D.read(v => ok('about a year is kept', Object.keys(v.game).length == 400 && v.game[day(449)] && v.done['2026-12-26']));
+console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);

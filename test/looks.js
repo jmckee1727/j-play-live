@@ -101,7 +101,7 @@ window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
         dd: () => midgame(0, 'wager'), 'dd-clue': () => midgame(0, 'ddclue'), fjcat: () => midgame(0, 'fjwager'), fj: () => midgame(0, 'fjanswer'),
         lost: () => online(p => p.evaluate(() => jpLiveDebug.lost())), waiting: () => online(p => p.evaluate(() => jpLiveDebug.waiting({ room: { id: 'r', host: 'b', mode: 'unrated', status: 'playing', archive_game_id: 9537 }, players: [ { user_id: 'a', name: 'Dana' }, { user_id: 'b', name: 'Priya' } ] }))),
     };
-    const STORE = { 'store-1-clue': () => midgame(14, 'clue'), 'store-2-board': () => midgame(12, 'board'), 'store-3-response': () => midgame(17, 'response') };
+    const STORE = { 'your-pick': () => midgame(9, 'board'), 'store-1-clue': () => midgame(14, 'clue'), 'store-2-board': () => midgame(12, 'board'), 'store-3-response': () => midgame(17, 'response') };
     for (const name of (only[0] == 'more' ? Object.keys(MORE) : only.length ? only : Object.keys(SCREENS))) {
         try {
             const p = await (SCREENS[name] || STORE[name] || MORE[name])();

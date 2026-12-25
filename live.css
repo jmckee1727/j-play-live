@@ -348,7 +348,7 @@ table.jp-rewind td.jp-rw-info { min-width: 14em; }
 .jp-marquee::after { inset: 20px 4px; background-image: var(--dot), var(--dot); background-position: left top, right top; background-size: 12px 32px; background-repeat: no-repeat round; }
 .jp-setup-main > *, #jp_live .jp-setup-main p { margin: 0; }
 .jp-setup-panel .jp-intro h1 { margin: 0; font-size: clamp(28px, min(6.4vh, 3.6vw), 60px); line-height: 1.1; }
-#jp_live .jp-setup-main .jp-sub { margin-top: 0.45em; font-size: 1.05em; color: #dfe4ff; }
+#jp_live .jp-setup-main .jp-sub { text-wrap: pretty; margin-top: 0.45em; font-size: 1.05em; color: #dfe4ff; }
 .jp-how { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 5fr 7fr 6fr; gap: 24px; }
 .jp-how li { display: flex; align-items: flex-start; gap: 14px; }
 .jp-how svg { flex: none; width: 4em; height: 3em; }

@@ -5029,21 +5029,22 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                     '<td class="jp-note">' + (p.ranked_games ? 'rating ' + p.elo : 'unrated') + '</td>' +
                     '<td>' + micLabel(p.mic) + (isMe ? ' <button class="jp-btn jp-secondary jp-small jp-mic-test">Test my mic</button>' : '') + '</td>' +
                     '<td>' + (p.user_id == st.room.host ? '<span class="jp-note">starts the game</span>' : p.ready ? '<span class="jp-plus">ready</span>' : '<span class="jp-note">not ready</span>') +
-                    (isMe && p.user_id != st.room.host ? ' <button class="jp-btn ' + (p.ready ? 'jp-secondary' : '') + ' jp-small jp-ready">' + (p.ready ? 'Unready' : 'Ready') + '</button>' : '') + '</td></tr>';
+                    '</td></tr>';
             }).join('');
             let s = st.room.settings || { };
-            let summary = (s.contestantsOn === false ? 'just the players here' : 'with the show\'s contestants (' + (DIFFICULTY[s.difficulty] ? DIFFICULTY[s.difficulty].label.replace(/ \(.*$/, '').toLowerCase() : s.difficulty) + ')') + ', ' + s.buzzWindowSeconds + ' seconds to ring in, ' + s.answerSeconds + ' to answer';
+            let summary = (s.contestantsOn === false ? 'Just the players here' : 'With the show\'s contestants (' + (DIFFICULTY[s.difficulty] ? DIFFICULTY[s.difficulty].label.replace(/ \(.*$/, '').toLowerCase() : s.difficulty) + ')') + '. ' + s.buzzWindowSeconds + ' seconds to ring in, ' + s.answerSeconds + ' to answer.';
             let status = host ? (st.players.length < 2 ? 'Waiting for at least one more player…' : allReady ? 'Everyone\'s ready.' : 'Waiting for ' + joinNatural(others.filter(function(p) { return !p.ready; }).map(function(p) { return esc(p.name); })) + ' to be ready…')
-                              : (mine.ready ? 'Ready — waiting for ' + esc((st.players.find(function(p) { return p.user_id == st.room.host; }) || { }).name || 'the host') + ' to start the game…' : 'Test your microphone, then press Ready.');
+                              : (mine.ready ? 'You\'re ready. Waiting for ' + esc((st.players.find(function(p) { return p.user_id == st.room.host; }) || { }).name || 'the host') + ' to start the game…' : 'Press I\'m ready when you are. You can test your microphone first.');
             let open = 3 - st.players.length;
-            return '<h1>Lobby</h1>' +
-                '<p>Game: <b>' + esc(st.room.archive_game_id == +gameId() ? gameTitle() : 'archive game ' + st.room.archive_game_id) + '</b>, ' + esc(summary) + '</p>' +
-                '<div class="jp-invite"><div><div class="jp-note">Lobby code</div><div class="jp-code jp-invite-code" title="Click to copy">' + esc(st.room.code) + '</div></div>' +
+            let hostName = (st.players.find(function(p) { return p.user_id == st.room.host; }) || { }).name || 'the host';
+            return '<h1>' + (host ? 'Your lobby' : esc(hostName) + '\'s lobby') + '</h1>' +
+                '<p><b>' + esc(st.room.archive_game_id == +gameId() ? gameTitle() : 'Archive game ' + st.room.archive_game_id) + '</b><br><span class="jp-note">' + esc(summary) + '</span></p>' +
+                '<div class="jp-invite' + (host ? '' : ' jp-brief') + '"><div><div class="jp-note">Lobby code</div><div class="jp-code jp-invite-code" title="Click to copy">' + esc(st.room.code) + '</div></div>' +
                 '<div><button class="jp-btn' + (host && st.players.length < 2 ? '' : ' jp-secondary') + ' jp-copy-link">Copy invite link</button> <button class="jp-btn jp-secondary jp-copy-code">Copy code</button>' +
-                '<div class="jp-note">Send the link to a friend. It works even if they don\'t have J-Play Live yet. Or they type the code under Play with people.</div></div></div>' +
+                (host ? '<div class="jp-note">Send the link to a friend. It works even if they don\'t have J-Play Live yet. Or they type the code under Play with people.</div>' : '') + '</div></div>' +
                 '<table class="jp-standings jp-inline jp-lobby-table">' + players + '</table>' + (open > 0 ? '<p class="jp-note jp-open-seats">' + (open == 1 ? '1 open seat' : open + ' open seats') + '</p>' : '') +
                 '<p class="jp-online-status">' + status + '</p>' +
-                '<p>' + (host ? '<button class="jp-btn jp-start-room"' + (st.players.length >= 2 && allReady ? '' : ' disabled') + '>Start the game</button> <button class="jp-btn jp-secondary jp-room-settings">Settings</button> ' : '') + '<button class="jp-btn jp-secondary jp-cancel">Leave</button></p>' +
+                '<p>' + (host ? '<button class="jp-btn jp-start-room"' + (st.players.length >= 2 && allReady ? '' : ' disabled') + '>Start the game</button> <button class="jp-btn jp-secondary jp-room-settings">Settings</button> ' : '<button class="jp-btn' + (mine.ready ? ' jp-secondary' : '') + ' jp-ready">' + (mine.ready ? 'Not ready yet' : 'I\'m ready') + '</button> ') + '<button class="jp-btn jp-secondary jp-cancel">Leave</button></p>' +
                 (host ? '<p class="jp-note">Everyone plays this page\'s game with your contestants and timing. Sound and microphone are each player\'s own.</p>'
                       : '<p class="jp-note">You play with the host\'s contestants and timing. Sound and microphone are your own.</p>');
         };
@@ -5098,16 +5099,16 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         setHint('');
     }
     async function showLeaderboard(back) {
-        let panel = showPanel('<h1>Leaderboard</h1><p class="jp-note">Loading…</p><p><button class="jp-btn jp-back" data-esc>Back</button></p>');
+        let panel = showPanel('<div class="jp-head-row"><h1>Leaderboard</h1><button class="jp-btn jp-back" data-esc>Back</button></div><p class="jp-note">Loading…</p>');
         panel.querySelector('.jp-back').onclick = back;
         let rows = [ ];
         try { rows = await JPOnline.leaderboard(); } catch (e) { }
         if (!panel.isConnected) return;
         let me = JPOnline.user ? JPOnline.user.id : '';
-        let html = rows.length ? '<table class="jp-results jp-scores"><tr><th>#</th><th>Player</th><th>Rating</th><th>Ranked games</th><th>1st / 2nd / 3rd</th><th>Average Coryat</th><th>Best Coryat</th></tr>' +
-            rows.map(function(r, i) { return '<tr' + (r.id == me ? ' class="jp-you"' : '') + '><td class="jp-num">' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td class="jp-num">' + r.elo + '</td><td class="jp-num">' + r.ranked_games + '</td><td class="jp-num">' + r.ranked_firsts + ' / ' + r.ranked_seconds + ' / ' + r.ranked_thirds + '</td><td class="jp-num">' + (r.avg_coryat == null ? '—' : money(r.avg_coryat)) + '</td><td class="jp-num">' + (r.best_coryat == null ? '—' : money(r.best_coryat)) + '</td></tr>'; }).join('') + '</table>'
+        let html = rows.length ? '<table class="jp-results jp-scores"><tr><th>#</th><th>Player</th><th>Rating</th><th>Ranked games</th><th>First, second, third</th><th>Average Coryat</th><th>Best Coryat</th></tr>' +
+            rows.map(function(r, i) { return '<tr' + (r.id == me ? ' class="jp-you"' : '') + '><td class="jp-num">' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td class="jp-num">' + r.elo + '</td><td class="jp-num">' + r.ranked_games + '</td><td class="jp-num">' + r.ranked_firsts + ', ' + r.ranked_seconds + ', ' + r.ranked_thirds + '</td><td class="jp-num">' + (r.avg_coryat == null ? '—' : money(r.avg_coryat)) + '</td><td class="jp-num">' + (r.best_coryat == null ? '—' : money(r.best_coryat)) + '</td></tr>'; }).join('') + '</table>'
             : '<p class="jp-note">Nobody has finished a ranked match yet.</p>';
-        panel.innerHTML = '<h1>Leaderboard</h1>' + html + '<p class="jp-note">Rating: Elo by finishing place in ranked matches (everyone starts at 1200). Average Coryat: regular-clue money per ranked game.</p><p><button class="jp-btn jp-back" data-esc>Back</button></p>';
+        panel.innerHTML = '<div class="jp-head-row"><h1>Leaderboard</h1><button class="jp-btn jp-back" data-esc>Back</button></div>' + html + '<p class="jp-note">Everyone starts at 1200. Finishing ahead of someone in a ranked match raises your rating, more so when theirs is higher. ' + CORYAT + '</p>';
         panel.querySelector('.jp-back').onclick = back;
     }
 
@@ -5311,7 +5312,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         svg += '</svg>';
         let json = esc(JSON.stringify({ names: names, pts: pts.map(function(p) { return { label: p.label, scores: p.scores }; }), L: L, R: R, W: W }));
         return '<div class="jp-dyn-wrap" data-dyn="' + json + '">' + svg + '<div class="jp-dyn-tip" style="display:none"></div></div>' +
-               '<p class="jp-note">Every player\'s money after each clue (hover for the numbers). Coryat counts the regular clues only: a Daily Double at face value when right, nothing when wrong; no Final.</p>';
+               '<p class="jp-note">Everyone\'s money, clue by clue. Point at the chart for the numbers.</p>';
     }
     function bindDynamics(panel) {
         let wrap = panel.querySelector('.jp-dyn-wrap');
@@ -5342,12 +5343,12 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         return seen;
     }
     function statsTiles(t, best) {
-        return '<table class="jp-stats"><tr><td><b>' + t.games + '</b><span>game' + (t.games == 1 ? '' : 's') + '</span></td><td><b>' + t.winRate + '%</b><span>win rate (' + t.wins + ' won)</span></td>' +
-               '<td><b>' + money(t.avgScore || 0) + '</b><span>average score</span></td><td><b>' + (t.avgCoryat == null ? '—' : money(t.avgCoryat)) + '</b><span>average Coryat</span></td>' +
-               '<td><b>' + money(best.score) + '</b><span>best score</span></td><td><b>' + (t.bestCoryat == null ? '—' : money(t.bestCoryat)) + '</b><span>best Coryat</span></td></tr>' +
-               '<tr><td><b>' + (t.ddRate == null ? '—' : t.ddRate + '%') + '</b><span>Daily Doubles right (' + t.ddN + ')</span></td><td><b>' + (t.ddAvg == null ? '—' : money(t.ddAvg)) + '</b><span>average DD wager</span></td>' +
-               '<td><b>' + (t.fjRate == null ? '—' : t.fjRate + '%') + '</b><span>Final Jeopardy! right (' + t.fjN + ')</span></td><td><b>' + (t.fjAvg == null ? '—' : money(t.fjAvg)) + '</b><span>average Final wager</span></td>' +
-               '<td><b>' + t.winStreak + '</b><span>win streak (best ' + t.bestWinStreak + ')</span></td><td><b>' + t.dayStreak + '</b><span>day' + (t.dayStreak == 1 ? '' : 's') + ' in a row (best ' + t.bestDayStreak + ')</span></td></tr></table>';
+        let tile = function(big, small) { return '<div class="jp-tile"><b>' + big + '</b><span>' + small + '</span></div>'; }, dash = '&ndash;';
+        return '<div class="jp-tiles">' + tile(t.games, 'game' + (t.games == 1 ? '' : 's') + ' finished') + tile(t.wins + '<i> (' + t.winRate + '%)</i>', 'won') + tile(money(best.score), 'best score') + tile(money(t.avgScore || 0), 'average score') +
+                tile(t.winStreak + '<i> (best ' + t.bestWinStreak + ')</i>', 'win' + (t.winStreak == 1 ? '' : 's') + ' in a row') + tile(t.dayStreak + '<i> (best ' + t.bestDayStreak + ')</i>', 'day' + (t.dayStreak == 1 ? '' : 's') + ' in a row') + '</div>' +
+            '<details class="jp-numbers"><summary>More numbers</summary><div class="jp-tiles">' + tile(t.ddRate == null ? dash : t.ddRate + '%', 'of ' + t.ddN + ' Daily Double' + (t.ddN == 1 ? '' : 's') + ' right') + tile(t.ddAvg == null ? dash : money(t.ddAvg), 'average Daily Double wager') +
+                tile(t.fjRate == null ? dash : t.fjRate + '%', 'of ' + t.fjN + ' Final Jeopardy! answers right') + tile(t.fjAvg == null ? dash : money(t.fjAvg), 'average Final Jeopardy! wager') +
+                tile(t.avgCoryat == null ? dash : money(t.avgCoryat), 'average Coryat') + tile(t.bestCoryat == null ? dash : money(t.bestCoryat), 'best Coryat') + '</div><p class="jp-note">' + CORYAT + '</p></details>';
     }
     function scoresPanelHtml(currentId, player) {
         player = player || YOU;
@@ -5360,16 +5361,15 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             let d = new Date(e.date), acc = e.answered ? Math.round(100 * e.correct / e.answered) : 0;
             let vs = (e.others || [ ]).length ? '<div class="jp-note">with ' + esc(e.others.map(function(o) { return o.name; }).join(', ')) + (e.contestants && e.contestants.length ? '' : ', no archive contestants') + '</div>' : '';
             return '<tr' + (e.id == currentId ? ' class="jp-you"' : '') + '><td class="jp-num">' + (i + 1) + '</td><td>' + esc(e.game) + vs + '</td><td class="jp-note">' + d.toLocaleDateString() + '</td>' +
-                '<td class="jp-num">' + money(e.score) + '</td><td class="jp-num">' + (typeof e.coryat == 'number' ? money(e.coryat) : '<span class="jp-note">—</span>') + '</td><td>' + (e.won ? 'won' : ordinalPlace(e.place - 1) + ' place') + '</td><td class="jp-note">' + e.correct + '/' + e.answered + ' (' + acc + '%)</td></tr>';
+                '<td class="jp-num">' + money(e.score) + '</td><td class="jp-num">' + (typeof e.coryat == 'number' ? money(e.coryat) : '<span class="jp-note">—</span>') + '</td><td>' + (e.won ? 'won' : ordinalPlace(e.place - 1) + ' place') + '</td><td class="jp-note">' + e.correct + ' of ' + e.answered + ' (' + acc + '%)</td></tr>';
         }).join('');
         return pick + statsTiles(t, best) +
-            '<table class="jp-results jp-scores"><tr><th>#</th><th>Game</th><th>Date</th><th>' + (player == YOU ? 'Your score' : 'Score') + '</th><th>Coryat</th><th>Result</th><th>Responses</th></tr>' + rows + '</table>' +
-            (games > 25 ? '<p class="jp-note">Top 25 of ' + games + '.</p>' : '') +
-            '<p class="jp-note">Coryat: your money from the regular clues alone — wrong responses count against you, a Daily Double counts at its face value when right and costs nothing when wrong, and Final Jeopardy! is left out. The usual measure for playing along at home. Streaks: games won in a row, and days with a game in a row.</p>';
+            '<table class="jp-results jp-scores"><tr><th>#</th><th>Game</th><th>Date</th><th>' + (player == YOU ? 'Your score' : 'Score') + '</th><th>Coryat</th><th>Result</th><th>Answers right</th></tr>' + rows + '</table>' +
+            (games > 25 ? '<p class="jp-note">Top 25 of ' + games + '.</p>' : '');
     }
     function showScores(backTo, player) {
-        let panel = showPanel('<h1>High scores</h1>' + scoresPanelHtml(G.recorded && G.recorded.id, player) +
-            '<p><button class="jp-btn jp-back" data-esc>Back</button> ' + (loadScores().length ? '<button class="jp-btn jp-secondary jp-clear-scores">Clear all</button>' : '') + '</p>');
+        let panel = showPanel('<div class="jp-head-row"><h1>High scores</h1><button class="jp-btn jp-back" data-esc>Back</button></div>' + scoresPanelHtml(G.recorded && G.recorded.id, player) +
+            (loadScores().length ? '<p><button class="jp-btn jp-secondary jp-small jp-clear-scores">Clear all high scores</button></p>' : ''));
         panel.querySelector('.jp-back').onclick = backTo;
         let clear = panel.querySelector('.jp-clear-scores');
         if (clear) clear.onclick = function() { if (confirm('Clear all high scores?')) { saveScores([ ]); showScores(backTo); } };
@@ -5377,6 +5377,24 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         setHint('');
     }
 
+    const CORYAT = 'Coryat is the money from the regular clues alone: wrong answers count against you, a Daily Double counts at its face value when right and costs nothing when wrong, and Final Jeopardy! is left out. It\'s the usual way to compare games played at home.';
+    // How it came out, in one sentence: for the one person at this keyboard, or about the winner.
+    function finalLine(names) {
+        let one = online() ? G.online.me : humans().length == 1 ? humans()[0] : null, you = one && (one == YOU || online()), at = one ? names.indexOf(one) : 0, who = one || names[0];
+        let say = you ? 'You' : esc(who), gap = function(o) { return Math.abs(G.scores[who] - G.scores[o]); }, has = '<b>' + money(G.scores[who]) + '</b>';
+        if (names.length == 1) return say + ' finished with ' + has + '.';
+        if (at <= 0) return say + ' finished with ' + has + ', ' + (gap(names[1]) ? money(gap(names[1])) + ' ahead of ' : 'level with ') + esc(names[1]) + '.';
+        return say + (gap(names[0]) ? ' came ' + ordinalPlace(at) + ' with ' + has + ', ' + money(gap(names[0])) + ' behind ' : ' finished with ' + has + ', level with ') + esc(names[0]) + '.';
+    }
+    // What the tiles leave out, for whoever wants it.
+    function moreNumbers() {
+        return (G.recordedAll || [ G.recorded ]).map(function(entry) {
+            let hm = entry.human || entryPlayer(entry), all = loadScores().filter(function(e) { return entryPlayer(e) == entryPlayer(entry); }), t = statsSummary(all);
+            let bits = [ ]; if (!online() && humans().length == 1) bits.push('races lost to the others: ' + G.stats.buzzLost);
+            if (all.length > 1) { bits.push('games won on this computer: ' + t.winRate + '%'); if (t.avgCoryat != null) bits.push('average Coryat: ' + money(t.avgCoryat)); }
+            return bits.length ? '<p class="jp-note">' + (humans().length > 1 ? '<b>' + esc(hm) + '</b>: ' : '') + capital(bits.join('; ')) + '.</p>' : '';
+        }).join('');
+    }
     function showFinalStandings() {
         let st = G.stats;
         let names = ranked(G.scores);
@@ -5396,29 +5414,36 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             let all = saved.filter(function(e) { return entryPlayer(e) == entryPlayer(entry); }).sort(function(a, b) { return b.score - a.score; });
             let rank = all.findIndex(function(e) { return e.id == entry.id; }) + 1;
             let t = statsSummary(all);
-            let acc = entry.answered ? Math.round(100 * entry.correct / entry.answered) : 0;
-            let streak = (t.winStreak >= 2 ? '<b>' + t.winStreak + ' wins in a row' + (t.winStreak >= t.bestWinStreak ? ' — a best' : '') + '.</b> ' : '') +
-                         (t.dayStreak >= 2 ? (hm == YOU ? 'You\'ve' : esc(hm) + ' has') + ' played ' + t.dayStreak + ' days running' + (t.dayStreak >= t.bestDayStreak ? ' (a best)' : '') + '. ' : '');
-            return '<h2>' + (hm == YOU || (online() && isMe(hm)) ? 'Your game' : esc(hm) + '\'s game') + '</h2>' + (online() ? ratingLine() : '') +
-                '<p>Responses: <b>' + entry.correct + '</b> right, <b>' + (entry.answered - entry.correct) + '</b> wrong of ' + entry.answered + ' (' + acc + '%) · Coryat <b>' + money(entry.coryat) + '</b>' + (t.avgCoryat != null && all.length > 1 ? ' <span class="jp-note">(' + (hm == YOU ? 'your' : 'the') + ' average ' + money(t.avgCoryat) + ')</span>' : '') +
-                ' · buzzer races won ' + (h.buzzWins || 0) + (multi ? '' : ', lost ' + st.buzzLost) + ' · early buzzes ' + (h.lockouts || 0) + (h.sweeps ? ' · <b>' + (h.sweeps == 1 ? 'ran a category' : 'ran ' + h.sweeps + ' categories') + '</b>' : '') + '</p>' +
-                '<p>' + (rank == 1 && all.length > 1 ? '<b>A new high score!</b> ' : '') + streak + 'Ranks #' + rank + ' of ' + all.length + ' on this computer' + (all.length > 1 ? ' · win rate ' + t.winRate + '%' : '') + '. <button class="jp-btn jp-secondary jp-small jp-scores" data-player="' + esc(entryPlayer(entry)) + '">High scores</button> ' +
-                (hm == entryPlayer(G.recorded) && !online() ? '<button class="jp-btn jp-secondary jp-small jp-edit-results" title="A call the judge got wrong — Final Jeopardy! included — changes the standings and the saved game">Edit results</button>' : '') + '</p>';
+            let yours = hm == YOU || (online() && isMe(hm)), dds = humanRecs(hm).filter(function(r) { return r.kind == 'dd'; }), nDD = dds.length;
+            let tile = function(big, small, lit) { return '<div class="jp-tile' + (lit ? ' jp-on' : '') + '"><b>' + big + '</b><span>' + small + '</span></div>'; };
+            let high = rank == 1 && all.length > 1, sweeps = h.sweeps ? (yours ? 'You' : esc(hm)) + ' ran ' + (h.sweeps == 1 ? 'a whole category.' : h.sweeps + ' whole categories.') : '';
+            let streak = (t.winStreak >= 2 ? t.winStreak + ' wins in a row' + (t.winStreak >= t.bestWinStreak ? ', the best yet' : '') + '. ' : '') +
+                         (t.dayStreak >= 2 ? t.dayStreak + ' days in a row' + (t.dayStreak >= t.bestDayStreak ? ', the best yet' : '') + '.' : '');
+            return (multi && !online() ? '<h2>' + esc(hm) + '</h2>' : '') + (online() ? ratingLine() : '') +
+                '<div class="jp-tiles">' + tile(entry.correct + ' of ' + entry.answered, 'answers right') + (nDD ? tile(dds.filter(function(r) { return r.outcome == 'right'; }).length + ' of ' + nDD, nDD == 1 ? 'Daily Double' : 'Daily Doubles') : '') +
+                    tile(h.buzzWins || 0, 'rang in first') + tile(h.lockouts || 0, 'too early') +
+                    tile('#' + rank + '<i> of ' + all.length + '</i>', high ? 'new high score!' : (yours ? 'of your games' : 'of their games'), high) + '</div>' +
+                (sweeps || streak ? '<p>' + [ sweeps, streak ].filter(Boolean).join(' ') + '</p>' : '') +
+                '<p class="jp-tile-links"><button class="jp-btn jp-secondary jp-small jp-scores" data-player="' + esc(entryPlayer(entry)) + '">High scores</button> ' +
+                (hm == entryPlayer(G.recorded) && !online() ? '<button class="jp-btn jp-secondary jp-small jp-edit-results" title="A call the judge got wrong, Final Jeopardy! included: changes the standings and the saved game">Edit results</button>' : '') + '</p>';
         }).join('');
         let title = online() && names.length > 1 && G.scores[names[1]] == G.scores[winner] && isHuman(names[1]) ? 'It\'s a tie!' : winner == YOU || (online() && isMe(winner)) ? 'You win!' : esc(winner) + ' wins' + (isHuman(winner) ? '!' : '');
+        let chal = '<button class="jp-btn jp-secondary jp-chal">Challenge a friend</button>';
         let actions = online()
-            ? '<button class="jp-btn jp-again">Play online again</button> <button class="jp-btn jp-secondary jp-close">Back to the page</button>'
-            : (nextGameLink() ? '<button class="jp-btn jp-next" title="The next game in the archive opens ready to start, with these settings">Play the next game &rarr;</button> ' : '') +
-              (prevGameLink() ? '<button class="jp-btn jp-secondary jp-prev" title="The game before this one opens ready to start">&larr; Previous game</button> ' : '') +
-              '<button class="jp-btn jp-secondary jp-again">Play again</button> <button class="jp-btn jp-secondary jp-close">Back to the page</button>';
+            ? '<div><button class="jp-btn jp-again">Play online again</button> ' + chal + '</div><div class="jp-less"><button class="jp-btn jp-secondary jp-small jp-close">Back to the page</button></div>'
+            : '<div>' + (nextGameLink() ? '<button class="jp-btn jp-next" title="The next game in the archive opens ready to start, with these settings">Play the next game &rarr;</button> ' : '<button class="jp-btn jp-again">Play again</button> ') + chal + '</div>' +
+              '<div class="jp-less">' + (nextGameLink() ? '<button class="jp-btn jp-secondary jp-small jp-again">Play again</button> ' : '') +
+              (prevGameLink() ? '<button class="jp-btn jp-secondary jp-small jp-prev" title="The game before this one opens ready to start">Previous game</button> ' : '') +
+              '<button class="jp-btn jp-secondary jp-small jp-close">Back to the page</button></div>';
         let sub = online() ? esc(modeLabel(G.online.mode)) + ' · ' + esc(gameTitle()) : esc(gameTitle()) + (nextGameLink() ? '' : ' · the newest game in the archive, so there is no next game yet');
         let chart = dynamicsChart(720, 440);
         let mine = online() ? G.recorded : (G.recordedAll || [ ]).slice().sort(function(a, b) { return b.score - a.score; })[0];
         // After a few finished games, one quiet line asking for a rating; either answer ends it for good.
         let askRating = !S.ratingAsked && saved.length >= 3;
-        showPanel('<div class="jp-final-head"><div><h1>' + title + '</h1><div class="jp-note">' + sub + '</div></div><div class="jp-final-actions">' + actions + '</div></div>' + challengeResult(mine) +
-            '<div class="jp-chal-row"><button class="jp-btn jp-secondary jp-chal">Challenge a friend to this game</button>' + (askRating ? '<span class="jp-rate-ask">Enjoying it? <a class="jp-link" href="' + STORE + '/reviews" target="_blank" rel="noopener">Rate it in the Chrome Web Store</a> so more people find it. <button class="jp-rate-no" title="Don\'t ask again" aria-label="Don\'t ask again">×</button></span>' : '') + '</div>' +
-            '<div class="jp-final-grid' + (chart ? '' : ' jp-one') + '"><div class="jp-final-left">' + dynamicsTable() + sections + '</div>' +
+        showPanel('<div class="jp-final-head"><div><h1>' + title + '</h1><p class="jp-final-line">' + finalLine(names) + '</p><div class="jp-note">' + sub + '</div></div><div class="jp-final-actions">' + actions + '</div></div>' + challengeResult(mine) +
+            '<div class="jp-chal-row">' + (askRating ? '<span class="jp-rate-ask">Enjoying it? <a class="jp-link" href="' + STORE + '/reviews" target="_blank" rel="noopener">Rate it in the Chrome Web Store</a> so more people find it. <button class="jp-rate-no" title="Don\'t ask again" aria-label="Don\'t ask again">×</button></span>' : '') + '</div>' +
+            '<div class="jp-final-grid' + (chart ? '' : ' jp-one') + '"><div class="jp-final-left">' + sections +
+                '<details class="jp-numbers"><summary>All the numbers</summary>' + dynamicsTable() + moreNumbers() + '<p class="jp-note">' + CORYAT + '</p></details></div>' +
             (chart ? '<div class="jp-final-right">' + chart + '</div>' : '') + '</div>').classList.add('jp-final-panel');
         U.stage.querySelector('.jp-chal').onclick = function() { openChallenge(U.stage.querySelector('.jp-chal-row'), mine); };
         U.stage.querySelectorAll('.jp-rate-ask a, .jp-rate-no').forEach(function(b) { b.addEventListener('click', function() { S.ratingAsked = true; saveSettings(); let r = U.stage.querySelector('.jp-rate-ask'); if (r) r.remove(); }); });

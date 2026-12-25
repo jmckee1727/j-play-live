@@ -211,7 +211,7 @@ async function playGame(bots, label) {
     await bob.page.waitForFunction(() => /mic ok|mic quiet|no mic|typing/.test((document.querySelector('.jp-lobby-table') || {}).textContent || '') && !document.querySelector('.jp-mic-test:disabled'), null, { timeout: 20000 }).catch(() => {});
     const micRow = await bob.page.$$eval('.jp-lobby-table tr.jp-you', rs => rs.map(r => r.textContent.replace(/\s+/g, ' ')).join(''));
     check('the mic test leaves a status on the row', /mic ok|mic quiet|no mic|typing/.test(micRow), micRow);
-    for (const b of [bob, cy]) { await b.page.click('.jp-ready'); await b.page.waitForFunction(() => /Unready/.test((document.querySelector('.jp-ready') || {}).textContent || ''), null, { timeout: 20000 }); }
+    for (const b of [bob, cy]) { await b.page.click('.jp-ready'); await b.page.waitForFunction(() => /Not ready yet/.test((document.querySelector('.jp-ready') || {}).textContent || ''), null, { timeout: 20000 }); }
     await ann.page.waitForFunction(() => { const b = document.querySelector('.jp-start-room'); return b && !b.disabled; }, null, { timeout: 30000 }).catch(() => {});
     check('the host sees everyone ready', !(await ann.page.$eval('.jp-start-room', b => b.disabled)), await ann.page.textContent('.jp-online-status'));
     const cyRow = await ann.page.$$eval('.jp-lobby-table tr', rs => rs.map(r => r.textContent.replace(/\s+/g, ' ')).join(' | '));

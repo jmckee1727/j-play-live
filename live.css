@@ -299,11 +299,6 @@ table.jp-results td { padding: 7px 8px; border-bottom: 1px solid var(--line); ve
 table.jp-rewind td.jp-rw-n { text-align: right; width: 2.2em; }
 table.jp-rewind td.jp-rw-info { min-width: 14em; }
 .jp-player-pick { margin: 0 0 8px; }
-.jp-stats { border-collapse: separate; border-spacing: 8px 4px; margin: 4px 0 8px -8px; }
-.jp-stats td { background: rgba(255, 255, 255, 0.07); border-radius: 10px; padding: 8px 14px; min-width: 7em; }
-.jp-stats td b { display: block; font-family: var(--board); font-weight: normal; font-size: 1.6em; line-height: 1.25; }
-.jp-stats td span { font-size: 0.8em; color: var(--soft); }
-.jp-stats td:empty { background: none; }
 
 /* ---- how the game went (final screen) ---- */
 .jp-dyn td:first-child { white-space: nowrap; }
@@ -320,8 +315,12 @@ table.jp-rewind td.jp-rw-info { min-width: 14em; }
 /* everything in one view: title and buttons up top, standings and your game on the left, the chart on the right */
 .jp-panel.jp-final-panel { padding: 18px 28px; max-width: 1500px; }
 .jp-final-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
-.jp-final-head h1 { margin: 0; font-size: 2.3em; }
-.jp-final-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.jp-final-head h1 { margin: 0; font-size: 2.6em; }
+.jp-final-line { margin: 2px 0; font-size: 1.2em; }
+.jp-final-line b { color: var(--yellow); }
+.jp-final-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.jp-final-actions > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.jp-final-actions .jp-next, .jp-final-actions > div:first-child .jp-again { font-size: 1.15em; }
 .jp-final-actions .jp-btn { margin: 0; }
 .jp-final-grid { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); gap: 10px 26px; align-items: start; }
 .jp-final-grid.jp-one { grid-template-columns: 1fr; }
@@ -331,6 +330,17 @@ table.jp-rewind td.jp-rw-info { min-width: 14em; }
 .jp-final-right .jp-dyn-wrap { margin: 4px 0 0; }
 .jp-final-right .jp-dyn-chart { height: auto; max-height: none; }
 @media (max-width: 1150px) { .jp-final-grid { grid-template-columns: 1fr; } .jp-final-right .jp-dyn-chart { max-width: 820px; } }
+
+/* a few numbers, large, with what they are under them */
+.jp-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(114px, 1fr)); gap: 8px; margin: 10px 0; }
+.jp-tile { padding: 10px 14px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.07); }
+.jp-tile b { display: block; font-family: var(--board); font-weight: normal; font-size: 1.9em; line-height: 1.2; }
+.jp-tile i { font-style: normal; font-size: 0.62em; }
+.jp-tile span { font-size: 0.88em; color: var(--soft); }
+.jp-tile.jp-on { background: var(--yellow); color: #0a1145; } .jp-tile.jp-on span { color: #0a1145; font-weight: 600; }
+.jp-tile-links { display: flex; flex-wrap: wrap; gap: 8px; } .jp-tile-links .jp-btn { margin: 0; }
+.jp-numbers { margin: 12px 0 0; } .jp-numbers > summary { width: fit-content; cursor: pointer; font-weight: 600; }
+.jp-head-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; } .jp-head-row .jp-btn, .jp-head-row h1 { margin: 0; } .jp-head-row { margin-bottom: 14px; }
 
 /* the end of a round: the standings, big and centered */
 .jp-panel.jp-roundend { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
@@ -435,6 +445,7 @@ table.jp-rewind td.jp-rw-info { min-width: 14em; }
 .jp-code { cursor: pointer; }
 .jp-code:hover { text-decoration: underline; }
 .jp-online-status { font-size: 1.1em; }
+.jp-invite.jp-brief { padding: 10px 20px; } .jp-invite.jp-brief .jp-invite-code { font-size: 1.5em; }
 .jp-away-note { position: absolute; left: 50%; top: 66px; transform: translateX(-50%); z-index: 4; padding: 8px 18px; background: var(--yellow); color: #0a1145; font-weight: bold; border-radius: 10px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5); white-space: nowrap; }
 /* the weekly match hour, who is waiting, and saved games */
 .jp-hour { margin: 12px 0; padding: 10px 14px; border-radius: 10px; background: rgba(255, 255, 255, 0.07); font-size: 0.95em; line-height: 1.45; }

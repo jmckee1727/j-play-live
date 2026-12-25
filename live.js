@@ -4755,7 +4755,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let voters = voteVoters(v), need = voteNeeds(v);
         let yes = voters.filter(function(id) { return v.ballots[id] === true; }).length;
         let no = voters.filter(function(id) { return v.ballots[id] === false; }).length;
-        let pending = voters.length - yes - no;
+        let pending = voters.filter(function(id) { return v.ballots[id] == null && !(v.away && v.away[id]); }).length;
         let outcome = yes >= need ? v.want : (yes + pending < need || timedOut) ? 'stands' : null;
         if (!outcome) return;
         let p = { vid: v.vid, outcome: outcome, yes: yes + 1, no: no, of: stillHere().length, want: v.want };
@@ -5053,6 +5053,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             answerRejoins();
             let w = G.online.waitingOn;
             if (w && w.id == p.from) w.skip();
+            let vote = G.online.interlude && G.online.interlude.vote;      // nor for their vote
+            if (vote && !vote.verdict && vote.ballots[p.from] == null) { (vote.away || (vote.away = { }))[p.from] = true; decideVote(vote, false); }
         });
     }
     // Answers whoever asked, if this is a moment when the game can be handed over: between clues with no vote or

@@ -12,6 +12,7 @@
 //   back-picker   a guest reloads with the board waiting for their pick         back-buzz    after ringing in, before answering
 //   back-dd       at their Daily Double's wager                                 back-round   between the two rounds
 //   back-final    just before the last round: plays it                          back-late    in the last round: sees how it ends
+//   back-vote     while the others vote on a ruling   back-pause   while the game is paused for everyone   back-hostvote  the host, during a vote
 //   back-tabs     a second tab waits until the first is closed                  back-host    the HOST reloads in the middle of a clue: all go on together
 //   back-hostpick between clues         back-hostfinal before the last round      back-hosttwo two players, twice
 //   back-hostlate in the last round: it ends, as before          back-hostslow  too late: it ends, as before
@@ -73,6 +74,7 @@ function bot(seed) {
         if (window.__still && (window.__still.now = window.__still.now || eval(window.__still.when))) return;
         const cell = q('.jp-cell.jp-pickable'); if (cell) cell.click();
         const l = !!q('.jp-clue.jp-lit'); if (l && !lit && !window.__quiet && rand() < (window.__still ? 1 : 0.7)) setTimeout(() => key(' '), 40 + rand() * 300); lit = l;
+        const v = q('.jp-vote-yes'); if (v) v.click(); if (window.__calls) { const c = q('.jp-hint button[data-call="' + window.__calls + '"]'); if (c && !/Mark me wrong/.test(c.textContent)) { c.click(); if (window.__calls == 'pause') window.__calls = ''; } }
         const w = q('.jp-wager'); if (w && w !== wag) { wag = w; w.value = Math.max(+w.min || 0, Math.min(+w.max || 0, 400)); w.dispatchEvent(new Event('input', { bubbles: true })); q('.jp-ok').click(); }
         const i = q('.jp-answer.jp-show .jp-input'); if (i && !ans) { const s = jpLiveDebug.state, c = s.round == 'FJ' ? (clues[61].correct_response || '') : s.current ? s.current.correct : ''; i.value = window.__still || rand() < 0.6 ? 'what is ' + String(c).replace(/<[^>]+>/g, '') : 'banana bread'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); } ans = !!i;
         const n = Object.keys(jpLiveDebug.state.played || { }).length; if (!__clues.length || __clues[__clues.length - 1].n != n) __clues.push({ n, t: Date.now() });
@@ -176,7 +178,9 @@ async function scenario(browser, name, who) {
         const back = /^back-(.+)$/.exec(name);
         if (back) {
             const kind = back[1], g = /^host/.test(kind) ? host : ps[1], others = ps.filter(p => p !== g);
-            const when = { reload: 'n >= 3 && s.phase == "clue"', two: 'n >= 3 && s.phase == "clue"', twice: 'n >= 2 && s.phase == "clue"', close: 'n >= 3', tabs: 'n >= 3', host: 'n >= 3 && s.phase == "clue"', hosttwo: 'n >= 3 && s.phase == "clue"', hostpick: 'n >= 3 && s.phase == "pick"', hostfinal: 'n == 12 && s.phase == "other"', hostlate: 's.round == "FJ" && !!document.querySelector(".jp-clue") && !document.querySelector(".jp-wager-panel") && !!document.querySelector(".jp-answer.jp-show")', hostslow: 'n >= 3', picker: 'n >= 2 && !!document.querySelector(".jp-cell.jp-pickable")', buzz: '!!document.querySelector(".jp-answer.jp-show .jp-input")', dd: '!!document.querySelector(".jp-wager") && s.round != "FJ"', round: 'n == 6 && s.phase == "other"', final: 'n == 12', late: 's.round == "FJ" && !!document.querySelector(".jp-wager")' }[kind];
+            const when = { reload: 'n >= 3 && s.phase == "clue"', two: 'n >= 3 && s.phase == "clue"', twice: 'n >= 2 && s.phase == "clue"', close: 'n >= 3', tabs: 'n >= 3', host: 'n >= 3 && s.phase == "clue"', hosttwo: 'n >= 3 && s.phase == "clue"', hostpick: 'n >= 3 && s.phase == "pick"', hostfinal: 'n == 12 && s.phase == "other"', hostlate: 's.round == "FJ" && !!document.querySelector(".jp-clue") && !document.querySelector(".jp-wager-panel") && !!document.querySelector(".jp-answer.jp-show")', hostslow: 'n >= 3', picker: 'n >= 2 && !!document.querySelector(".jp-cell.jp-pickable")', buzz: '!!document.querySelector(".jp-answer.jp-show .jp-input")', dd: '!!document.querySelector(".jp-wager") && s.round != "FJ"', round: 'n == 6 && s.phase == "other"', final: 'n == 12', vote: '!!document.querySelector(".jp-vote-panel") && n >= 2', hostvote: '!!document.querySelector(".jp-vote-panel") && n >= 2', pause: '!!document.querySelector(".jp-resume-online")', late: 's.round == "FJ" && !!document.querySelector(".jp-wager")' }[kind];
+            if (/vote/.test(kind)) for (const p of ps) await p.page.evaluate(() => { window.__calls = 'vote'; });
+            if (kind == 'pause') { await wait(6000); await ps[2].page.evaluate(() => { window.__calls = 'pause'; }); }
             if (/picker|buzz|dd|late/.test(kind)) { await g.page.evaluate(w => { window.__still = { when: '(() => { const s = jpLiveDebug.state, n = Object.keys(s.played).length; return ' + w + '; })()' }; }, when); if (/buzz|dd/.test(kind)) for (const p of others) await p.page.evaluate(() => { window.__quiet = true; }); }     // at that moment this one just sits there
             await g.page.waitForFunction('(() => { const s = jpLiveDebug.state, n = Object.keys(s.played).length; return ' + when + '; })()', null, { timeout: 100000, polling: 30 });
             if (kind == 'late') await wait(1500);
@@ -191,10 +195,12 @@ async function scenario(browser, name, who) {
                 check('the others are told, as before', st.every(s => s.lost), st.map(s => s.h1).join(' / ')); if (kind == 'hostslow') { await g.page.click('.jp-get-back'); await wait(3000); const x = await state(g); check('and so is the host', /over for you/.test(x.h1), x.text); } for (const p of ps) await p.ctx.close(); return log;
             }
             const enter = async () => { if (kind != 'tabs') await g.page.click('.jp-get-back', { timeout: 15000 }); await g.page.evaluate(() => { window.__in = 0; const t = setInterval(() => { if (jpLiveDebug.state.round) { window.__in = Date.now(); clearInterval(t); } }, 20); }); await g.page.waitForFunction(() => jpLiveDebug.state.round, null, { timeout: 60000 }); await g.page.evaluate(bot, 31337); };
+            if (kind == 'pause') setTimeout(() => ps[2].page.click('.jp-resume-online').catch(() => { }), 7000);
             await enter();
             for (const p of others) await p.page.evaluate(() => { window.__quiet = false; });
             if (/twice|hosttwo/.test(kind)) { await g.page.waitForFunction(() => Object.keys(jpLiveDebug.state.played).length >= 6 && jpLiveDebug.state.phase == 'clue', null, { timeout: 60000 }); await g.page.reload(); await enter(); }
             const now = await state(g);
+            if (/vote/.test(kind)) await g.page.evaluate(() => { window.__calls = 'vote'; });
             check('back in the game', !!now.round || now.played > 0, before.played + ' clues before, ' + now.played + ' now, ' + ((Date.now() - t1) / 1000).toFixed(1) + ' s');
         }
         const end = Date.now() + 150000; let st;

@@ -21,7 +21,7 @@ const QUIET = { voiceEngine: 'system', earEngine: 'chrome', micMode: 'off', sfx:
             window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
             window.webkitSpeechRecognition = class { start() { } stop() { } abort() { } };
             Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: window.__mic }) } });
-            Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { enumerateDevices: async () => [ ], addEventListener() { }, removeEventListener() { }, getUserMedia: async () => { window.__asked++; await new Promise(r => setTimeout(r, 150)); window.__mic = window.__answer || 'granted'; if (window.__mic == 'denied') throw new DOMException('no', 'NotAllowedError'); return { getTracks: () => [ { stop() { } } ], getAudioTracks: () => [ ] }; } } });
+            Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { enumerateDevices: async () => [ ], addEventListener() { }, removeEventListener() { }, getUserMedia: async () => { window.__asked++; await new Promise(r => setTimeout(r, 700)); window.__mic = window.__answer || 'granted'; if (window.__mic == 'denied') throw new DOMException('no', 'NotAllowedError'); return { getTracks: () => [ { stop() { } } ], getAudioTracks: () => [ ] }; } } });
             if (o.s && !sessionStorage.seeded) { sessionStorage.seeded = 1; localStorage.setItem('jpLiveSettings', JSON.stringify(o.s)); }
         }, { s: settings, mic: o.mic });
         await page.goto('https://j-archive.com/showgame.php?game_id=9537');

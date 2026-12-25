@@ -851,7 +851,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         fitFoot();
     }
     // What to do now, in the band: 'wait' while the host reads, 'go' while a press counts. The bottom
-    // line has the same words for screen readers, unseen meanwhile. Nothing here measures the page, so
+    // line keeps the same words, unseen meanwhile. Nothing here measures the page, so
     // the lights are never held up by it.
     function setCue(tone, html) {
         setHint(html);

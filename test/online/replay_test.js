@@ -64,23 +64,23 @@ function makePlayer(id, name) {
 
     // Kathy drops; the host moves on to Final Jeopardy and the third player wagers.
     kathy.member.dropped = true;
-    host.api.send('fjstart', { round: 'FJ' });
+    host.api.send('startclue', { round: 'FJ' });
     third.api.send('fjwager', { amount: 500 });
     await new Promise(r => setTimeout(r, 10));
-    assert.equal(await kathy.api.waitFor('fjstart', null, 30), null, 'missed while dropped');
+    assert.equal(await kathy.api.waitFor('startclue', null, 30), null, 'missed while dropped');
 
     // Kathy's channel comes back: she asks for what she missed, and gets it, once.
     kathy.member.rejoin();
     await new Promise(r => setTimeout(r, 300));
-    const fj = await kathy.api.waitFor('fjstart', null, 500);
+    const fj = await kathy.api.waitFor('startclue', null, 500);
     assert.ok(fj && fj.round == 'FJ', 'the host message she missed arrives after the rejoin');
     const w = await kathy.api.waitFor('fjwager', null, 500);
     assert.ok(w && w.amount == 500, "another player's message she missed arrives too");
     assert.equal(kathy.api.drain('scores').length, 0, 'nothing she already had comes twice');
-    assert.equal(kathy.api.drain('fjstart').length, 0, 'the replay comes once');
+    assert.equal(kathy.api.drain('startclue').length, 0, 'the replay comes once');
 
     // The others, who never dropped, don't get duplicates from the replay.
-    assert.equal(third.api.drain('fjstart').length, 1, 'the third player has fjstart exactly once');
+    assert.equal(third.api.drain('startclue').length, 1, 'the third player has startclue exactly once');
     assert.equal(host.api.drain('fjwager').length, 1, 'the host has the wager exactly once');
     console.log('replay test: ok');
     process.exit(0);

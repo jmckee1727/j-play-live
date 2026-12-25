@@ -17,7 +17,7 @@ Turn any game on the J! Archive fan site into a live game you can play.
 The host reads each clue aloud. When the lights come on around it, press Space or click to ring in, then say your answer or type it. You're up against the three contestants who played that day: they answer what they answered on the show, as fast as you choose, from Easy to Champion.
 
 GETTING STARTED
-Add the extension and a page opens with one button: Play your first game. Or open any game on j-archive.com and press Play Live above the board. No account needed.
+Add the extension and your first game opens by itself, ready to start. After that, open any game on j-archive.com and press Play Live above the board. No account needed.
 
 PLAY WITH PEOPLE
 • Invite a friend: send a link and you're on the same board from your own computers.
@@ -38,7 +38,7 @@ One free download gives the host a natural voice and hears your answers better. 
 
 Built on the open-source j-play extension by Wayne Davison, whose "review" mode is still included.
 
-This extension only runs on j-archive.com pages (the game on game pages; on the rest of the site it only marks the games you have played) and modifies them locally in your browser. It collects no data unless you create an account for online play, in which case your display name, email (for sign-in only), results and ratings are kept with the account; see the privacy policy. Speech recognition, if you answer by voice, runs on your computer once the studio ear is downloaded; until then Chrome's built-in service is used, which processes audio through Google. The studio voice downloads the open-source Kokoro speech model from Hugging Face once and caches it locally.
+This extension only runs on j-archive.com pages (the game on game pages; on the rest of the site it only marks the games you have played) and modifies them locally in your browser. It collects no data unless you create an account for online play, in which case your display name, email (for sign-in only), results and ratings are kept with the account, where other players can see your name, results and ratings; see the privacy policy. Speech recognition, if you answer by voice, runs on your computer once the studio ear is downloaded; until then Chrome's built-in service is used, which processes audio through Google. The studio voice downloads the open-source Kokoro speech model from Hugging Face once and caches it locally.
 
 Not affiliated with Jeopardy Productions, Sony Pictures Television, or the J! Archive. Jeopardy! is a trademark of Jeopardy Productions, Inc.
 
@@ -61,4 +61,10 @@ old look: replace all of them.
   - Host permission `j-archive.com/showgame*`: the pages the game runs on.
   - Host permissions `huggingface.co`, `*.hf.co`: downloading the open-source speech model files, once, at the user's request.
 - Remote code: none. All code ships in the package; the model download is data (weights), not code.
-- Data usage: no user data is collected or transmitted.
+- Data usage. Nothing is collected unless someone makes an account for online play. With an account the form should say so, to match the privacy policy:
+  - Personally identifiable information: yes (email address, used only to sign in; display name).
+  - Authentication information: yes (password, kept only as a hash by the sign-in service).
+  - Personal communications, location, health, financial information, web history: no.
+  - User activity / website content: game results, and in an online game what a player rang in, said or typed as an answer.
+  - Not sold, not used for anything but the game, not used for credit: all three boxes hold.
+  - Earlier notes here said that no user data is collected or transmitted. Check what the dashboard says now, and correct it if it still says that.

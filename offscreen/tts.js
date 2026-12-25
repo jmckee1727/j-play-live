@@ -209,8 +209,9 @@ function floatToPcm16Base64(f32) {
 
 // The host's stock lines ("That's right."), kept on this computer once made: the next game has
 // them at once. Audio only, a few MB at most, stored next to the model's files.
-const LINES = 'jplay-lines-v1';
-function lineUrl(text, voice, speed) { return 'https://lines.invalid/' + voice + '/' + (+speed || 1).toFixed(2) + '/' + (current.dtype == 'q8' ? 'q8' : 'fp') + '/' + encodeURIComponent(text); }
+const LINES = 'jplay-lines-v2';     // v1 didn't tell the graphics chip's lines from the processor's
+try { caches.delete('jplay-lines-v1').catch(function() { }); } catch (e) { }
+function lineUrl(text, voice, speed) { return 'https://lines.invalid/' + voice + '/' + (+speed || 1).toFixed(2) + '/' + (current.dtype == 'q8' ? 'q8' : 'fp') + (current.device == 'webgpu' ? '-gpu' : '') + '/' + encodeURIComponent(text); }
 async function recall(opts) {
     let found = [ ];
     try {

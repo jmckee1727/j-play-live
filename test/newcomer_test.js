@@ -89,6 +89,15 @@ const QUIET = { voiceEngine: 'system', earEngine: 'chrome', micMode: 'off', sfx:
         await p.click('.jp-restart'); await p.waitForSelector('.jp-start'); ok('nothing left over on the first screen', !(await hint(p)).trim(), await hint(p));
         await p.waitForTimeout(400); ok('still nothing a moment later', !(await hint(p)).trim(), await hint(p)); await p.close();
     }
+    async function corrections() {
+        // ---- a call corrected after the clue, then quit: the kept game has the corrected money
+        const p = await open(Object.assign({ }, QUIET, { difficulty: 'custom', customMedian: 4000, autoAdvanceMs: 0 })); await p.click('.jp-start');
+        await p.waitForSelector('.jp-clue.jp-lit', { timeout: 20000 }); await p.keyboard.press('Space'); await p.waitForSelector('.jp-answer.jp-show'); await p.keyboard.type('banana bread'); await p.keyboard.press('Enter');
+        await p.waitForFunction(() => jpLiveDebug.state.phase == 'pick' && Object.keys(JSON.parse(localStorage.getItem('jpLiveUnfinished') || '{}')).length && jpLiveDebug.state.results.length, null, { timeout: 30000 });
+        const kept = () => G(p, () => { const u = JSON.parse(localStorage.getItem('jpLiveUnfinished'))['9537'], g = jpLiveDebug.state; return { u: u.scores, g: g.scores, r: u.results[0] && u.results[0].outcome, n: u.results.length, c: u.stats.correct }; });
+        const was = await kept(); await G(p, () => jpLiveDebug.setOutcome(jpLiveDebug.state.results[0], 'right')); const now = await kept();
+        ok('a corrected call is in the game kept for later', JSON.stringify(now.u) == JSON.stringify(now.g) && now.u.You > 0 && was.u.You < 0 && now.r == 'right' && now.c == 1, JSON.stringify([ was, now ])); await p.close();
+    }
     async function mic() {
         const TALK = Object.assign({ }, QUIET, { micMode: 'always' });
         let p = await open(TALK, { mic: 'prompt' }); await p.waitForFunction(() => /Choose Allow/.test(document.querySelector('.jp-mic-first').textContent)); await p.click('.jp-start');
@@ -119,6 +128,6 @@ const QUIET = { voiceEngine: 'system', earEngine: 'chrome', micMode: 'off', sfx:
         const i = await open(Object.assign({ }, QUIET, { intro: true })); await G(i, () => { window.__say = 900; }); await i.click('.jp-start'); await i.waitForSelector('.jp-meet-card.jp-now'); ok('introductions: a card for each player, no scores yet', await i.locator('.jp-meet-card').count() == 4 && !(await i.isVisible('.jp-podiums')));
         await i.keyboard.press('Space'); await i.waitForSelector('.jp-board'); ok('Space skips to the board, with the scores back', await i.isVisible('.jp-podiums')); await i.close();
     }
-    await Promise.all([ ringing, mash, clock, unfinished, mic, words ].map(f => f().catch(e => ok(f.name + ' ran', false, e.message.split('\n').slice(0, 2).join(' ')))));
+    await Promise.all([ ringing, mash, clock, unfinished, corrections, mic, words ].map(f => f().catch(e => ok(f.name + ' ran', false, e.message.split('\n').slice(0, 2).join(' ')))));
     await browser.close(); console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
 })();

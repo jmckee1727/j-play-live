@@ -95,9 +95,10 @@ window.JPOnline = (function() {
 
     // ---- the cloud copy of your results ---------------------------------------
     // entries: the extension's saved games (yours only); returns the ids of every game you've played, per the service.
+    // The names of the people beside you stay on this computer: the service gets "Player 2".
     async function syncUp(entries) {
         let rows = (entries || [ ]).filter(function(e) { return e.gameId && e.id; }).map(function(e) {
-            return { user_id: user.id, archive_game_id: +e.gameId, mode: (e.others || [ ]).some(function(o) { return !o.saved; }) ? 'local' : 'solo', local_id: e.id, played_at: e.date, score: e.score || 0, coryat: e.coryat, place: e.place, players: 1 + ((e.others || [ ]).length), won: !!e.won, answered: e.answered, correct: e.correct, dd: e.dd || null, fj: e.fj || null, opponents: (e.contestants || [ ]).concat(e.others || [ ]) };
+            return { user_id: user.id, archive_game_id: +e.gameId, mode: (e.others || [ ]).some(function(o) { return !o.saved; }) ? 'local' : 'solo', local_id: e.id, played_at: e.date, score: e.score || 0, coryat: e.coryat, place: e.place, players: 1 + ((e.others || [ ]).length), won: !!e.won, answered: e.answered, correct: e.correct, dd: e.dd || null, fj: e.fj || null, opponents: (e.contestants || [ ]).concat((e.others || [ ]).map(function(o, i) { return { name: 'Player ' + (i + 2), score: o.score }; })) };
         });
         for (let i = 0; i < rows.length; i += 100) {
             let r = await client.from('results').upsert(rows.slice(i, i + 100), { onConflict: 'user_id,local_id', ignoreDuplicates: true });
@@ -107,7 +108,7 @@ window.JPOnline = (function() {
         return rpc('sync_played', { p_ids: ids });
     }
     async function myResults(limit) { let r = await client.from('results').select('*').eq('user_id', user.id).order('played_at', { ascending: false }).limit(limit || 200); return r.data || [ ]; }
-    async function leaderboard() { let r = await client.from('leaderboard').select('*'); return r.data || [ ]; }
+    async function leaderboard() { let r = await client.from('leaderboard').select('*'); return (r.data || [ ]).map(function(x) { let o = Object.assign({ }, x); for (let k in o) if (k != 'id' && k != 'name' && o[k] != null) o[k] = +o[k] || 0; return o; }); }
 
     // ---- rooms and the queue -------------------------------------------------------
     function createRoom(gameId, settings) { return rpc('create_room', { p_game: gameId, p_settings: settings || { } }); }
@@ -310,8 +311,45 @@ window.JPOnline = (function() {
         });
         return warmed;
     }
+    // What another player's computer may tell this one: each message has its own fields, and each
+    // field its own kind. Numbers become numbers, text becomes short text, and anything else is left out.
+    const HOST_ONLY = [ 'lights', 'buzzwin', 'scores', 'finished', 'interlude', 'interlude_end', 'startclue', 'verdict', 'paused', 'resumed', 'countdown', 'start', 'abort', 'pong' ];
+    function num(v) { v = typeof v == 'number' ? v : typeof v == 'string' && v.trim() !== '' ? +v : NaN; return isFinite(v) ? v : undefined; }
+    function yesNo(v) { return v === true ? true : v === false ? false : undefined; }
+    function text(max) { return function(v) { return typeof v == 'string' ? v.slice(0, max) : typeof v == 'number' && isFinite(v) ? String(v) : undefined; }; }
+    function listOf(kind, max) { return function(v) { return Array.isArray(v) ? v.slice(0, max).map(kind).filter(function(x) { return x !== undefined; }) : undefined; }; }
+    function mapOf(kind, max) { return function(v) { if (!v || typeof v != 'object' || Array.isArray(v)) return undefined; let o = { }; for (let k of Object.keys(v).slice(0, max)) { if (k == '__proto__') continue; let x = kind(v[k]); if (x !== undefined) o[k.slice(0, 80)] = x; } return o; }; }
+    function shape(fields) { return function(v) { if (!v || typeof v != 'object' || Array.isArray(v)) return undefined; let o = { }; for (let k in fields) { if (!Object.prototype.hasOwnProperty.call(v, k)) continue; let x = fields[k](v[k]); if (x !== undefined) o[k] = x; } return o; }; }
+    const NAME = text(80), LINE = text(400), HEARD = listOf(listOf(LINE, 12), 40), SCORES = mapOf(num, 12);
+    const VERDICT = { vid: NAME, outcome: NAME, yes: num, no: num, of: num, want: NAME };
+    const DELTA = shape({ before: num, after: num, delta: num });
+    const FIELDS = {
+        ping: { t0: num }, pong: { to: NAME, t0: num, th: num }, replay: { since: mapOf(num, 12) },
+        ready: { num: num, attempt: num, rtt: num }, lights: { num: num, attempt: num, at: num },
+        buzz: { num: num, attempt: num, off: num }, buzzwin: { num: num, attempt: num, type: NAME, who: NAME, right: yesNo, off: num, times: listOf(shape({ who: NAME, off: num }), 12) },
+        response: { num: num, attempt: num, typed: LINE, phrases: HEARD, interim: LINE, forced: yesNo, who: NAME },
+        wager: { num: num, amount: num, forced: yesNo, who: NAME }, fjwager: { amount: num, forced: yesNo, who: NAME },
+        fjanswer: { got: shape({ typed: LINE, phrases: HEARD, interim: LINE }), forced: yesNo, who: NAME },
+        pick: { num: num, round: NAME }, startclue: { num: num, round: NAME, control: NAME, seq: num },
+        scores: { num: num, seq: num, scores: SCORES }, fjdone: { }, left: { },
+        finished: { deltas: function(v) { let o = mapOf(DELTA, 12)(v); if (o && typeof v.error == 'string') o.error = v.error.slice(0, 400); return o; }, scores: SCORES, verdicts: listOf(shape(VERDICT), 40) },
+        call: { kind: NAME, vid: NAME, who: NAME, want: NAME, said: LINE, correct: LINE, label: LINE },
+        interlude: { id: num, kind: NAME, vid: NAME, who: NAME, want: NAME, said: LINE, correct: LINE, label: LINE, caller: NAME, seconds: num },
+        interlude_end: { id: num, control: NAME, scores: SCORES, seq: num },
+        ballot: { vid: NAME, yes: yesNo }, verdict: VERDICT, paused: { id: num, by: NAME }, resumed: { id: num }, resume: { id: num },
+        countdown: { left: num }, start: { at: num }, abort: { reason: LINE },
+    };
+    function clean(p) {
+        if (!p || typeof p != 'object' || typeof p.t != 'string' || !Object.prototype.hasOwnProperty.call(FIELDS, p.t) || typeof p.from != 'string') return null;
+        if (HOST_ONLY.indexOf(p.t) >= 0 && hostId && p.from != hostId) return null;      // only the host's to say
+        let o = shape(FIELDS[p.t])(p);
+        o.t = p.t; o.from = p.from.slice(0, 80);
+        for (let k of [ 'n', 'ts' ]) { let x = num(p[k]); if (x !== undefined) o[k] = x; }
+        return o;
+    }
     function deliver(p) {
-        if (!p || !p.t) return;
+        p = clean(p);
+        if (!p) return;
         if (p.from && p.n != null) {
             let mid = p.from + ':' + p.n;
             if (seenIds[mid]) return;   // a replayed message this client already has
@@ -404,7 +442,7 @@ window.JPOnline = (function() {
         savedHome: savedHome, findSaved: findSaved, getSaved: getSaved, offerGame: offerGame, finishSaved: finishSaved, withdrawGames: withdrawGames,
         onlineNow: onlineNow, matchHour: matchHour, setMatchHour: setMatchHour, matchHourGoogle: matchHourGoogle, matchHourIcs: matchHourIcs,
         enqueue: enqueue, matchMe: matchMe, dequeue: dequeue, dequeueNow: dequeueNow, reroll: reroll, noteMaxGame: noteMaxGame,
-        connect: connect, warmup: warmup, disconnect: disconnect, send: send, on: on, waitFor: waitFor, waitForAny: waitForAny, drain: drain, get log() { return log; }, isPresent: isPresent, presence: presence, syncClock: syncClock, hostNow: hostNow, onReconnect: onReconnect, get rtt() { return rtt; },
+        connect: connect, warmup: warmup, disconnect: disconnect, send: send, cleanMessage: clean, on: on, waitFor: waitFor, waitForAny: waitForAny, drain: drain, get log() { return log; }, isPresent: isPresent, presence: presence, syncClock: syncClock, hostNow: hostNow, onReconnect: onReconnect, get rtt() { return rtt; },
         get roomId() { return roomId; }, get hostId() { return hostId; }, log: log,
     };
 })();

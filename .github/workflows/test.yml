@@ -62,7 +62,7 @@ jobs:
         working-directory: test
       - run: xvfb-run -a node test/beat_test.js
       - run: xvfb-run -a node test/welcome_test.js
-      - run: node test/make_fixture.js && node test/keys_test.js && node test/settings_test.js && node test/ghost_test.js
+      - run: node test/make_fixture.js && node test/keys_test.js && node test/settings_test.js && node test/newcomer_test.js && node test/ghost_test.js
   # The real voice on a plain processor (downloads it from Hugging Face): only when a commit says [voice].
   voice:
     if: contains(github.event.head_commit.message, '[voice]')

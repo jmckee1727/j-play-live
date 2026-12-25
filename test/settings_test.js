@@ -51,6 +51,7 @@ let bad = 0; const ok = (n, c, i) => { if (!c) bad++; console.log((c ? 'PASS ' :
     const want = { };
     for (const tab of [ 'game', 'sound', 'answer', 'more' ]) {
         await p.click('[data-tab=' + tab + ']');
+        if (tab == 'answer') { ok('answering by typing: nothing about microphones', !(await p.isVisible('.jp-mic-device'))); await p.selectOption('[data-s=micMode]', 'always'); }
         const keys = await p.$$eval('#jp-tabp-' + tab + ' [data-s]', els => els.filter(e => e.checkVisibility()).map(e => e.dataset.s));
         ok(tab + ': ' + keys.length + ' settings, none cut off', keys.length > 1 && await p.evaluate(t => { const pg = document.querySelector('.jp-tab-pages').getBoundingClientRect(); return [ ...document.querySelectorAll('#jp-tabp-' + t + ' *') ].every(e => { const b = e.getBoundingClientRect(); return !b.width || (b.right <= pg.right + 13 && b.left >= pg.left - 1); }); }, tab));
         for (const k of keys) {
@@ -67,8 +68,10 @@ let bad = 0; const ok = (n, c, i) => { if (!c) bad++; console.log((c ? 'PASS ' :
     await n.fill('900'); await n.press('Tab'); ok('a number too big is brought back in range', (await saved(p)).answerSeconds == 15 && await n.inputValue() == '15');
     await n.fill(''); await n.press('Tab'); ok('an emptied number keeps its value', (await saved(p)).answerSeconds == 15 && await n.inputValue() == '15');
     await p.selectOption('[data-s=difficulty]', 'custom'); ok('own speed shows its two controls', await p.isVisible('[data-s=customMedian]'));
+    await p.selectOption('.jp-opening', '01'); s = await saved(p); ok('before the first clue: one choice, two settings', s.intro === false && s.readCategories === true);
+    await p.click('[data-tab=sound]'); const music = (await saved(p)).fjMusic; await p.click('.jp-fj-music'); ok('the final music is a switch', (await saved(p)).fjMusic != music);
     await p.click('.jp-settings-win .jp-resume'); ok('Done closes it', !(await p.$('.jp-dialog')));
-    await p.reload(); s = await saved(p); ok('still there after a reload', [ 'sfx', 'mediaCredit', 'fjMusic', 'upper' ].every(k => String(s[k]) == String(want[k])));
+    await p.reload(); s = await saved(p); ok('still there after a reload', [ 'sfx', 'mediaCredit', 'voicePick', 'upper' ].every(k => String(s[k]) == String(want[k])));
     await p.close();
 
     // ---- reset, and Settings during a game

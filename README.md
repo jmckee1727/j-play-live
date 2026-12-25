@@ -102,7 +102,7 @@ when it is loaded.
   **Evan** or **Nathan** (English US, Enhanced) or **Alex**. Restart Chrome; the game picks the
   best installed voice automatically.
 * Start on **Easy** (contestants ring in about a second and a half after the lights; Medium is half a second, Hard 0.3 s, Champion 0.2 s — real contestants are in that range).
-* **Media clues** — clues built on a picture, audio or video file. Each file is probed once when the clue comes up; what the archive has is shown with the clue (a picture stays up while the clue is read, audio plays with the reading, a video plays right after it), and what it lacks gets one note. When the media is missing, the contestants (who had it on TV) get **half credit** for their responses by default, right or wrong — or none, or full, under **Media clues** in Settings; your own responses always count in full. When the media is there, everyone scores as on TV.
+* **Media clues** — clues built on a picture, audio or video file. Each file is probed once when the clue comes up; what the archive has is shown with the clue (a picture stays up while the clue is read, audio plays with the reading, a video plays right after it), and what it lacks gets one note. When the media is missing, the contestants (who had it on TV) get **half credit** for their responses by default, right or wrong — or none, or full, under **Clues with a missing picture**, Advanced, in Settings; your own responses always count in full. When the media is there, everyone scores as on TV.
 
 ## How to play
 
@@ -171,7 +171,7 @@ the show's champion keeps the title, and online games skip the introductions.
 
 ## Playing together (offline multiplayer)
 
-Under **Players** in Settings, choose **Two of us** or **Three of us**. Each person gets a name
+On the first screen, under **Players at this computer**, choose **2** or **3**. Each person gets a name
 and a ring-in key — click the key button and press any key (`y`, `n`, `Enter` and `Esc` are taken
 by the game) — and one of you can ring in with the mouse as well. **Play against the archive's
 contestants too** is on by default, so a game can have up to six podiums; switch it off and it's
@@ -305,6 +305,10 @@ it that way.
   after a first finished game), three choices and Start. `#jp_live` has the class `jp-home` until a game starts,
   which hides the scores, the clock and Pause.
 - Settings (`settingsForm`) is one window with four tabs, the same before a game, during one and in a lobby.
+- An unfinished game is kept after every clue (`keepUnfinished`, `jpLiveUnfinished` in the page's storage, the five
+  most recent), and the first screen offers to go on with it when the same people are playing.
+- `micReady` settles the microphone before a game's first clue: Chrome's question, or a way on by typing.
+- What someone new runs into is checked in `test/newcomer_test.js`, with the contrast and size of the words.
   A row is a name, at most one line about it, and a control with `data-s="<setting>"`; every change goes through
   `changeSetting`. Put anything technical under Advanced.
 - Never add a permission for any of this: Chrome switches an extension off for everyone who has it until they

@@ -71,7 +71,7 @@ html.jp-live-on, html.jp-live-on body { overflow: hidden !important; }
 .jp-cell { display: flex; align-items: center; justify-content: center; text-align: center; min-width: 0; padding: 4px 8px; overflow: hidden; border-radius: 8px; background: var(--tile); }
 .jp-cell.jp-cathead { flex-direction: column; background: #eef0fc; color: #0a1145; font-family: var(--board); font-weight: normal; text-transform: uppercase; font-size: clamp(0.95em, 2.9vh, 1.95em); letter-spacing: 0.015em; line-height: 1.12; }
 .jp-cell.jp-cathead:has(small) { font-size: clamp(0.85em, 2.4vh, 1.55em); }
-.jp-cell.jp-cathead small { display: block; font-family: system-ui, "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: max(11px, 0.55em); line-height: 1.25; letter-spacing: 0; text-transform: none; margin-top: 3px; }
+.jp-cell.jp-cathead small { display: block; font-family: system-ui, "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: max(12px, 0.55em); line-height: 1.25; letter-spacing: 0; text-transform: none; margin-top: 3px; }
 .jp-cell.jp-cathead.jp-reading { background: var(--yellow); }
 .jp-cell.jp-value { color: #fff; font-family: var(--board); font-weight: normal; font-size: clamp(1.5em, 6.4vh, 4.4em); letter-spacing: 0.01em; line-height: 1; }
 .jp-cell.jp-value .jp-dollar { font-size: 0.62em; align-self: center; margin-right: 0.08em; color: var(--yellow); }
@@ -131,6 +131,9 @@ em.correct_response { font-style: normal; }
 .jp-clue-big { font-family: var(--board); font-size: clamp(2.2em, 6vw, 5.5em); font-weight: normal; letter-spacing: 0.02em; line-height: 1.1; color: var(--yellow); }
 .jp-clue-medium { font-size: clamp(1.2em, 2.6vw, 2.2em); margin-top: 0.6em; }
 
+/* rang in too early: says so in the clue, where the eyes are */
+#jp_live .jp-early { position: absolute; left: 50%; bottom: 36px; transform: translateX(-50%); z-index: 2; padding: 8px 22px; border-radius: 999px; background: #fff; color: #a3140d; font-size: clamp(17px, 2.8vh, 24px); font-weight: 700; white-space: nowrap; }
+
 /* ---- windows ---- */
 .jp-panel { width: 100%; max-width: 1100px; height: 100%; overflow: auto; padding: 24px 34px; font-size: 1.05em; line-height: 1.45; background: var(--panel); border-radius: 16px; scrollbar-width: thin; scrollbar-color: rgba(195, 202, 245, 0.45) transparent; }
 .jp-panel h1 { margin: 0 0 0.45em; color: #fff; font-family: var(--clue); font-weight: bold; font-size: 2em; line-height: 1.15; text-wrap: balance; }
@@ -179,6 +182,10 @@ em.correct_response { font-style: normal; }
 .jp-answer.jp-over { position: absolute; left: 38px; right: 38px; bottom: 28px; max-width: 1460px; margin: 0 auto; padding: 8px 18px; background: rgba(8, 13, 64, 0.88); border-radius: 12px; }
 .jp-answer input.jp-input { flex: 1; min-width: 0; font-size: 1.3em; padding: 8px 14px; border: 0; border-radius: 8px; background: #fff; color: #0a1145; }
 #jp_live .jp-answer input.jp-input:focus-visible { outline: 4px solid var(--yellow); outline-offset: 0; }
+#jp_live .jp-answer { position: relative; }
+#jp_live .jp-answer.jp-over { position: absolute; padding-bottom: 14px; overflow: hidden; }
+.jp-answer-time { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: rgba(255, 255, 255, 0.14); }
+.jp-answer-time .jp-timer-fill { background: #ff6a5e; }
 .jp-mic { white-space: nowrap; font-weight: bold; min-width: 7em; }
 .jp-mic.jp-listening::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 50%; background: #ff5a50; animation: jp-blink 1s infinite; }
 @keyframes jp-blink { 50% { opacity: 0.2; } }
@@ -193,6 +200,11 @@ em.correct_response { font-style: normal; }
 .jp-podium.jp-out { opacity: 0.5; }
 .jp-podium .jp-pname { grid-area: name; font-size: 1.15em; font-weight: 700; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jp-podium.jp-control .jp-pname::after { content: "picks"; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--yellow); color: #0a1145; font-size: 0.68em; font-weight: 700; vertical-align: 0.12em; }
+.jp-picking-now .jp-podium.jp-control { background: var(--yellow); color: #0a1145; }
+.jp-picking-now .jp-podium.jp-control .jp-pname::after { content: "your pick"; background: #0a1145; color: #fff; }
+.jp-picking-now .jp-podium.jp-control .jp-pscore.jp-neg, .jp-picking-now .jp-podium.jp-control .jp-incorrect { color: #a3140d; }
+.jp-picking-now .jp-podium.jp-control .jp-correct { color: #0b5528; }
+.jp-turn { display: inline-block; padding: 1px 12px; margin-right: 4px; border-radius: 999px; background: var(--yellow); color: #0a1145; }
 .jp-podium .jp-pscore { grid-area: score; font-family: var(--board); font-size: 2.2em; line-height: 1.15; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; }
 .jp-podium .jp-pscore.jp-neg { color: var(--bad); }
 .jp-podium.jp-lit .jp-pscore.jp-neg { color: #b8140c; }
@@ -200,7 +212,9 @@ em.correct_response { font-style: normal; }
 .jp-podium.jp-lit .jp-correct, .jp-podium.jp-lit .jp-pline .jp-correct { color: #12733a; }
 .jp-podium.jp-lit .jp-incorrect, .jp-podium.jp-lit .jp-pline .jp-incorrect { color: #b8140c; }
 .jp-podium.jp-lit .jp-pline .jp-pending { color: #0a1145; }
-.jp-podium .jp-pdelta { position: absolute; right: 12px; top: -9px; z-index: 1; padding: 1px 9px; border-radius: 999px; font-weight: bold; font-size: 0.9em; line-height: 1.45; }
+.jp-podium .jp-pdelta { position: absolute; right: 10px; top: -15px; z-index: 1; padding: 1px 9px; border-radius: 999px; font-weight: bold; font-size: 0.9em; line-height: 1.45; }
+#jp_live .jp-pdelta.jp-plus, #jp_live .jp-pdelta.jp-minus { animation: jp-badge 3.2s forwards; }
+@keyframes jp-badge { 0%, 82% { opacity: 1; } 100% { opacity: 0; } }
 .jp-podium .jp-pdelta.jp-plus { background: #17803f; color: #fff; }
 .jp-podium .jp-pdelta.jp-minus { background: #c21f16; color: #fff; }
 .jp-podium.jp-gone { opacity: 0.45; }
@@ -210,14 +224,14 @@ em.correct_response { font-style: normal; }
 .jp-podiums.jp-many .jp-podium .jp-pscore { font-size: 1.6em; }
 
 /* what to do now, in the middle where it's seen */
-.jp-foot { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 42px; padding: 4px 18px 8px; font-size: 1.05em; text-align: center; }
+.jp-foot { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 50px; padding: 4px 18px 8px; font-size: 1.05em; text-align: center; }
 .jp-hint .jp-offers { margin-left: 0.6em; }
 .jp-foot .jp-wait-chip { min-height: 32px; padding: 3px 14px; background: var(--yellow); color: #0a1145; border: 0; border-radius: 999px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
 
 /* before a game: no scores, no clock, nothing to pause */
 .jp-home .jp-podiums, .jp-home .jp-pause-btn, .jp-home .jp-settings-btn, .jp-home .jp-timer { display: none; }
 .jp-home .jp-foot:not(:has(.jp-wait-chip)) .jp-hint:empty, .jp-home .jp-foot:not(:has(.jp-wait-chip)):has(.jp-hint:empty) { display: none; }
-.jp-home .jp-stage { padding-bottom: 18px; }
+.jp-home .jp-stage { padding-bottom: 14px; }
 
 /* ---- the pause menu and what opens from it ---- */
 .jp-dialog { position: absolute; inset: 0; z-index: 5; display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 20px 14px; background: rgba(4, 7, 40, 0.78); }
@@ -229,6 +243,8 @@ em.correct_response { font-style: normal; }
 .jp-pause-plain .jp-menu-row { justify-content: center; }
 .jp-menu-row .jp-btn { margin: 0; white-space: nowrap; }
 .jp-keys-help { line-height: 2; }
+.jp-dialog .jp-panel.jp-list-win { display: flex; flex-direction: column; max-height: calc(100vh - 40px); overflow: hidden; }
+.jp-scrolls { flex: 0 1 auto; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: rgba(195, 202, 245, 0.45) transparent; }
 
 /* ---- settings ---- */
 .jp-dialog .jp-panel.jp-settings-win { display: flex; flex-direction: column; max-width: min(860px, 100%); height: min(700px, calc(100vh - 40px)); padding: 24px 32px 20px; overflow: hidden; }
@@ -241,6 +257,8 @@ em.correct_response { font-style: normal; }
 #jp_live .jp-tabs button:focus-visible { outline-offset: -3px; }
 .jp-row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 6px 28px; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--line); }
 .jp-row:last-child { border-bottom: 0; }
+.jp-panel h2.jp-group { margin: 22px 0 2px; font-family: var(--clue); font-size: 1.25em; }
+.jp-panel h2.jp-group:first-child { margin-top: 14px; }
 .jp-row-what b { display: block; font-weight: 600; }
 .jp-row-what .jp-note { display: block; line-height: 1.4; }
 .jp-row.jp-wide-row { align-items: start; }
@@ -318,40 +336,76 @@ table.jp-rewind td.jp-rw-info { min-width: 14em; }
 .jp-roundend .jp-standings td { padding: 0.12em 0.6em; text-align: left; font-weight: 600; }
 .jp-roundend .jp-standings td.jp-num { font-family: var(--board); font-weight: normal; text-align: right; }
 
-/* ---- the first screen: who you're playing, how it goes, three choices, Start ---- */
-.jp-panel.jp-setup-panel { max-width: 1240px; padding: 0; background: none; display: flex; flex-direction: column; }
-.jp-setup-grid { margin: auto 0; display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
-.jp-setup-main { padding: 28px 34px 24px; background: var(--panel); border-radius: 16px; }
-.jp-setup-panel .jp-intro h1 { margin: 0 0 18px; font-size: clamp(1.8em, 4.6vh, 2.5em); }
-.jp-how { list-style: none; margin: 0 0 24px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
-.jp-how li { display: flex; flex-direction: column; gap: 8px; }
-.jp-how svg { width: 72px; height: 54px; }
+/* ---- the first screen: who you're playing, how it goes, two choices, Start; a frame of lamps round it ---- */
+.jp-panel.jp-setup-panel { max-width: 1720px; padding: 0; background: none; display: flex; flex-direction: column; }
+.jp-setup-grid { flex: 1; display: grid; grid-template-columns: minmax(0, 2.35fr) minmax(300px, 1fr); gap: 16px; align-items: stretch; }
+.jp-setup-main { position: relative; display: flex; flex-direction: column; justify-content: center; gap: clamp(12px, 3vh, 34px); padding: clamp(34px, 5.5vh, 60px) clamp(38px, 4.6vw, 76px); font-size: clamp(16px, 2.35vh, 24px); background: #1a2ba8; border-radius: 16px; }
+.jp-marquee { --bulb: #ffd95c; box-shadow: inset 0 0 0 20px var(--deep); }
+.jp-marquee::before, .jp-marquee::after { content: ""; position: absolute; pointer-events: none; --dot: radial-gradient(circle at center, var(--bulb) 0 4px, transparent 4.8px); }
+.jp-marquee::before { inset: 4px 20px; background-image: var(--dot), var(--dot); background-position: left top, left bottom; background-size: 32px 12px; background-repeat: round no-repeat; }
+.jp-marquee::after { inset: 20px 4px; background-image: var(--dot), var(--dot); background-position: left top, right top; background-size: 12px 32px; background-repeat: no-repeat round; }
+.jp-setup-main > *, #jp_live .jp-setup-main p { margin: 0; }
+.jp-setup-panel .jp-intro h1 { margin: 0; font-size: clamp(28px, min(6.4vh, 3.6vw), 60px); line-height: 1.1; }
+#jp_live .jp-setup-main .jp-sub { margin-top: 0.45em; font-size: 1.05em; color: #dfe4ff; }
+.jp-how { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 5fr 7fr 6fr; gap: 24px; }
+.jp-how li { display: flex; align-items: flex-start; gap: 14px; }
+.jp-how svg { flex: none; width: 4em; height: 3em; }
 .jp-how b { display: block; margin-bottom: 2px; line-height: 1.3; }
-.jp-how span { line-height: 1.45; }
-.jp-how li > div > span { display: block; color: var(--soft); font-size: 0.93em; }
-.jp-how-again { margin: 0 0 18px; }
+.jp-how li > div > span { display: block; color: #dfe4ff; font-size: max(15px, 0.86em); line-height: 1.4; }
 .jp-how-again > summary { cursor: pointer; color: var(--yellow); font-weight: 600; }
 .jp-how-again[open] > summary { margin-bottom: 14px; }
-.jp-quick { display: flex; flex-wrap: wrap; gap: 14px 26px; }
-.jp-q-label { margin-bottom: 6px; font-size: 0.9em; color: var(--soft); }
+.jp-quick { display: flex; flex-wrap: wrap; gap: 12px 34px; }
+.jp-q-label { margin-bottom: 6px; font-size: max(14px, 0.86em); color: var(--soft); }
+.jp-setup-main .jp-q-label, #jp_live .jp-setup-main .jp-note { color: #dfe4ff; font-size: max(15px, 0.84em); }
 .jp-seg { display: inline-flex; gap: 3px; padding: 3px; border-radius: 10px; background: var(--deep); }
-.jp-seg button { min-height: 38px; min-width: 42px; padding: 0 14px; font-size: 1em; font-weight: 600; border: 0; border-radius: 8px; background: none; color: #fff; cursor: pointer; }
+.jp-seg button { min-height: 40px; min-width: 44px; padding: 0 15px; font-size: 1em; font-weight: 600; border: 0; border-radius: 8px; background: none; color: #fff; cursor: pointer; }
 .jp-seg button:hover { background: rgba(255, 255, 255, 0.12); }
 .jp-seg button[aria-pressed="true"] { background: #fff; color: #0a1145; }
 .jp-seg button:disabled { opacity: 0.45; cursor: not-allowed; }
-.jp-setup-main .jp-players-wrap { margin-top: 14px; }
-#jp_live .jp-pace { margin: 10px 0 0; }
-.jp-setup-actions { position: sticky; bottom: 0; background: var(--panel); padding: 8px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+#jp_live .jp-setup-main .jp-pace { margin-top: calc(6px - clamp(12px, 3vh, 34px)); }
+.jp-setup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .jp-setup-actions .jp-btn { margin: 0; }
-.jp-setup-panel .jp-start { min-height: 54px; margin-right: 8px; padding: 0 34px; font-size: 1.25em; }
-#jp_live .jp-mic-first { margin: 12px 0 0; }
-.jp-setup-side { display: grid; gap: 18px; }
-.jp-kit, .jp-online-box { padding: 18px 22px 16px; border-radius: 16px; background: var(--panel); }
-.jp-kit h2, .jp-online-box h2 { margin: 0 0 0.25em; }
-.jp-setup-side .jp-btn { min-height: 38px; padding: 6px 13px; font-size: 0.95em; margin: 0; }
+.jp-setup-panel .jp-start:not(.jp-secondary), .jp-setup-panel .jp-go-on { min-height: 2.9em; margin-right: 8px; padding: 0 1.7em; font-size: 1.25em; }
+#jp_live .jp-setup-main .jp-mic-first { margin-top: calc(8px - clamp(12px, 3vh, 34px)); }
+.jp-setup-side { display: flex; flex-direction: column; gap: 16px; }
+.jp-kit, .jp-people { padding: 20px 24px 18px; border-radius: 16px; background: var(--panel); }
+.jp-people { flex: 1; }
+.jp-kit h2, .jp-people h2 { margin: 0 0 0.35em; font-family: var(--clue); font-size: 1.4em; }
+.jp-setup-side .jp-btn { min-height: 40px; padding: 6px 14px; font-size: 1em; margin: 0; }
 .jp-kit p, .jp-online-box p { margin: 6px 0; }
 .jp-kit .jp-btn { margin: 4px 6px 0 0; }
-@media (max-width: 860px) { .jp-setup-grid { grid-template-columns: 1fr; } }
+.jp-people .jp-online-slot { margin-top: 16px; }
+.jp-here .jp-players-wrap { margin-top: 10px; }
+.jp-here .jp-player-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 0.94em; }
+.jp-here .jp-player-row .jp-pname { width: 7.5em; margin: 0; min-height: 34px; }
+.jp-here .jp-player-row label { margin: 0; }
+.jp-here .jp-player-row .jp-btn { min-height: 34px; padding: 2px 12px; }
+@media (max-width: 900px) { .jp-setup-grid { grid-template-columns: 1fr; } .jp-setup-side { flex-direction: row; } .jp-setup-side > * { flex: 1; min-width: 0; } }
+
+@media (max-width: 1100px), (max-height: 620px) {
+    .jp-setup-main { gap: 14px; padding: 32px 38px; }
+    #jp_live .jp-setup-main .jp-pace { margin-top: -8px; } #jp_live .jp-setup-main .jp-mic-first { margin-top: -6px; }
+    .jp-how { gap: 14px; }
+    .jp-how li { gap: 10px; }
+    .jp-how svg { width: 2.6em; height: 2em; }
+    .jp-setup-actions { position: sticky; bottom: 0; z-index: 1; margin: -8px 0; padding: 8px 0; background: #1a2ba8; }   /* Start stays in view whatever has to scroll */
+}
+/* ---- the introductions: a card a player, dark until the host gets to them ---- */
+.jp-meet { width: 100%; max-width: 1500px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; text-align: center; }
+.jp-meet h1 { margin: 0; font-family: var(--clue); font-size: clamp(30px, 7vh, 66px); line-height: 1.1; }
+.jp-meet-sub { margin: 0; font-size: clamp(16px, 2.6vh, 22px); color: var(--soft); }
+.jp-meet-row { display: flex; justify-content: center; gap: 16px; width: 100%; margin-top: 2vh; }
+.jp-meet-card { flex: 1 1 0; max-width: 340px; min-width: 0; min-height: 46vh; display: flex; flex-direction: column; align-items: center; padding: 4vh 18px 3vh; background: var(--panel); border-radius: 16px; border-bottom: 8px solid var(--tile); color: var(--soft); transition: background 0.25s, color 0.25s; }
+.jp-meet-card.jp-you { border-bottom-color: var(--yellow); }
+.jp-lamp svg { width: clamp(64px, 14vh, 120px); height: auto; aspect-ratio: 1; opacity: 0.28; transition: opacity 0.25s; }
+.jp-lamp { border-radius: 50%; line-height: 0; margin-bottom: 3vh; }
+.jp-meet-card b { font-family: var(--clue); font-size: clamp(20px, 3.8vh, 34px); line-height: 1.15; overflow-wrap: anywhere; }
+.jp-meet-line { margin-top: 1vh; font-size: clamp(15px, 2.3vh, 20px); line-height: 1.35; min-height: 2.7em; }
+.jp-meet-card.jp-met { color: #fff; background: #1a2ba8; }
+.jp-meet-card.jp-met .jp-lamp svg { opacity: 1; }
+.jp-meet-card.jp-now { background: #fff; color: #0a1145; }
+.jp-meet-card.jp-now .jp-lamp { box-shadow: 0 0 0 10px rgba(255, 204, 51, 0.45), 0 0 44px 14px rgba(255, 204, 51, 0.8); }
+.jp-meeting .jp-podiums { display: none; }
 
 /* a friend's score to beat */
 .jp-challenge { margin: 0 0 14px; padding: 10px 16px; background: var(--yellow); color: #0a1145; border-radius: 10px; }
@@ -399,21 +453,16 @@ table.jp-rewind td.jp-rw-info { min-width: 14em; }
     .jp-podium .jp-pscore { font-size: 1.6em; }
     .jp-podium .jp-pname { font-size: 1em; }
     .jp-podium .jp-pline { font-size: 0.82em; }
-    .jp-foot { min-height: 34px; padding: 2px 12px 5px; font-size: 0.95em; }
+    .jp-foot { min-height: 42px; padding: 2px 12px 5px; }
     .jp-panel, .jp-panel.jp-card { padding: 16px 22px; }
     .jp-panel h1 { font-size: 1.6em; }
     .jp-panel.jp-card { font-size: 1.05em; }
     .jp-dialog .jp-panel.jp-settings-win { padding: 16px 22px 14px; }
-    .jp-panel.jp-setup-panel { padding: 0; font-size: 0.97em; }
-    .jp-setup-main { padding: 18px 22px 16px; }
-    .jp-setup-panel .jp-intro h1 { margin-bottom: 10px; }
-    .jp-how { gap: 14px; margin-bottom: 14px; }
-    .jp-how li { gap: 4px; }
-    .jp-how svg { width: 56px; height: 42px; }
-    .jp-setup-actions { margin-top: 6px; }
-    .jp-setup-panel .jp-start { min-height: 46px; padding: 0 24px; font-size: 1.12em; }
-    .jp-kit, .jp-online-box { padding: 14px 18px 12px; }
-    .jp-setup-grid, .jp-setup-side { gap: 12px; }
+    .jp-panel.jp-setup-panel { padding: 0; }
+    .jp-kit h2, .jp-people h2 { font-size: 1.25em; }
+    .jp-kit, .jp-people { padding: 14px 18px 12px; }
+    .jp-people .jp-online-slot { margin-top: 10px; }
+    .jp-setup-grid, .jp-setup-side { gap: 10px; }
     .jp-results td, .jp-results th { padding-left: 4px; padding-right: 4px; }
     .jp-board { gap: 6px; }
 }

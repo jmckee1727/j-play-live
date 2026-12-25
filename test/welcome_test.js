@@ -37,7 +37,8 @@ let bad = 0; const ok = (n, c, i) => { if (!c) bad++; console.log((c ? 'PASS ' :
     await sw.evaluate(() => new Promise(r => chrome.storage.local.set({ jpLivePlayed: { 9537: { t: 'Show #9999, aired 2026-12-01', d: '2026-12-02T01:00:00.000Z', s: 1, n: 1, next: '9538' } }, jpLiveLast: { id: '9537', t: 'Show #9999, aired 2026-12-01', next: '9538' } }, r)));
     const again = await ctx.newPage(); await again.goto(page.url().startsWith('chrome') ? page.url() : 'chrome-extension://' + sw.url().split('/')[2] + '/welcome.html');
     await again.waitForFunction(() => /Welcome back/.test(document.getElementById('title').textContent), null, { timeout: 5000 });
-    ok('someone who has played is offered the next game', /game_id=9538#jplive-next$/.test(await again.getAttribute('#play', 'href')));
+    await again.waitForSelector('#next'); ok('someone who has played is offered today\'s game', /#jplive-daily$/.test(await again.getAttribute('#play', 'href')));
+    ok('and the next game as a link', /game_id=9538#jplive-next$/.test(await again.getAttribute('#next', 'href')));
     await ctx.close();
     console.log(bad ? bad + ' FAILED' : 'welcome: ok'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('FAIL', e.message.split('\n')[0]); process.exit(1); });

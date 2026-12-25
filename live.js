@@ -1425,7 +1425,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let nv = S.neuralVoice || 'am_michael';
         let neuralOpts = (neuralVoiceList || [ ]).map(function(v) { return '<option value="' + esc(v.id) + '"' + (nv == v.id ? ' selected' : '') + '>' + esc(v.label) + '</option>'; }).join('');
         if (!neuralOpts) neuralOpts = '<option value="' + esc(nv) + '" selected>' + esc(nv.replace(/^.._(.)/, function(m, c) { return c.toUpperCase(); })) + '</option>';
-        return '<div class="jp-voice jp-choice"><label><input type="radio" name="jp-engine" value="neural"' + (S.voiceEngine == 'neural' ? ' checked' : '') + (neuralAvailableHere() ? '' : ' disabled') + '> <b>Natural</b> <span class="jp-note">A free download.</span></label>' +
+        return '<div class="jp-voice jp-choice"><label><input type="radio" name="jp-engine" value="neural"' + (S.voiceEngine == 'neural' ? ' checked' : '') + (neuralAvailableHere() ? '' : ' disabled') + '> <b>Natural</b> <span class="jp-note">Sounds like a person. Made on this computer.</span></label>' +
             '<div class="jp-choice-more jp-voice-neural">' +
               '<div class="jp-neural-status jp-note" role="status">…</div>' +
               '<div class="jp-neural-bar" style="display:none"><div class="jp-neural-fill"></div></div>' +
@@ -1443,7 +1443,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     let earCaps = null;
     function earAvailableHere() { return typeof JPEar !== 'undefined' && JPEar.available(); }
     function earSection() {
-        return '<div class="jp-voice jp-ear jp-choice"><label><input type="radio" name="jp-ear" value="studio"' + (S.earEngine != 'chrome' ? ' checked' : '') + (earAvailableHere() ? '' : ' disabled') + '> <b>This computer</b> <span class="jp-note">Private. A free download, better with names.</span></label>' +
+        return '<div class="jp-voice jp-ear jp-choice"><label><input type="radio" name="jp-ear" value="studio"' + (S.earEngine != 'chrome' ? ' checked' : '') + (earAvailableHere() ? '' : ' disabled') + '> <b>This computer</b> <span class="jp-note">Private, and better with names.</span></label>' +
             '<div class="jp-choice-more jp-ear-studio">' +
               '<div class="jp-ear-status jp-note" role="status">…</div>' +
               '<div class="jp-neural-bar jp-ear-bar" style="display:none"><div class="jp-neural-fill jp-ear-fill"></div></div>' +
@@ -1495,7 +1495,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 let has = c && c.cached && c.cached[sz] && (c.cached[sz].webgpu || c.cached[sz].wasm);
                 let wrongSize = st.loaded && st.size != sz;
                 dl.style.display = (c && (!st.loaded || wrongSize) && !st.loading) ? 'inline-block' : 'none';
-                dl.textContent = has ? 'Load it' : 'Download (' + (c ? (c.webgpu ? c.sizesMB[sz].webgpu : c.sizesMB[sz].wasm) : '?') + ' MB)';
+                dl.textContent = has ? 'Load it' : 'Free download (' + (c ? (c.webgpu ? c.sizesMB[sz].webgpu : c.sizesMB[sz].wasm) : '?') + ' MB)';
             }
         });
     }
@@ -1578,7 +1578,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 let c = neuralCaps;
                 let has = c && c.cached && (c.cached.fp32 || c.cached.q8 || c.cached.fp16);
                 dl.style.display = (c && !st.loaded && !st.loading) ? 'inline-block' : 'none';
-                dl.textContent = has ? 'Load it' : 'Download (' + (c ? voiceMb(c) : '?') + ' MB)';
+                dl.textContent = has ? 'Load it' : 'Free download (' + (c ? voiceMb(c) : '?') + ' MB)';
             }
             let test = sec.querySelector('.jp-neural-test');
             if (test) test.hidden = !st.loaded;

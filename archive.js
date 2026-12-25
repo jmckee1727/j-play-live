@@ -585,6 +585,8 @@ function createHelp(containing_el)
         + '</td></tr></table>';
 
     containing_el.appendChild(div_el);
+    // Works from the moment it's there: a press in the 50 ms before delayedInit used to do nothing.
+    document.getElementById('live_btn').onclick = function() { if (typeof startLiveGame === 'function') startLiveGame(); };
 
     return div_el;
 }
@@ -617,7 +619,6 @@ function delayedInit()
 
     // Some of these buttons may not exist (if the associated section isn't there yet).
     let onclicks = {
-        live_btn: function() { if (typeof startLiveGame === 'function') startLiveGame(); },
         toggle_btn: function() { startJeopardy(0); },
         J_btn: function() { startJeopardy(1); },
         DJ_btn: function() { startJeopardy(31); },

@@ -31,7 +31,7 @@ The host can speak with a natural neural voice that runs entirely on your comput
 (open source, Apache 2.0), executed in the browser with ONNX Runtime on the graphics processor
 (WebGPU) or the CPU (WebAssembly). It's a one-time download from Hugging Face (about 326 MB for
 the GPU build, 92 MB for the CPU build), cached by the browser; after that nothing leaves the
-machine. On the first screen, **Get a better host voice** downloads the voice and the studio ear together
+machine. On the first screen, once you've played a game, **Get a better host voice** downloads the voice and the studio ear together
 (the separate controls are in Settings, under **Sound** and **Answering**, where they are called the natural voice and
 "This computer"). With WebGPU a clue is synthesized in well under its own length;
 on the CPU the game synthesizes the round's clues ahead of time so play stays smooth. If the
@@ -171,7 +171,7 @@ the show's champion keeps the title, and online games skip the introductions.
 
 ## Playing together (offline multiplayer)
 
-On the first screen, under **Players at this computer**, choose **2** or **3**. Each person gets a name
+On the first screen, press **Play with people** and, under **Players at this computer**, choose **2** or **3**. Each person gets a name
 and a ring-in key — click the key button and press any key (`y`, `n`, `Enter` and `Esc` are taken
 by the game) — and one of you can ring in with the mouse as well. **Play against the archive's
 contestants too** is on by default, so a game can have up to six podiums; switch it off and it's
@@ -302,7 +302,8 @@ it that way.
   one button to a first game, or to the next one for someone who has played, and one made-up clue to try.
   `index.html`, the install page, uses the same `site.css` and `tryit.js`.
 - The first screen (`showSetup` in `live.js`) has who you're playing, three pictures of how it goes (folded away
-  after a first finished game), three choices and Start. `#jp_live` has the class `jp-home` until a game starts,
+  after a first finished game), two choices and Start. Playing with people and the better voice are a button each
+  below it (`refreshDoors`): someone playing alone never has to look at them. `#jp_live` has the class `jp-home` until a game starts,
   which hides the scores, the clock and Pause.
 - Settings (`settingsForm`) is one window with four tabs, the same before a game, during one and in a lobby.
 - An unfinished game is kept after every clue (`keepUnfinished`, `jpLiveUnfinished` in the page's storage, the five

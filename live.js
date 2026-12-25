@@ -2361,7 +2361,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         while (now == 'prompt' || now == 'denied') {
             let err = now == 'denied' ? 'denied' : '';
             if (!err) {
-                showPanel('<h1>Allow the microphone</h1><p>Chrome is asking at the top of the window. Choose <b>Allow</b> and you can answer out loud.</p><p class="jp-note">The game only listens when it\'s your turn, and records nothing.</p><p><button class="jp-btn jp-secondary jp-mic-type">I\'ll type instead</button></p>');
+                showPanel('<h1>Allow the microphone</h1><p>Chrome is asking at the top of the window. Choose <b>Allow while visiting the site</b>, so it asks only once, and you can answer out loud.</p><p class="jp-note">The game only listens when it\'s your turn, and records nothing.</p><p><button class="jp-btn jp-secondary jp-mic-type">I\'ll type instead</button></p>');
                 let typed = new Promise(function(done) { U.stage.querySelector('.jp-mic-type').onclick = function() { done('typed'); }; });
                 err = await Promise.race([ typed, navigator.mediaDevices.getUserMedia({ audio: true }).then(function(st) { st.getTracks().forEach(function(t) { t.stop(); }); return ''; }, function(e) { return e && e.name == 'NotFoundError' ? 'none' : 'denied'; }) ]);
                 if (!alive(tok)) return false;

@@ -19,7 +19,7 @@ let bad = 0; const ok = (n, c, i) => { if (!c) bad++; console.log((c ? 'PASS ' :
     await page.goto('https://j-archive.com/showgame.php?game_id=9537');
     for (const f of css) await page.addStyleTag({ content: fs.readFileSync(path.join(EXT, f), 'utf8') });
     await page.evaluate(cs => { for (const c of cs) (0, eval)(c); }, js.map(f => fs.readFileSync(path.join(EXT, f), 'utf8')));
-    await page.click('#live_btn'); await page.waitForSelector('.jp-start');
+    await page.click('#live_btn'); await page.waitForSelector('.jp-start', { timeout: 10000 }).catch(async e => { console.log('state:', await page.evaluate(() => { const r = document.querySelector('#jp_live'), b = document.querySelector('.jp-start'); return JSON.stringify({ root: r && r.style.display, cls: r && r.className, stage: r && r.querySelector('.jp-stage').innerHTML.slice(0, 300), rect: b && b.getBoundingClientRect(), vis: b && getComputedStyle(b).visibility }); })); throw e; });
     await page.waitForFunction(() => document.activeElement && document.activeElement.classList.contains('jp-start'), null, { timeout: 5000 });
     await page.keyboard.press('Tab');
     ok('Tab moves on from Start', await page.evaluate(() => document.activeElement.classList.contains('jp-all-settings')));

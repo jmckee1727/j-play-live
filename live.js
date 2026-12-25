@@ -92,6 +92,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         return Math.round(value / 2 / 100) * 100 || Math.round(value / 2);
     }
     function creditNote(credit, value) { return credit == value ? '' : ' <span class="jp-note">(' + (credit ? 'half credit' : 'no credit') + ' for the show\'s contestants: media missing)</span>'; }
+    const TIME_UP = 'Time\'s up.';
     const HOST_WRONG = [ 'No.', 'Sorry, no.', 'That is incorrect.', 'No, sorry.' ];
 
     let S = Object.assign({ }, DEFAULTS);
@@ -461,7 +462,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         // fires the moment the button goes down; a click advances when the
         // game is waiting for you. Interactive controls are left alone.
         function clickable(target) {
-            if (pauseEl) return false;
+            if (pauseEl || comingBack) return false;
             if (!target || !target.closest) return false;
             if (target.closest('a, button, input, select, textarea, label, option, .jp-top, .jp-foot, .jp-dialog, .jp-cell.jp-pickable')) return false;
             let panel = target.closest('.jp-panel');
@@ -1068,6 +1069,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         }
         if (isFullScreenKey(e)) { e.preventDefault(); toggleFullScreen(); return; }   // works in the pause menu too
         if (pauseEl && e.key != 'Escape') return;
+        if (comingBack && e.key != 'Escape') { if (buzzIndex(e) >= 0 || e.key == 'Enter') e.preventDefault(); return; }
         // A button or link reached with Tab answers to Enter and Space, unless that key rings in right now.
         if ((e.key == 'Enter' || e.key == ' ') && !handlers.buzz && !handlers.cont && e.target.closest && e.target.closest('.jp-panel') && e.target.closest('button, a, summary')) return;
         if (handlers.pickKey && handlers.pickKey(e)) { e.preventDefault(); return; }
@@ -1699,7 +1701,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     }
 
     // Short host lines used all game long: have them ready before the first clue.
-    function hostLines() { return HOST_RIGHT.concat(HOST_WRONG, [ 'Here are the categories.', 'The categories in Double Jeopardy.', 'It\'s a Daily Double.' ]); }
+    function hostLines() { return HOST_RIGHT.concat(HOST_WRONG, [ TIME_UP, 'Here are the categories.', 'The categories in Double Jeopardy.', 'It\'s a Daily Double.' ]); }
     // They're the same in every game: once made they stay on this computer, and come from there.
     function keepHostLines() {
         if (!usingNeural()) return Promise.resolve();
@@ -1950,9 +1952,10 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (isHome() && !withSettings && !pauseEl) { let b = U.stage.querySelector('[data-esc]'); if (b) b.click(); return; }
         if (pauseEl) {
             if (withSettings && !pauseEl.querySelector('.jp-form')) { swapPauseContents('settings'); return; }
-            closePauseMenu();
+            resumeGame();
             return;
         }
+        endComingBack();
         if (!online()) JPClock.pause();
         pauseEl = h('div', 'jp-dialog');
         U.root.appendChild(pauseEl);
@@ -1983,7 +1986,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (mode == 'settings') bindSettingsForm(inner);
         if (mode == 'results') bindResultsForm(inner);
         if (mode == 'rewind') bindRewindForm(inner);
-        inner.querySelector('.jp-resume').onclick = closePauseMenu;
+        inner.querySelector('.jp-resume').onclick = resumeGame;
         let ss = inner.querySelector('.jp-show-settings');
         if (ss) ss.onclick = function() { swapPauseContents('settings'); };
         let sr = inner.querySelector('.jp-show-results');
@@ -2063,7 +2066,20 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             });
         });
     }
+    // Back from a pause. With a clue on the screen it stays frozen, in full view, for a moment more:
+    // nobody can ring in and no clock runs until you've found your place.
+    const BACK_MS = 1500;
+    let comingBack = null;
+    function resumeGame() {
+        let clue = JPClock.paused && !online() && !isHome() && G.phase == 'clue' && clueEl && clueEl.isConnected ? clueEl : null;
+        if (!clue || comingBack) { closePauseMenu(); return; }
+        if (pauseEl) { pauseEl.remove(); pauseEl = null; }
+        let note = h('div', 'jp-early jp-back', 'Ready?'); clue.appendChild(note);
+        comingBack = { note: note, timer: setTimeout(closePauseMenu, BACK_MS) };
+    }
+    function endComingBack() { if (comingBack) { clearTimeout(comingBack.timer); comingBack.note.remove(); comingBack = null; } }
     function closePauseMenu() {
+        endComingBack();
         if (pauseEl) { pauseEl.remove(); pauseEl = null; }
         JPClock.resume();
         if (U && U.answer.classList.contains('jp-show')) setTimeout(function() { let i = U.input, n = i.value.length; i.focus(); try { i.setSelectionRange(n, n); } catch (e) { } }, 0);   // back to where you were typing
@@ -2112,6 +2128,12 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (typeof JPEar !== 'undefined') { if (JPEar.setHold) JPEar.setHold(false); JPEar.closeMic(); }
         exitFullScreen();
         if (U) U.root.style.display = 'none';
+        labelPlayButton();
+    }
+    // The archive page's own button says so when a game of yours is waiting under it.
+    function labelPlayButton() {
+        let b = document.getElementById('live_btn'), t = b && b.lastChild; if (!t || t.nodeType != 3) return;
+        t.textContent = unfinishedAll()[gameId()] ? 'Continue your game' : 'Play Live';
     }
 
     // ------------------------------------------------------ the host's script
@@ -2367,6 +2389,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         renderPodiums();
         G.round = from ? from.round : 'J';
         atHome(false);
+        if (waiter && U.stage.querySelector('.jp-queue-ways')) U.stage.innerHTML = '';
+        waitChip();                                       // still in line for a match, if you were
         applyMicHold();                                   // "on for the whole game": open now, close at the end
         if (from) { stage(h('div')); await runGame(tok, from.round, true); return; }
         if (S.intro !== false && !online()) { await introduceContestants(tok); if (!alive(tok)) return; }
@@ -3180,7 +3204,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 U.input.removeEventListener('input', onType);
                 handlers.submit = null;
                 if (listener) { try { if (abort && listener.abort) listener.abort(); else listener.stop(); } catch (e) { } }
-                resolve({ typed: (typed || '').trim(), phrases: phrases, interim: interim });
+                resolve({ typed: (typed || '').trim(), phrases: phrases, interim: interim, late: timeUp });
             }
             // Caught typing when the time runs out: you get to finish (a second and a half after the
             // last letter, eight seconds at most). Not online, where the others are waiting.
@@ -3267,7 +3291,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let heardLast = got.phrases.length ? got.phrases[got.phrases.length - 1][0] : got.interim;
         let verdict = JPJudge.judgeAny(candidates, info.correct);
         let said = got.typed || (verdict.correct && verdict.text ? verdict.text : heardLast) || '';
-        let correct = !!verdict.correct;
+        let correct = !!verdict.correct, ruling = correct ? pick(HOST_RIGHT) : got.late ? TIME_UP : pick(HOST_WRONG);
         if (correct) G.stats.correct++; else G.stats.wrong++;
         let rec = addResult({ kind: info.dd ? 'dd' : 'clue', num: info.num, round: G.round, category: info.category.name, value: info.value, amount: amount, who: who,
                               said: said, correct: JPJudge.stripHtml(info.correct), outcome: correct ? 'right' : 'wrong' });
@@ -3279,7 +3303,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             // with several of you at the keyboard, it comes out when the clue is settled.
             let hide = !ok && !info.dd && (online() || humans().length > 1);
             let line = '<span class="jp-who">' + esc(who) + ':</span> ' + (said ? esc(said) : '<i>(no response)</i>') +
-                ' &nbsp; <span class="' + (ok ? 'jp-correct' : 'jp-incorrect') + '">' + (none ? 'No response.' : ok ? esc(pick(HOST_RIGHT)) : esc(pick(HOST_WRONG))) + '</span>' +
+                ' &nbsp; <span class="' + (ok ? 'jp-correct' : 'jp-incorrect') + '">' + (none ? 'No response.' : esc(ok == correct ? ruling : ok ? pick(HOST_RIGHT) : pick(HOST_WRONG))) + '</span>' +
                 (hide ? '' : ' &nbsp; <span class="jp-note">Correct response: <em class="correct_response">' + info.correct + '</em></span>');
             setSub(line);
             podiumLine(who, '<span class="' + (ok ? 'jp-correct' : 'jp-incorrect') + '">' + (said ? esc(said) : '(no response)') + '</span>');
@@ -3290,7 +3314,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let swept = correct && ranCategory(info.num, who);
         if (swept) { rec.swept = true; hstat(who, 'sweeps'); sweepNote(who, info); }
         JPAudio.play(swept ? 'sweep' : correct ? (info.dd ? 'ddright' : 'right') : 'wrong');
-        let speakP = say(correct ? pick(HOST_RIGHT) : pick(HOST_WRONG), tok);
+        let speakP = say(ruling, tok);
         showAnswerStrip(false);
         if (online()) setHint('');
         else {
@@ -4815,7 +4839,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         };
         w.show();
         q('.jp-cancel').onclick = async function() { await stopWaiting(); showSetup(); };
-        q('.jp-queue-play').onclick = function() { startGame(); waitChip(); };
+        q('.jp-queue-play').onclick = function() { startGame(); };
         q('.jp-queue-lobby').onclick = async function() {
             await stopWaiting(); openLobby();
         };
@@ -4913,7 +4937,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let m = JPOnline.matchHour(); if (!m) return;
         let at = function(t) { return new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); }, d = new Date(m.start), hrs = (m.start - Date.now()) / 3600000;
         let when = d.toDateString() == new Date().toDateString() ? 'today' : d.toLocaleDateString(undefined, { weekday: 'long' }) + (hrs > 144 ? ', ' + d.toLocaleDateString(undefined, { month: 'long', day: 'numeric' }) : '');
-        if (slot.classList.contains('jp-brief')) { slot.innerHTML = '<p class="jp-note">' + (m.on ? '<b>Match hour is on now</b>, until ' + esc(at(m.end)) + '.' : 'Match hour: ' + esc(when) + ' at ' + esc(at(m.start)) + ', every week.') + '</p>'; return; }
+        if (slot.classList.contains('jp-brief')) { slot.innerHTML = '<p class="jp-note">' + (m.on ? '<b>Match hour is on now</b>, until ' + esc(at(m.end)) + '.' : 'Best time for a match: ' + esc(when) + ' at ' + esc(at(m.start)) + ', your time.') + '</p>'; return; }
         slot.innerHTML = m.on
             ? '<div class="jp-hour jp-on"><b>Match hour is on</b> until ' + esc(at(m.end)) + '. This is the best time of the week to find a match.</div>'
             : '<div class="jp-hour"><b>Match hour:</b> ' + esc(when) + ' at ' + esc(at(m.start)) + ', every week. It\'s when players look for each other. <span class="jp-hour-add">Add it to <a class="jp-link jp-hour-google" target="_blank" rel="noopener">Google Calendar</a> or <a class="jp-link jp-hour-ics" download="j-play-live-match-hour.ics">another calendar</a>.</span></div>';
@@ -5528,5 +5552,6 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     }
     // Games finished before the archive's pages kept the list: fill it in.
     if (typeof JPPlayed != 'undefined') JPPlayed.importScores(loadScores());
+    labelPlayButton();
 
 })();

@@ -52,7 +52,7 @@ const QUIET = { voiceEngine: 'system', earEngine: 'chrome', micMode: 'off', sfx:
         ok('lights on while locked out: no "Now!" yet, the frame stays red', !seen.now && seen.red, JSON.stringify(seen)); ok('"Now!" comes when the lockout ends', seen.t > 300 && seen.t < 900, seen.t); ok('and that press rings in', seen.answering && !seen.left);
 
         // ---- pause in the middle of an answer
-        await p.keyboard.type('the N'); await p.click('.jp-pause-btn'); await p.waitForSelector('.jp-resume'); await p.click('.jp-resume'); await p.waitForTimeout(80); await p.keyboard.type('ile');
+        await p.keyboard.type('the N'); await p.click('.jp-pause-btn'); await p.waitForSelector('.jp-resume'); await p.click('.jp-resume'); await p.waitForSelector('.jp-back'); ok('resuming in a clue: a moment first, with the clock still stopped', await G(p, () => JPClock.paused)); await p.waitForFunction(() => !JPClock.paused); await p.waitForTimeout(80); await p.keyboard.type('ile');
         ok('after a pause the typing goes on where it was', await p.inputValue('.jp-input') == 'the Nile', await p.inputValue('.jp-input'));
         await p.keyboard.press('Enter'); await p.waitForFunction(() => jpLiveDebug.state.results.length == 1);
         ok('and it is judged', await G(p, () => jpLiveDebug.state.results[0].outcome) == 'right');
@@ -73,7 +73,7 @@ const QUIET = { voiceEngine: 'system', earEngine: 'chrome', micMode: 'off', sfx:
         await p.keyboard.press('Enter'); await p.waitForFunction(() => jpLiveDebug.state.results.length == 1);
         ok('caught typing by the clock: you get to finish', await G(p, () => jpLiveDebug.state.results[0].outcome) == 'right', await G(p, () => jpLiveDebug.state.results[0].said)); await p.close();
         const q = await open(Object.assign({ }, SLOW, { answerSeconds: 2 })); await q.click('.jp-start'); await q.waitForSelector('.jp-clue.jp-lit', { timeout: 20000 }); await q.keyboard.press('Space'); await q.waitForSelector('.jp-answer.jp-show'); const t0 = Date.now();
-        await q.waitForFunction(() => jpLiveDebug.state.results.length == 1); ok('typing nothing still runs out on time', Date.now() - t0 < 2600, Date.now() - t0); await q.close();
+        await q.waitForFunction(() => jpLiveDebug.state.results.length == 1); ok('typing nothing still runs out on time', Date.now() - t0 < 2600, Date.now() - t0); ok('and it says that time ran out', /Time's up/.test(await q.textContent('.jp-clue-sub')), await q.textContent('.jp-clue-sub')); await q.close();
     }
     async function unfinished() {
         // ---- leave and come back
@@ -81,7 +81,7 @@ const QUIET = { voiceEngine: 'system', earEngine: 'chrome', micMode: 'off', sfx:
         await p.waitForFunction(() => Object.keys(jpLiveDebug.state.played).length >= 4 && Object.keys(JSON.parse(localStorage.getItem('jpLiveUnfinished') || '{}')).length, null, { timeout: 40000 });
         await p.click('.jp-pause-btn'); ok('quitting says the game is saved', /Save and quit/.test(await p.textContent('.jp-quit')));
         await p.click('.jp-quit'); const was = await G(p, () => JSON.parse(localStorage.getItem('jpLiveUnfinished'))['9537']);
-        await p.click('#live_btn'); await p.waitForSelector('.jp-go-on:not([hidden])'); ok('the first screen offers to go on', /Continue your game/.test(await p.textContent('.jp-go-on')) && /Start over/.test(await p.textContent('.jp-start')));
+        ok('the archive page says so too', /Continue your game/.test(await p.textContent('#live_btn'))); await p.click('#live_btn'); await p.waitForSelector('.jp-go-on:not([hidden])'); ok('the first screen offers to go on', /Continue your game/.test(await p.textContent('.jp-go-on')) && /Start over/.test(await p.textContent('.jp-start')));
         await p.click('[data-q=playerCount] [data-v="2"]'); ok('not for other players', !(await p.isVisible('.jp-go-on'))); await p.click('[data-q=playerCount] [data-v="1"]');
         await p.click('.jp-go-on'); await p.waitForSelector('.jp-board'); await p.click('.jp-pause-btn');
         const now = await G(p, () => ({ s: jpLiveDebug.state.scores, n: Object.keys(jpLiveDebug.state.played).length }));

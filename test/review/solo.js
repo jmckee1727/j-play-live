@@ -113,6 +113,18 @@ const T = {
         if (!s.banner) { say('a challenge with two players', false, 'no challenge links in this version'); return p.close(); }
         say('with two players set, a challenge says "Play against Sam" but Sam isn\'t there', /Play against Sam/.test(s.banner) && !s.podiums.includes('Sam'), s); await p.close();
     },
+    // Leave at the Final wager and come back: same money, same place, and the game can be finished.
+    async quitAtFinal() {
+        const p = await open(Object.assign({ }, NOCON, { buzzWindowSeconds: 2, fjSeconds: 3 }), { html: fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'short.html'), 'utf8') });
+        const drive = () => G(p, () => { window.__t = setInterval(() => { if (jpLiveDebug.state.round == 'FJ') return; const c = document.querySelector('.jp-pickable'); if (c) c.click(); const w = document.querySelector('.jp-ok'); if (w) w.click(); }, 60); });
+        await p.click('.jp-start'); await p.waitForSelector('.jp-pickable'); const n = await G(p, () => +document.querySelector('.jp-pickable').dataset.num); await p.click('.jp-pickable'); await answer(p, await G(p, n => jpLiveDebug.clueInfo(n).correct.replace(/<[^>]+>/g, ''), n)); await p.waitForSelector('.jp-picking-now');
+        if (!await G(p, () => /continueGame|jpLiveUnfinished/.test(Object.keys(localStorage).join()))) { say('leave at the Final wager', false, 'games aren\'t kept in this version'); return p.close(); }
+        await G(p, () => { const done = jpLiveDebug.state.played; let left = { }; for (let i = 60; i > 0; i--) if (clues[i] && clues[i].id && !done[i]) { const r = i > 30; if (left[r]) done[i] = true; left[r] = 1; } });       // one clue left in each round
+        await drive(); const fin = () => p.waitForFunction(() => jpLiveDebug.state.round == 'FJ' && document.querySelector('.jp-wager'), null, { timeout: 55000 });
+        await fin(); const a = await G(p, () => jpLiveDebug.state.scores.You); await G(p, () => clearInterval(__t)); await p.click('.jp-pause-btn'); await p.click('.jp-quit'); await p.click('#live_btn'); await p.click('.jp-go-on'); await fin(); const b = await G(p, () => jpLiveDebug.state.scores.You);
+        await p.fill('.jp-wager', '1'); await p.keyboard.press('Enter'); await p.waitForSelector('.jp-again', { timeout: 30000 }); const end = await G(p, () => ({ score: jpLiveDebug.state.scores.You, kept: JSON.parse(localStorage.getItem('jpLiveScores')).length, left: localStorage.getItem('jpLiveUnfinished') }));
+        say('leaving at the Final wager and coming back goes wrong', a != b || end.kept != 1 || end.left != '{}', { a, b, end }); await p.close();
+    },
 };
 (async () => {
     browser = await chromium.launch({ headless: true, executablePath: process.env.PW_CHROME || undefined, args: [ '--no-sandbox' ] });

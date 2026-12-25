@@ -37,6 +37,9 @@ let bad = 0; const ok = (n, c, i) => { if (!c) bad++; console.log((c ? 'PASS ' :
     ok('how to play is there for someone new', await p.isVisible('.jp-how'));
     ok('nothing dead on the first screen', !(await p.isVisible('.jp-podiums')) && !(await p.isVisible('.jp-pause-btn')) && !(await p.isVisible('.jp-timer')));
     ok('no JEOPARDY! wordmark', /J-Play Live/.test(await p.textContent('.jp-brand')));
+    ok('alone, there is nothing about other people or a better voice', !(await p.isVisible('.jp-people')) && !(await p.isVisible('.jp-kit')) && !(await p.isVisible('.jp-door-voice')) && await p.isVisible('.jp-door-people'));
+    await p.click('.jp-door-people'); ok('Play with people opens beside it', await p.isVisible('.jp-people [data-q=playerCount]') && !(await p.isVisible('.jp-door-people')) && (await saved(p)).peopleOpen === true);
+    await p.click('.jp-people-close'); ok('and closes again', !(await p.isVisible('.jp-people')) && await p.isVisible('.jp-door-people')); await p.click('.jp-door-people');
     if (await p.$('.jp-invite-new')) { await p.click('.jp-invite-new'); ok('Invite a friend goes to the account form', await p.isVisible('.jp-acct-name')); await p.keyboard.press('Escape'); ok('Esc goes back from it', await p.isVisible('.jp-start')); }
     await p.click('[data-q=difficulty] [data-v=hard]'); await p.click('[data-q=micMode] [data-v=off]'); await p.click('[data-q=playerCount] [data-v="2"]');
     let s = await saved(p); ok('the quick choices are saved', s.difficulty == 'hard' && s.micMode == 'off' && s.playerCount === 2, JSON.stringify([ s.difficulty, s.micMode, s.playerCount ]));

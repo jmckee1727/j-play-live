@@ -14,7 +14,7 @@ const html = fs.readFileSync(path.join(__dirname, 'fixtures', 'game9537.html'), 
   const inExt = async expr => { for (let i = worlds.length - 1; i >= 0; i--) { try { const r = await cdp.send('Runtime.evaluate', { expression: expr, contextId: worlds[i], returnByValue: true }); if (r.exceptionDetails) return 'EXC ' + JSON.stringify(r.exceptionDetails).slice(0, 300); if (r.result && r.result.value !== undefined) return r.result.value; } catch (e) { } } return null; };
   await page.goto('https://j-archive.com/showgame.php?game_id=9537', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#live_btn', { timeout: 30000 });
-  await page.evaluate(() => localStorage.setItem('jpLiveSettings', JSON.stringify({ voiceEngine: 'system', earEngine: 'chrome', readCategories: false, sfx: false, contestantVoices: false, micMode: 'always', settingsVersion: 6, onboardedVoice: true, players: [{ name: 'You', key: ' ' }], playerCount: 1, mousePlayer: 0, contestantsOn: true, difficulty: 'medium' })));
+  await page.evaluate(() => localStorage.setItem('jpLiveSettings', JSON.stringify({ voiceEngine: 'system', earEngine: 'chrome', readCategories: false, sfx: false, contestantVoices: false, micMode: 'always', settingsVersion: 6, peopleOpen: true, onboardedVoice: true, players: [{ name: 'You', key: ' ' }], playerCount: 1, mousePlayer: 0, contestantsOn: true, difficulty: 'medium' })));
   await page.reload({ waitUntil: 'domcontentloaded' }); await page.waitForSelector('#live_btn', { timeout: 30000 });
   await page.click('#live_btn');
   await page.waitForSelector('.jp-online-box .jp-signin', { timeout: 30000 });

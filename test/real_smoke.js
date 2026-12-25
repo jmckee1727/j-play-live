@@ -24,6 +24,8 @@ function check(name, ok, info) { console.log((ok ? 'PASS ' : 'FAIL ') + name + (
 
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#live_btn', { timeout: 30000 });
+    // The voice is offered from the second visit on: as if its button had been pressed.
+    await page.evaluate(() => localStorage.setItem('jpLiveSettings', JSON.stringify({ settingsVersion: 6, kitOpen: true })));
     await page.click('#live_btn');
     await page.waitForSelector('.jp-setup-panel .jp-start');
     await page.waitForSelector('.jp-kit-go', { timeout: 30000 }).catch(() => { });

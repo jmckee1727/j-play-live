@@ -399,7 +399,27 @@ table.jp-rewind td.jp-rw-info { min-width: 14em; }
 .jp-here .jp-player-row .jp-pname { width: 7.5em; margin: 0; min-height: 34px; }
 .jp-here .jp-player-row label { margin: 0; }
 .jp-here .jp-player-row .jp-btn { min-height: 34px; padding: 2px 12px; }
-@media (max-width: 900px) { .jp-setup-grid { grid-template-columns: 1fr; } .jp-setup-side { flex-direction: row; } .jp-setup-side > * { flex: 1; min-width: 0; } }
+/* What isn't needed to play alone: a button each under the stage; opened, a panel beside it */
+.jp-setup-grid { grid-template-rows: minmax(0, 1fr) auto; }
+.jp-setup-side { grid-column: 2; grid-row: 1 / span 2; }
+.jp-setup-grid.jp-alone { grid-template-columns: minmax(0, 1fr); width: 100%; max-width: 1240px; margin: 0 auto; }
+.jp-setup-grid.jp-alone .jp-setup-side { display: none; }
+.jp-doors { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 26px; }
+#jp_live .jp-doors p { margin: 6px 0; }
+.jp-setup-grid:has(> .jp-doors[hidden]) { grid-template-rows: minmax(0, 1fr); }
+.jp-setup-grid:has(> .jp-doors[hidden]) .jp-setup-side { grid-row: 1; }
+#jp_live .jp-door { min-height: 44px; padding: 6px 12px; border: 0; border-radius: 9px; background: none; color: #fff; font: inherit; font-weight: 600; text-decoration: underline; text-decoration-color: var(--yellow); text-decoration-thickness: 2px; text-underline-offset: 5px; cursor: pointer; }
+#jp_live .jp-door:hover { background: rgba(255, 255, 255, 0.1); }
+.jp-people, .jp-kit { position: relative; outline: none; }
+#jp_live .jp-people-close { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; border: 0; border-radius: 9px; background: none; color: var(--soft); font: 24px/1 inherit; font-size: 24px; cursor: pointer; }
+#jp_live .jp-people-close:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+#jp_live .jp-door[hidden], #jp_live .jp-people-close[hidden], .jp-doors[hidden], .jp-people[hidden], .jp-kit[hidden] { display: none; }
+@media (max-width: 900px) {
+    .jp-setup-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+    .jp-setup-grid.jp-alone { grid-template-rows: minmax(0, 1fr) auto; }
+    .jp-setup-side { grid-column: 1; grid-row: auto !important; flex-direction: row; }
+    .jp-setup-side > * { flex: 1; min-width: 0; }
+}
 
 @media (max-width: 1100px), (max-height: 620px) {
     .jp-setup-main { gap: 14px; padding: 32px 38px; }

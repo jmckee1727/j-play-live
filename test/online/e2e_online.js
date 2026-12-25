@@ -43,7 +43,7 @@ async function signIn(b) {
   const { page, u } = b;
   await page.goto('https://j-archive.com/showgame.php?game_id=9537', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#live_btn', { timeout: 30000 });
-  await page.evaluate((cont) => localStorage.setItem('jpLiveSettings', JSON.stringify({ voiceEngine: 'system', earEngine: 'chrome', readCategories: false, sfx: false, contestantVoices: false, micMode: 'off', difficulty: 'custom', customMedian: 600, customSpread: 0.4, answerSeconds: 3, buzzWindowSeconds: 2, lockoutMs: 200, ddAnswerSeconds: 3, fjSeconds: 4, autoAdvanceMs: 600, contestantsOn: cont, playerCount: 1, players: [ { name: 'You', key: ' ' }, { name: 'P2', key: 'a' }, { name: 'P3', key: 'l' } ], mousePlayer: 0, settingsVersion: 6, onboardedVoice: true })), !!process.env.CONTESTANTS);
+  await page.evaluate((cont) => localStorage.setItem('jpLiveSettings', JSON.stringify({ voiceEngine: 'system', earEngine: 'chrome', readCategories: false, sfx: false, contestantVoices: false, micMode: 'off', difficulty: 'custom', customMedian: 600, customSpread: 0.4, answerSeconds: 3, buzzWindowSeconds: 2, lockoutMs: 200, ddAnswerSeconds: 3, fjSeconds: 4, autoAdvanceMs: 600, contestantsOn: cont, playerCount: 1, players: [ { name: 'You', key: ' ' }, { name: 'P2', key: 'a' }, { name: 'P3', key: 'l' } ], mousePlayer: 0, settingsVersion: 6, peopleOpen: true, onboardedVoice: true })), !!process.env.CONTESTANTS);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#live_btn', { timeout: 30000 });
   await page.click('#live_btn');

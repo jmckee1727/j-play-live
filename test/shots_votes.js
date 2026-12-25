@@ -16,7 +16,7 @@ fs.mkdirSync(OUT, { recursive: true });
   const inExt = async expr => { for (let i = worlds.length - 1; i >= 0; i--) { try { const r = await cdp.send('Runtime.evaluate', { expression: expr, contextId: worlds[i], returnByValue: true }); if (r.exceptionDetails) return 'EXC ' + JSON.stringify(r.exceptionDetails).slice(0, 300); if (r.result && r.result.value !== undefined) return r.result.value; } catch (e) { } } return null; };
   await page.goto('https://j-archive.com/showgame.php?game_id=9537');
   await page.waitForSelector('#live_btn');
-  await page.evaluate(() => localStorage.setItem('jpLiveSettings', JSON.stringify({ voiceEngine: 'system', earEngine: 'chrome', readCategories: false, sfx: false, contestantVoices: false, micMode: 'off', settingsVersion: 6, onboardedVoice: true, players: [{ name: 'You', key: ' ' }], playerCount: 1, mousePlayer: 0, contestantsOn: false })));
+  await page.evaluate(() => localStorage.setItem('jpLiveSettings', JSON.stringify({ voiceEngine: 'system', earEngine: 'chrome', readCategories: false, sfx: false, contestantVoices: false, micMode: 'off', settingsVersion: 6, peopleOpen: true, onboardedVoice: true, players: [{ name: 'You', key: ' ' }], playerCount: 1, mousePlayer: 0, contestantsOn: false })));
   await page.reload(); await page.waitForSelector('#live_btn');
   await page.click('#live_btn'); await page.waitForSelector('.jp-start'); await page.click('.jp-start');
   await page.waitForSelector('.jp-cell.jp-pickable', { timeout: 30000 });

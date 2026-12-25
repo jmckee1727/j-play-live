@@ -36,7 +36,7 @@ async function player(name, src) {
         return r.abort();
     });
     // Quick settings, as someone in a hurry would have them; no microphone.
-    await ctx.addInitScript(() => { try { if (location.host == 'j-archive.com' && !localStorage.getItem('jpLiveSettings')) localStorage.setItem('jpLiveSettings', JSON.stringify({ voiceEngine: 'system', earEngine: 'chrome', readCategories: false, intro: false, sfx: false, contestantVoices: false, micMode: 'off', settingsVersion: 6, contestantsOn: false, buzzWindowSeconds: 2, answerSeconds: 3, ddAnswerSeconds: 3, fjSeconds: 4, autoAdvanceMs: 100, kitDismissed: true, onboardedVoice: true })); } catch (e) { } });
+    await ctx.addInitScript(() => { try { if (location.host == 'j-archive.com' && !localStorage.getItem('jpLiveSettings')) localStorage.setItem('jpLiveSettings', JSON.stringify({ voiceEngine: 'system', earEngine: 'chrome', readCategories: false, intro: false, sfx: false, contestantVoices: false, micMode: 'off', settingsVersion: 6, peopleOpen: true, contestantsOn: false, buzzWindowSeconds: 2, answerSeconds: 3, ddAnswerSeconds: 3, fjSeconds: 4, autoAdvanceMs: 100, kitDismissed: true, onboardedVoice: true })); } catch (e) { } });
     const p = { name, line, ctx, src, version: JSON.parse(fs.readFileSync(path.join(src, 'manifest.json'), 'utf8')).version, email: name.toLowerCase() + '-' + RUN + '@example.com', show: name + ' ' + RUN, notes: [ ] };
     await tab(p, await ctx.newPage()); return p;
 }

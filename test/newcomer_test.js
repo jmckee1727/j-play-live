@@ -82,7 +82,7 @@ const QUIET = { voiceEngine: 'system', earEngine: 'chrome', micMode: 'off', sfx:
         await p.click('.jp-pause-btn'); ok('quitting says the game is saved', /Save and quit/.test(await p.textContent('.jp-quit')));
         await p.click('.jp-quit'); const was = await G(p, () => JSON.parse(localStorage.getItem('jpLiveUnfinished'))['9537']);
         ok('the archive page says so too', /Continue your game/.test(await p.textContent('#live_btn'))); await p.click('#live_btn'); await p.waitForSelector('.jp-go-on:not([hidden])'); ok('the first screen offers to go on', /Continue your game/.test(await p.textContent('.jp-go-on')) && /Start over/.test(await p.textContent('.jp-start')));
-        await p.click('[data-q=playerCount] [data-v="2"]'); ok('not for other players', !(await p.isVisible('.jp-go-on'))); await p.click('[data-q=playerCount] [data-v="1"]');
+        await p.click('.jp-door-people'); await p.click('[data-q=playerCount] [data-v="2"]'); ok('not for other players', !(await p.isVisible('.jp-go-on'))); await p.click('[data-q=playerCount] [data-v="1"]');
         await p.click('.jp-go-on'); await p.waitForSelector('.jp-board'); await p.click('.jp-pause-btn');
         const now = await G(p, () => ({ s: jpLiveDebug.state.scores, n: Object.keys(jpLiveDebug.state.played).length }));
         ok('the board and the money are as they were', JSON.stringify(now.s) == JSON.stringify(was.scores) && now.n == Object.keys(was.played).length, JSON.stringify([ now, was.scores ]));
@@ -108,6 +108,9 @@ const QUIET = { voiceEngine: 'system', earEngine: 'chrome', micMode: 'off', sfx:
         // ---- the voice download stops halfway
         p = await open(null); await G(p, () => { window.__tries = 0; window.__engine = m => m.op == 'caps' ? { ok: true, webgpu: true, cores: 8, deviceMemory: 8, cached: { }, sizesMB: { fp32: 326, fp16: 163, q8: 92 } } : m.op == 'ear-caps' ? { ok: true, webgpu: true, cached: { }, sizesMB: { base: { webgpu: 206, wasm: 77 }, small: { webgpu: 586, wasm: 240 } } } : m.op == 'voices' ? { ok: true, voices: [ ] } : m.op == 'load' ? (window.__tries++, { ok: false, error: 'Failed to fetch' }) : { ok: true }; });
         await p.click('.jp-cancel'); await p.click('#live_btn');
+        await p.waitForTimeout(500); ok('the better voice waits until you have played', !(await p.isVisible('.jp-door-voice')) && !(await p.isVisible('.jp-kit')));
+        await G(p, () => localStorage.setItem('jpLiveScores', JSON.stringify([ { id: 'a', gameId: '1', date: new Date().toISOString(), player: 'You', score: 5, coryat: 5, place: 1, won: true, answered: 1, correct: 1, contestants: [ ] } ]))); await p.click('.jp-cancel'); await p.click('#live_btn');
+        await p.waitForSelector('.jp-door-voice:not([hidden])', { timeout: 4000 }).catch(() => null); await p.click('.jp-door-voice').catch(() => null);
         if (await p.waitForSelector('.jp-kit-go', { timeout: 4000 }).catch(() => null)) {
             await p.click('.jp-kit-go'); await p.waitForSelector('.jp-kit-retry'); ok('a failed download says so, and that you can play', /didn't finish/.test(await p.textContent('.jp-kit')) && /play now/.test(await p.textContent('.jp-kit')));
             await p.click('.jp-kit-retry'); await p.waitForFunction(() => window.__tries > 1); ok('Try again tries again', true);

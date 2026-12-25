@@ -1220,6 +1220,25 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             seg('micMode', 'You answer', [ [ 'speech', 'Out loud', sr ? '' : 'Speech recognition is not available in this browser' ], [ 'off', 'Typing' ] ]) +
             '</div><p class="jp-note jp-pace"></p>';
     }
+    // Someone playing alone gets one thing to do: Start. Playing with people, and the better voice, are a
+    // button each below it, and open beside it. Once opened (or signed in, or with two players) they stay open.
+    function peopleOpen() { return clamp(+S.playerCount || 1, 1, 3) > 1 || !!waiter || !!S.peopleOpen; }
+    function refreshDoors(panel) {
+        let grid = panel && panel.querySelector('.jp-setup-grid'); if (!grid) return;
+        let people = grid.querySelector('.jp-people'), kit = grid.querySelector('.jp-kit'), open = peopleOpen();
+        people.hidden = !open; grid.querySelector('.jp-door-people').hidden = open;
+        grid.querySelector('.jp-people-close').hidden = clamp(+S.playerCount || 1, 1, 3) > 1 || !!waiter;
+        // The voice is offered from the second visit on: the first is for playing.
+        grid.querySelector('.jp-door-voice').hidden = !(kit.dataset.mode == 'offer' && !S.kitOpen && (loadScores().length || unfinished()));
+        grid.classList.toggle('jp-alone', people.hidden && kit.hidden);
+        grid.querySelector('.jp-doors').hidden = ![ ...grid.querySelectorAll('.jp-door, .jp-from-friend') ].some(function(b) { return !b.hidden; });
+    }
+    function bindDoors(panel) {
+        let show = function(sel) { let el = panel.querySelector(sel); el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest' }); };
+        panel.querySelector('.jp-door-people').onclick = function() { S.peopleOpen = true; saveSettings(); refreshDoors(panel); show('.jp-people'); };
+        panel.querySelector('.jp-people-close').onclick = function() { S.peopleOpen = false; saveSettings(); refreshDoors(panel); panel.querySelector('.jp-door-people').focus(); };
+        panel.querySelector('.jp-door-voice').onclick = function() { S.kitOpen = true; saveSettings(); refreshKit(panel); show('.jp-kit'); };
+    }
     // Two or three people at this one keyboard: with the other ways to play with people.
     function hereBox() {
         return '<div class="jp-here"><div class="jp-q-label" id="jp-q-playerCount">Players at this computer</div><div class="jp-seg" role="group" aria-labelledby="jp-q-playerCount" data-q="playerCount">' +
@@ -1270,7 +1289,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let el = panel.querySelector('.jp-mic-first'); if (!el) return;
         el.hidden = false; el.textContent = '\u00a0';                    // the line keeps its room, so nothing moves
         if (S.micMode == 'off' || !navigator.permissions || !navigator.permissions.query) return;
-        try { navigator.permissions.query({ name: 'microphone' }).then(function(p) { if (!el.isConnected || S.micMode == 'off') return; el.textContent = p.state == 'denied' ? 'The microphone is blocked for this site. Allow it from the icon left of the web address, or choose Typing.' : p.state == 'granted' ? '\u00a0' : 'Chrome will ask to use the microphone. Choose Allow.'; }, function() { }); } catch (e) { }
+        try { navigator.permissions.query({ name: 'microphone' }).then(function(p) { if (!el.isConnected || S.micMode == 'off') return; el.textContent = p.state == 'denied' ? 'The microphone is blocked for this site. Allow it from the icon left of the web address, or choose Typing.' : p.state == 'granted' ? '\u00a0' : 'Chrome will ask to use the microphone. Choose Allow, or pick Typing above.'; }, function() { }); } catch (e) { }
     }
 
     // ---- the studio kit: the voice and the ear in one download, offered on the setup screen ----
@@ -1300,7 +1319,6 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let want = !k ? '' : kitDownloading ? 'busy' : (k.has || !k.able || S.kitDismissed) ? '' : 'offer';
         if (box.dataset.mode != want) {
             box.dataset.mode = want;
-            box.hidden = !want;
             if (want == 'offer') box.innerHTML = '<h2>A better host voice</h2><p>It sounds natural, and hears your answers better. Free, and it stays on this computer.</p>' +
                 '<p><button class="jp-btn jp-secondary jp-kit-go">Download <span class="jp-kit-mb"></span></button> <button class="jp-btn jp-secondary jp-kit-no">Not now</button></p>';
             else if (want == 'busy') box.innerHTML = '<h2>Getting the better voice</h2><p class="jp-kit-status"></p><div class="jp-neural-bar" style="max-width:none"><div class="jp-neural-fill jp-kit-fill"></div></div><p class="jp-note">You can start a game now. The new voice takes over when it\'s ready.</p>';
@@ -1308,6 +1326,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             let go = box.querySelector('.jp-kit-go'); if (go) go.onclick = function() { kitDownload(panel); };
             let no = box.querySelector('.jp-kit-no'); if (no) no.onclick = function() { S.kitDismissed = true; saveSettings(); refreshKit(panel); };
         }
+        box.hidden = !want || want == 'offer' && !S.kitOpen;
+        refreshDoors(panel);
         if (want == 'offer') box.querySelector('.jp-kit-mb').textContent = k.mb ? '(' + k.mb + ' MB, once)' : '';
         if (want == 'busy') {
             let ear = !JPNeural.state.loading && earAvailableHere() && JPEar.state.loading, p = (ear ? JPEar : JPNeural).state.progress;
@@ -1327,7 +1347,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         } finally { kitDownloading = false; }
         let box = panel.isConnected && panel.querySelector('.jp-kit');
         if (!box) return;
-        box.hidden = false; box.dataset.mode = 'done';
+        box.hidden = false; box.dataset.mode = 'done'; refreshDoors(panel);
         let earFailed = JPNeural.ready && earAvailableHere() && !JPEar.ready;
         box.innerHTML = earFailed ? '<h2>The better voice is ready</h2><p>The part that hears your answers didn\'t finish. Chrome\'s own listening fills in. <button class="jp-btn jp-secondary jp-small jp-kit-retry">Try again</button></p>' : JPNeural.ready ? '<h2>The better voice is ready</h2><p>Your next clue comes in it. <button class="jp-btn jp-secondary jp-small jp-kit-hear">Hear it</button></p>'
                                        : '<h2>The download didn\'t finish</h2><p>' + (navigator.onLine === false ? 'You\'re offline.' : 'The connection may have dropped, or the disk may be full.') + ' You can play now with the built-in voice.</p><p><button class="jp-btn jp-secondary jp-kit-retry">Try again</button></p><p class="jp-note jp-kit-why"></p>';
@@ -1405,7 +1425,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let nv = S.neuralVoice || 'am_michael';
         let neuralOpts = (neuralVoiceList || [ ]).map(function(v) { return '<option value="' + esc(v.id) + '"' + (nv == v.id ? ' selected' : '') + '>' + esc(v.label) + '</option>'; }).join('');
         if (!neuralOpts) neuralOpts = '<option value="' + esc(nv) + '" selected>' + esc(nv.replace(/^.._(.)/, function(m, c) { return c.toUpperCase(); })) + '</option>';
-        return '<div class="jp-voice jp-choice"><label><input type="radio" name="jp-engine" value="neural"' + (S.voiceEngine == 'neural' ? ' checked' : '') + (neuralAvailableHere() ? '' : ' disabled') + '> <b>Natural</b> <span class="jp-note">Runs on this computer. Free, one download.</span></label>' +
+        return '<div class="jp-voice jp-choice"><label><input type="radio" name="jp-engine" value="neural"' + (S.voiceEngine == 'neural' ? ' checked' : '') + (neuralAvailableHere() ? '' : ' disabled') + '> <b>Natural</b> <span class="jp-note">A free download.</span></label>' +
             '<div class="jp-choice-more jp-voice-neural">' +
               '<div class="jp-neural-status jp-note" role="status">…</div>' +
               '<div class="jp-neural-bar" style="display:none"><div class="jp-neural-fill"></div></div>' +
@@ -1423,7 +1443,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     let earCaps = null;
     function earAvailableHere() { return typeof JPEar !== 'undefined' && JPEar.available(); }
     function earSection() {
-        return '<div class="jp-voice jp-ear jp-choice"><label><input type="radio" name="jp-ear" value="studio"' + (S.earEngine != 'chrome' ? ' checked' : '') + (earAvailableHere() ? '' : ' disabled') + '> <b>This computer</b> <span class="jp-note">Private and steady. Free, one download.</span></label>' +
+        return '<div class="jp-voice jp-ear jp-choice"><label><input type="radio" name="jp-ear" value="studio"' + (S.earEngine != 'chrome' ? ' checked' : '') + (earAvailableHere() ? '' : ' disabled') + '> <b>This computer</b> <span class="jp-note">Private. A free download, better with names.</span></label>' +
             '<div class="jp-choice-more jp-ear-studio">' +
               '<div class="jp-ear-status jp-note" role="status">…</div>' +
               '<div class="jp-neural-bar jp-ear-bar" style="display:none"><div class="jp-neural-fill jp-ear-fill"></div></div>' +
@@ -1447,11 +1467,17 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let sz = S.earSize || 'base';
         let has = c.cached && c.cached[sz] && (c.cached[sz].webgpu || c.cached[sz].wasm);
         if (has) return 'Downloaded. It loads when a game starts.';
-        return c.webgpu ? 'Not downloaded yet. Chrome listens until it is. This computer runs it well.' : 'Not downloaded yet. Chrome listens until it is. It works here, a little slower than with a graphics card.';
+        return c.webgpu ? 'This computer runs it well.' : 'It works here, a little slower than with a graphics card.';
     }
     function earPreferredDevice() {
         if (S.earDevice == 'webgpu' || S.earDevice == 'wasm') return S.earDevice;
         return earCaps && earCaps.webgpu ? 'webgpu' : 'wasm';
+    }
+    // The marked choice is the one at work now. What isn't downloaded can't be: it has its Download button instead.
+    function showWhichRuns(sec, mine, other, here, unknown, wanted) {
+        if (unknown) return;
+        let a = sec.querySelector('input[type=radio][value="' + mine + '"]'), b = sec.querySelector('input[type=radio][value="' + other + '"]'); if (!a || !b) return;
+        a.disabled = !here; a.checked = here && wanted; b.checked = !a.checked;
     }
     function refreshEarUI(panel) {
         refreshKit(panel);
@@ -1461,6 +1487,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             let st = JPEar.state;
             let bar = sec.querySelector('.jp-ear-bar'), fill = sec.querySelector('.jp-ear-fill');
             if (bar) { let p = st.progress; bar.style.display = st.loading && p && p.total ? 'block' : 'none'; if (fill && p && p.total) fill.style.width = Math.min(100, 100 * p.loaded / p.total) + '%'; }
+            let ear = earCaps && earCaps.cached && earCaps.cached[S.earSize || 'base'];
+            showWhichRuns(sec, 'studio', 'chrome', st.loaded || st.loading || !!(ear && (ear.webgpu || ear.wasm)), !earCaps, S.earEngine != 'chrome');
             let dl = sec.querySelector('.jp-ear-download');
             if (dl) {
                 let c = earCaps, sz = S.earSize || 'base';
@@ -1526,10 +1554,10 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (st.loaded) return 'Ready.' + (st.note ? ' ' + st.note : '');
         if (st.error) return 'Problem: ' + st.error;
         let c = neuralCaps;
-        if (!c) return 'Not set up yet. The built-in voice reads until it is.';
+        if (!c) return 'Not set up yet.';
         if (c.cached && (c.cached.fp32 || c.cached.q8 || c.cached.fp16)) return 'Downloaded. It loads when a game starts.';
-        if (c.webgpu) return 'Not downloaded yet. The built-in voice reads until it is. This computer runs it well.';
-        if ((c.cores || 4) >= 4 && (c.deviceMemory == null || c.deviceMemory >= 4)) return 'Not downloaded yet. The built-in voice reads until it is. It should work here.';
+        if (c.webgpu) return 'This computer runs it well.';
+        if ((c.cores || 4) >= 4 && (c.deviceMemory == null || c.deviceMemory >= 4)) return 'It should work here.';
         return 'This computer is likely too slow for it. The built-in voice will sound better.';
     }
 
@@ -1554,6 +1582,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             }
             let test = sec.querySelector('.jp-neural-test');
             if (test) test.hidden = !st.loaded;
+            let here = st.loaded || st.loading || !!(neuralCaps && neuralCaps.cached && (neuralCaps.cached.fp32 || neuralCaps.cached.q8 || neuralCaps.cached.fp16));
+            showWhichRuns(sec, 'neural', 'system', here, !neuralCaps, S.voiceEngine == 'neural');
+            let whose = sec.querySelector('select[data-s="neuralVoice"]'); if (whose) whose.hidden = !here;
             // The voice list arrives from the engine after the form is built; fill it in.
             let sel = sec.querySelector('select[data-s="neuralVoice"]');
             if (sel && neuralVoiceList && sel.options.length < neuralVoiceList.length) {
@@ -1912,17 +1943,20 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             '<div class="jp-setup-grid"><div class="jp-setup-main jp-marquee">' + challengeBanner() + '<div class="jp-intro">' + setupIntro() + '</div>' +
             (played ? '<details class="jp-how-again"><summary>How to play</summary><div class="jp-how-slot">' + howToPlay() + '</div></details>' : '<div class="jp-how-slot">' + howToPlay() + '</div>') +
             quickChoices() +
-            (justInstalled && !played ? '<p class="jp-note jp-from-friend">Here from a friend\'s link? Go back to that page and press Open the game.</p>' : '') +
             '<div class="jp-setup-actions"><button class="jp-btn jp-go-on" hidden></button> <button class="jp-btn jp-start">Start the game</button> <button class="jp-btn jp-secondary jp-all-settings">Settings</button> <button class="jp-btn jp-secondary jp-scores"' + (played ? '' : ' hidden') + '>High scores</button> <button class="jp-btn jp-secondary jp-cancel" data-esc>Back to the page</button></div>' +
             '<p class="jp-note jp-mic-first" hidden></p></div>' +
-            '<div class="jp-setup-side"><div class="jp-people"><h2>Play with people</h2>' + hereBox() + '<div class="jp-online-slot"></div></div><div class="jp-kit" hidden></div></div></div>'
+            '<div class="jp-doors"><button class="jp-door jp-door-people">Play with people</button><button class="jp-door jp-door-voice" hidden>Get a better host voice</button>' + (justInstalled && !played ? '<p class="jp-note jp-from-friend">Here from a friend\'s link? Go back to that page and press Open the game.</p>' : '') + '</div>' +
+            '<div class="jp-setup-side"><div class="jp-people" tabindex="-1" hidden><button class="jp-people-close" title="Close" aria-label="Close Play with people">&times;</button><h2>Play with people</h2>' + hereBox() + '<div class="jp-online-slot"></div></div><div class="jp-kit" tabindex="-1" hidden></div></div></div>'
         );
         panel.classList.add('jp-setup-panel');
+        bindDoors(panel);
         bindQuick(panel);
         watchEngines(panel);
         let slot = panel.querySelector('.jp-online-slot');
         if (slot && onlineAvailable()) JPOnline.init().then(function() {
             if (!slot.isConnected) return;
+            if (JPOnline.signedIn && S.peopleOpen == null) { S.peopleOpen = true; saveSettings(); }
+            refreshDoors(panel);
             slot.innerHTML = accountBox();
             bindAccountBox(panel, showSetup);
             fillMatchHour(slot.querySelector('.jp-hour-slot'));
@@ -5674,6 +5708,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             let join = function() { JPOnline.joinRoom(code).then(showLobby).catch(function(e) { let p = showPanel('<h1>Could not join</h1><p>' + esc(e.message) + '</p><p><button class="jp-btn jp-cancel">Back</button></p>'); p.querySelector('.jp-cancel').onclick = function() { showSetup(); }; }); };
             JPOnline.init().then(function() { if (JPOnline.signedIn) join(); else showOnlineSignIn(showSetup, 'A friend is waiting for you in lobby ' + code + '. Pick a name and you\'re in.', 'up', join); });
         } else if (location.hash == '#jplive-online') {
+            S.peopleOpen = true; saveSettings();
             try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
             startLiveGame();
         }

@@ -55,6 +55,7 @@ const html = fs.readFileSync(path.join(__dirname, 'fixtures', 'synthetic.html'),
         JPNeural.speak = function(t) { const me = cur = { t, asked: performance.now(), wait: null, sound: 0, silent: null }; __lines.push(me); const p = speak.apply(this, arguments); p.then(() => { me.silent = Math.round(Math.max(0, performance.now() - me.asked - me.sound)); }, () => { }); return p; };
         AudioBufferSourceNode.prototype.start = function() { if (cur && this.buffer && this.buffer.sampleRate == 24000) { if (cur.wait == null) cur.wait = Math.round(performance.now() - cur.asked); cur.sound += this.buffer.duration * 1000; } return start.apply(this, arguments); };
     });
+    if (process.env.KIT) await page.evaluate(() => localStorage.setItem('jpLiveSettings', JSON.stringify({ settingsVersion: 6, kitOpen: true })));
     await page.click('#live_btn');
     if (process.env.KIT) await page.click('.jp-kit-go');
     await page.waitForTimeout(+process.env.SETUP_MS || 6000);   // someone reading the setup screen

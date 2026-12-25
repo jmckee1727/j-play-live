@@ -205,7 +205,7 @@ window.JPPlayed = (function() {
             // Someone new, on a game: that game. Anywhere else, the newest one if we've seen it, or a good first one.
             if (style == 'new' && playable) opts.unshift({ key: 'here', label: 'Play this game', href: 'showgame.php?game_id=' + here });
             else if (style == 'new' && !newest) opts.unshift({ key: 'here', label: 'Play your first game', href: 'showgame.php?game_id=' + JPPlayed.FIRST_GAME + '#jplive-play' });
-            opts.push({ key: 'online', label: 'Play online', href: 'showgame.php?game_id=' + ((nx && (nx.id || nx.after)) || (newest && newest.id) || here || 9537) + '#jplive-online', note: 'friends, or a ranked match' });
+            if (style != 'new') opts.push({ key: 'online', label: 'Play online', href: 'showgame.php?game_id=' + ((nx && (nx.id || nx.after)) || (newest && newest.id) || here || 9537) + '#jplive-online', note: 'with a friend, or find a match' });
             let order = { online: [ 'online', 'next', 'newest', 'prev' ], newest: [ 'newest', 'prev', 'next', 'online' ], 'new': [ 'here', 'newest', 'next', 'online' ], backward: [ 'prev', 'next', 'newest', 'online' ], forward: [ 'next', 'newest', 'prev', 'online' ] }[style] || [ 'next', 'online' ];
             let main = null;
             for (let k of order) { main = opts.find(function(o) { return o.key == k && o.href; }); if (main) break; }

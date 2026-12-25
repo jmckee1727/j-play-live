@@ -1,6 +1,6 @@
 // The real extension in a real Chromium: right after installing, a game opens by itself with the first screen up
 // (or the welcome page, when the archive doesn't answer, whose button leads to the same); the sample clue works; no new permission is asked for.
-//   xvfb-run -a node test/welcome_test.js   (needs a full Chromium: the headless shell loads no extensions)
+//   xvfb-run -a node test/welcome_test.js, or HEADLESS=1 node test/welcome_test.js   (needs a full Chromium: the headless shell loads no extensions)
 const { chromium } = require('playwright');
 const fs = require('fs'), os = require('os'), path = require('path');
 const EXT = path.resolve(__dirname, '..');
@@ -14,10 +14,10 @@ let bad = 0; const ok = (n, c, i) => { if (!c) bad++; console.log((c ? 'PASS ' :
     for (const f of list) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.copyFileSync(path.join(EXT, f), path.join(dir, f)); }
     require('child_process').execFileSync(process.execPath, [ path.join(__dirname, 'make_fixture.js') ]);
     const html = fs.readFileSync(path.join(__dirname, 'fixtures', 'synthetic.html'), 'utf8');
-    const ctx = await chromium.launchPersistentContext(path.join(os.tmpdir(), 'jpl-prof-' + Date.now()), { headless: false, executablePath: process.env.PW_CHROME || undefined, args: [ '--no-sandbox', '--disable-extensions-except=' + dir, '--load-extension=' + dir ], viewport: { width: 1280, height: 800 } });
+    const ctx = await chromium.launchPersistentContext(path.join(os.tmpdir(), 'jpl-prof-' + Date.now()), { headless: !!process.env.HEADLESS, channel: process.env.HEADLESS && !process.env.PW_CHROME ? 'chromium' : undefined, executablePath: process.env.PW_CHROME || undefined, args: [ '--no-sandbox', '--disable-extensions-except=' + dir, '--load-extension=' + dir ], viewport: { width: 1280, height: 800 } });
     await ctx.route('https://j-archive.com/**', r => r.fulfill({ contentType: 'text/html', body: html }));
     const find = async re => { for (let i = 0; i < 60; i++) { const p = ctx.pages().find(p => re.test(p.url())); if (p) return p; await new Promise(r => setTimeout(r, 250)); } return null; };
-    const own = await find(/welcome\.html$|showgame\.php\?game_id=9537/); ok('a tab opens by itself after installing', !!own); 
+    const own = await find(/welcome\.html$|showgame\.php\?game_id=9537/); ok('a tab opens by itself after installing', !!own); console.log('     it opened ' + (own ? own.url() : 'nothing')); 
     // Whether the archive can be reached from here is chance, so both answers are played out, and the addresses opened here.
     const first = there => ctx.serviceWorkers()[0].evaluate(async t => { const f = self.fetch, c = chrome.tabs.create; let url; self.fetch = async () => { if (!t) throw new Error('offline'); return new Response('x'); }; chrome.tabs.create = async o => { url = o.url; }; try { await openFirstGame(); } finally { self.fetch = f; chrome.tabs.create = c; } return url; }, there);
     const url = await first(true); ok('it is the first game', /game_id=9537#jplive-first$/.test(url), url);

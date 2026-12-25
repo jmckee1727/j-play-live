@@ -7,6 +7,12 @@
 //   host-cut      the host's Wi-Fi goes off for 15 s         host-hole    the host's connection goes dead for 15 s
 //   host-gone     the host never comes back: the others are told, and nothing is scored
 //   two           two players only
+//   back-reload   a guest reloads in the middle of a clue and gets back in      back-two     the same, two players
+//   back-close    a guest's tab closes and opens again 6 s later                back-twice   two reloads
+//   back-picker   a guest reloads with the board waiting for their pick         back-buzz    after ringing in, before answering
+//   back-dd       at their Daily Double's wager                                 back-round   between the two rounds
+//   back-final    just before the last round: plays it                          back-late    in the last round: sees how it ends
+//   back-tabs     a second tab waits until the first is closed                  back-host    the host reloads: told, not let in
 //   three         three strangers meet in the ranked queue
 // and with stack.js started with PROPOSED=1:
 //   match         two strangers meet in the unrated queue
@@ -62,6 +68,7 @@ function bot(seed) {
     const q = s => document.querySelector(s), key = k => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k == ' ' ? 'Space' : k, bubbles: true }));
     let lit = false, wag = null, ans = false; window.__clues = [ ];
     setInterval(() => {
+        if (window.__still) return;
         const cell = q('.jp-cell.jp-pickable'); if (cell) cell.click();
         const l = !!q('.jp-clue.jp-lit'); if (l && !lit && rand() < 0.7) setTimeout(() => key(' '), 40 + rand() * 300); lit = l;
         const w = q('.jp-wager'); if (w && w !== wag) { wag = w; w.value = Math.max(+w.min || 0, Math.min(+w.max || 0, 400)); w.dispatchEvent(new Event('input', { bubbles: true })); q('.jp-ok').click(); }
@@ -69,7 +76,7 @@ function bot(seed) {
         const n = Object.keys(jpLiveDebug.state.played || { }).length; if (!__clues.length || __clues[__clues.length - 1].n != n) __clues.push({ n, t: Date.now() });
     }, 60);
 }
-const state = p => p.page.evaluate(() => ({ h1: (document.querySelector('.jp-panel h1') || { }).textContent || '', text: (document.querySelector('.jp-panel') || { }).textContent || '', hint: (document.querySelector('.jp-hint') || { }).textContent, away: !!document.querySelector('.jp-away-note'), done: !!document.querySelector('.jp-again'), lost: /Connection lost/.test((document.querySelector('.jp-panel h1') || { }).textContent || ''), scores: jpLiveDebug.state.scores, played: Object.keys(jpLiveDebug.state.played || { }).length, room: jpLiveDebug.state.online && jpLiveDebug.state.online.room.id }));
+const state = p => p.page.evaluate(() => ({ h1: (document.querySelector('.jp-panel h1') || { }).textContent || '', text: (document.querySelector('.jp-panel') || { }).textContent || '', hint: (document.querySelector('.jp-hint') || { }).textContent, away: !!document.querySelector('.jp-away-note'), done: !!document.querySelector('.jp-again'), lost: /Connection lost/.test((document.querySelector('.jp-panel h1') || { }).textContent || ''), round: jpLiveDebug.state.round, scores: jpLiveDebug.state.scores, played: Object.keys(jpLiveDebug.state.played || { }).length, room: jpLiveDebug.state.online && jpLiveDebug.state.online.room.id }));
 
 async function scenario(browser, name, who) {
     const log = [ ], check = (n, ok, info) => { log.push((ok ? 'PASS ' : 'FAIL ') + name + ': ' + n + (info != null ? ' — ' + String(info).slice(0, 260) : '')); if (!ok) fails++; };
@@ -164,11 +171,39 @@ async function scenario(browser, name, who) {
                 await setNet(victim.name, 'up'); for (const p of ps) await p.ctx.close(); return log;
             }
         }
+        const back = /^back-(.+)$/.exec(name);
+        if (back) {
+            const kind = back[1], g = kind == 'host' ? host : ps[1], others = ps.filter(p => p !== g);
+            const when = { reload: 'n >= 3 && s.phase == "clue"', two: 'n >= 3 && s.phase == "clue"', twice: 'n >= 2 && s.phase == "clue"', close: 'n >= 3', tabs: 'n >= 3', host: 'n >= 2', picker: 'n >= 2 && !!document.querySelector(".jp-cell.jp-pickable")', buzz: '!!document.querySelector(".jp-answer.jp-show .jp-input")', dd: '!!document.querySelector(".jp-wager") && s.round != "FJ"', round: 'n == 6 && s.phase == "other"', final: 'n == 12', late: 's.round == "FJ" && !!document.querySelector(".jp-wager")' }[kind];
+            if (/picker|buzz|dd|late/.test(kind)) await g.page.evaluate(() => { window.__still = true; });     // at that moment this one just sits there
+            await g.page.waitForFunction('(() => { const s = jpLiveDebug.state, n = Object.keys(s.played).length; return ' + when + '; })()', null, { timeout: 100000, polling: 30 });
+            if (kind == 'late') await wait(1500);
+            const before = await state(g), t1 = Date.now();
+            const reopen = async page => { page.on('dialog', d => d.accept().catch(() => { })); g.page = page; };
+            if (kind == 'close') { await g.page.close(); await wait(6000); await reopen(await g.ctx.newPage()); await g.page.goto('https://j-archive.com/showgame.php?game_id=9537'); }
+            else if (kind == 'tabs') { const old = g.page; await reopen(await g.ctx.newPage()); await g.page.goto('https://j-archive.com/showgame.php?game_id=9537'); await g.page.click('.jp-get-back', { timeout: 15000 }); await wait(4000); check('a second tab waits', /another tab/.test((await state(g)).text), (await state(g)).text); await old.close(); }
+            else { await reopen(g.page); await g.page.reload(); }
+            if (kind == 'host') {
+                await wait(1000); check('the host is not offered a way back', !(await g.page.$('.jp-get-back')));
+                const e = Date.now() + 60000; let st; do { await wait(500); st = await Promise.all(others.map(state)); } while (Date.now() < e && !st.every(s => s.lost));
+                check('the others are told, as before', st.every(s => s.lost), st.map(s => s.h1).join(' / ')); for (const p of ps) await p.ctx.close(); return log;
+            }
+            const enter = async () => { if (kind != 'tabs') await g.page.click('.jp-get-back', { timeout: 15000 }); await g.page.evaluate(() => { window.__in = 0; const t = setInterval(() => { if (jpLiveDebug.state.round) { window.__in = Date.now(); clearInterval(t); } }, 20); }); await g.page.waitForFunction(() => jpLiveDebug.state.round, null, { timeout: 60000 }); await g.page.evaluate(bot, 31337); };
+            await enter();
+            if (kind == 'twice') { await g.page.waitForFunction(() => Object.keys(jpLiveDebug.state.played).length >= 6 && jpLiveDebug.state.phase == 'clue', null, { timeout: 60000 }); await g.page.reload(); await enter(); }
+            const now = await state(g);
+            check('back in the game', !!now.round || now.played > 0, before.played + ' clues before, ' + now.played + ' now, ' + ((Date.now() - t1) / 1000).toFixed(1) + ' s');
+        }
         const end = Date.now() + 150000; let st;
         while (Date.now() < end) { st = await Promise.all(ps.map(state)); if (st.every(s => s.done || s.lost)) break; await wait(500); }
         check('everyone reaches the final screen', st.every(s => s.done && !s.lost), st.map(s => s.h1 + ' ' + s.played + ' "' + (s.done ? '' : s.hint) + '"').join(' / '));
         check('all agree on the money', st.every(s => JSON.stringify(s.scores) == JSON.stringify(st[0].scores)), st.map(s => JSON.stringify(s.scores)).join(' vs '));
         check('every clue was played', st.every(s => s.played == 12), st.map(s => s.played).join(','));
+        if (back) {
+            const rec = await Promise.all(ps.map(p => p.page.evaluate(() => { const s = jpLiveDebug.state; return JSON.stringify([ s.results.filter(r => r.kind != 'fj').map(r => [ r.num, r.who, r.kind, r.outcome, r.amount, r.value, r.category, r.said ]), s.trajectory.filter(t => t.num).map(t => [ t.num, t.label, t.scores ]), s.humans.map(h => [ h, jpLiveDebug.coryatScore(h), (s.hstats[h] || { }).buzzWins || 0 ]) ]); })));
+            check('and on every clue so far, who and how much', rec.every(r => r == rec[0]), rec.every(r => r == rec[0]) ? '' : rec.map(r => r.length).join() + ' ' + (() => { let i = 0; const o = rec.find(r => r != rec[0]); while (rec[0][i] == o[i]) i++; return rec[0].slice(Math.max(0, i - 60), i + 60) + ' <> ' + o.slice(Math.max(0, i - 60), i + 60); })());
+            check('nothing is left to come back to', !(await ps[1].page.evaluate(() => localStorage.getItem('jpLiveRoom'))));
+        }
         if (st[0].room) check('the service has the result', await sql(`select status || ' ' || (select count(*) from results where room_id = r.id) from rooms r where id='${st[0].room}'`) == 'done ' + ps.length);
         const gaps = await Promise.all(ps.map(p => p.page.evaluate(() => { let m = 0; for (let i = 1; i < __clues.length; i++) m = Math.max(m, __clues[i].t - __clues[i - 1].t); return m; })));
         log.push('     ' + name + ': longest time between two clues ' + (Math.max(...gaps) / 1000).toFixed(1) + ' s; whole game ' + Math.round((Date.now() - t0) / 1000) + ' s');
@@ -183,7 +218,7 @@ async function scenario(browser, name, who) {
     // The unrated queue is one line for everyone, so its scenarios take turns; the rest run beside them.
     let next = 0, last = Promise.resolve();
     const logs = await Promise.all(want.map(s => {
-        const n = /^(two|match|busy|decline|ghost|saved)$/.test(s) ? 2 : 3, who = NAMES.slice(next, next + n); next += n;
+        const n = /^(two|back-two|match|busy|decline|ghost|saved)$/.test(s) ? 2 : 3, who = NAMES.slice(next, next + n); next += n;
         if (who.length < n) throw new Error('twelve players are not enough for ' + want.join(' '));
         if (!/^(match|busy|decline|ghost)$/.test(s)) return scenario(browser, s, who);
         return last = last.then(() => scenario(browser, s, who));

@@ -220,12 +220,17 @@ window.JPOnline = (function() {
     // is called meanwhile. Once in, the channel is kept up: supabase-js rejoins after a dropped
     // socket by itself, and a channel the service closed (which it never reopens) or can't get
     // back within a few seconds is replaced here.
-    //   opts: { onRetry(n, why), tryMs, retryMs, deadlineMs }
+    //   opts: { onRetry(n, why), tryMs, retryMs, deadlineMs, quiet }
+    //   quiet: coming back to a game that is going on. This page listens and may speak, but isn't shown as
+    //   present until arrive(), so nobody waits for a player whose page isn't ready yet.
     function connect(id, host, onPresence, opts) {
         disconnect();
         opts = Object.assign({ tryMs: 12000, retryMs: 1500, deadlineMs: 180000, onRetry: null }, opts || { });
         roomId = id; hostId = host; presenceCb = onPresence || null; inbox = [ ]; present = { }; offset = 0; rtt = null;
-        sentN = 0; sentLog = [ ]; lastFrom = { }; seenIds = { }; joins = 0;
+        shown = !opts.quiet; sentLog = [ ]; lastFrom = { }; seenIds = { }; joins = 0;
+        // The others drop a number they have already had from this player, and after a reload this page no
+        // longer knows how far it got: it goes on from the clock, which is always further.
+        sentN = opts.quiet ? Date.now() : 0;
         let mine = conn, t0 = Date.now(), left = new Promise(function(r) { stopTrying = r; });
         return (async function() {
             for (let n = 1; ; n++) {
@@ -264,7 +269,7 @@ window.JPOnline = (function() {
                 if (status == 'SUBSCRIBED') {
                     clearTimeout(watchdog); watchdog = null;
                     joined = true; line(false);
-                    ch.track({ user_id: user.id, name: profile ? profile.name : '?', at: Date.now() });
+                    if (shown) track(ch);
                     if (++joins > 1) {
                         mlog('rejoined; asking for what was missed');
                         send('replay', { since: Object.assign({ }, lastFrom) });
@@ -280,6 +285,12 @@ window.JPOnline = (function() {
             });
         });
     }
+    // What the others see of this player. `rejoin` says that this version, as a host, can bring a player back
+    // into the game; older versions don't say it.
+    let shown = true;
+    function track(ch) { ch.track({ user_id: user.id, name: profile ? profile.name : '?', at: Date.now(), rejoin: 1 }); }
+    function arrive() { shown = true; if (channel) track(channel); }
+
     // Tells the game when this player's own line goes down in the middle of it, and when it's back.
     let lineCb = null;
     function line(down) { if (lineCb) { try { lineCb(down); } catch (e) { mlog('line: ' + e.message); } } }
@@ -317,7 +328,7 @@ window.JPOnline = (function() {
     }
     // What another player's computer may tell this one: each message has its own fields, and each
     // field its own kind. Numbers become numbers, text becomes short text, and anything else is left out.
-    const HOST_ONLY = [ 'lights', 'buzzwin', 'scores', 'finished', 'interlude', 'interlude_end', 'startclue', 'verdict', 'paused', 'resumed', 'countdown', 'start', 'abort', 'pong' ];
+    const HOST_ONLY = [ 'lights', 'buzzwin', 'scores', 'finished', 'interlude', 'interlude_end', 'startclue', 'verdict', 'paused', 'resumed', 'countdown', 'start', 'abort', 'pong', 'state' ];
     function num(v) { v = typeof v == 'number' ? v : typeof v == 'string' && v.trim() !== '' ? +v : NaN; return isFinite(v) ? v : undefined; }
     function yesNo(v) { return v === true ? true : v === false ? false : undefined; }
     function text(max) { return function(v) { return typeof v == 'string' ? v.slice(0, max) : typeof v == 'number' && isFinite(v) ? String(v) : undefined; }; }
@@ -340,6 +351,11 @@ window.JPOnline = (function() {
         call: { kind: NAME, vid: NAME, who: NAME, want: NAME, said: LINE, correct: LINE, label: LINE },
         interlude: { id: num, kind: NAME, vid: NAME, who: NAME, want: NAME, said: LINE, correct: LINE, label: LINE, caller: NAME, seconds: num },
         interlude_end: { id: num, control: NAME, scores: SCORES, seq: num },
+        // Someone back after closing the tab asks for the game, and the host answers between two clues (live.js, sendState).
+        rejoin: { },
+        state: { to: NAME, stage: NAME, round: NAME, control: NAME, scores: SCORES, played: listOf(num, 61), last: num, sseq: num, cseq: num, iseq: num, names: listOf(NAME, 12),
+            recs: listOf(shape({ id: num, k: NAME, n: num, w: NAME, a: num, o: NAME, s: text(80) }), 200), crecs: listOf(shape({ w: NAME, n: num, y: yesNo, d: yesNo }), 200),
+            traj: listOf(listOf(num, 13), 61), hs: mapOf(shape({ b: num, s: num }), 12), voted: listOf(NAME, 200) },
         ballot: { vid: NAME, yes: yesNo }, verdict: VERDICT, paused: { id: num, by: NAME }, resumed: { id: num }, resume: { id: num },
         countdown: { left: num }, start: { at: num }, abort: { reason: LINE },
     };
@@ -416,6 +432,8 @@ window.JPOnline = (function() {
         pr.cancel = function() { if (done) return; done = true; if (t) clearTimeout(t); offs.forEach(function(f) { f(); }); res(null); };
         return pr;
     }
+    // Everything a player sent before their message number n is dealt with (it's all in the state they sent).
+    function dealtWith(from, n) { for (let p of inbox) if (p.from == from && p.n < n) p.used = true; }
     // Everything unconsumed of a type (e.g. all the wagers that have come in).
     function drain(type, pred) { let out = [ ]; for (let p of inbox) if (!p.used && p.t == type && (!pred || pred(p))) { p.used = true; out.push(p); } return out; }
     function isPresent(userId) { return !!present[userId]; }
@@ -446,7 +464,7 @@ window.JPOnline = (function() {
         savedHome: savedHome, findSaved: findSaved, getSaved: getSaved, offerGame: offerGame, finishSaved: finishSaved, withdrawGames: withdrawGames,
         onlineNow: onlineNow, matchHour: matchHour, setMatchHour: setMatchHour, matchHourGoogle: matchHourGoogle, matchHourIcs: matchHourIcs,
         enqueue: enqueue, matchMe: matchMe, dequeue: dequeue, dequeueNow: dequeueNow, reroll: reroll, noteMaxGame: noteMaxGame,
-        connect: connect, warmup: warmup, disconnect: disconnect, send: send, onLine: onLine, cleanMessage: clean, on: on, waitFor: waitFor, waitForAny: waitForAny, drain: drain, get log() { return log; }, isPresent: isPresent, presence: presence, syncClock: syncClock, hostNow: hostNow, onReconnect: onReconnect, get rtt() { return rtt; },
+        connect: connect, warmup: warmup, disconnect: disconnect, send: send, onLine: onLine, cleanMessage: clean, arrive: arrive, dealtWith: dealtWith, on: on, waitFor: waitFor, waitForAny: waitForAny, drain: drain, get log() { return log; }, isPresent: isPresent, presence: presence, syncClock: syncClock, hostNow: hostNow, onReconnect: onReconnect, get rtt() { return rtt; },
         get roomId() { return roomId; }, get hostId() { return hostId; }, log: log,
     };
 })();

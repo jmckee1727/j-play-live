@@ -2020,7 +2020,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         showAnswerStrip(false);
         let played = loadScores().length > 0;
         let panel = showPanel(
-            '<div class="jp-setup-grid"><div class="jp-setup-main jp-marquee">' + challengeBanner() + '<div class="jp-intro">' + setupIntro() + '</div>' +
+            '<div class="jp-setup-grid"><div class="jp-setup-main jp-marquee">' + backInBanner() + challengeBanner() + '<div class="jp-intro">' + setupIntro() + '</div>' +
             (played ? '<details class="jp-how-again"><summary>How to play</summary><div class="jp-how-slot">' + howToPlay() + '</div></details>' : '<div class="jp-how-slot">' + howToPlay() + '</div>') +
             quickChoices() +
             '<div class="jp-setup-actions"><button class="jp-btn jp-go-on" hidden></button> <button class="jp-btn jp-start">Start the game</button> <button class="jp-btn jp-secondary jp-all-settings">Settings</button> <button class="jp-btn jp-secondary jp-scores"' + (played ? '' : ' hidden') + '>High scores</button> <button class="jp-btn jp-secondary jp-cancel" data-esc>Back to the page</button></div>' +
@@ -2052,6 +2052,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                           (nextGameLink() ? 'The <a href="' + esc(nextGameLink().href.replace(/#.*$/, '')) + '#jplive-next" class="jp-link">next game</a> is a click away.' : '');
             panel.querySelector('.jp-intro').insertAdjacentElement('afterend', p);
         });
+        let back = panel.querySelector('.jp-get-back');
+        if (back) back.onclick = getBackIn;
         panel.querySelector('.jp-start').onclick = function() { startGame(); };
         panel.querySelector('.jp-go-on').onclick = function() { continueGame(); };
         panel.querySelector('.jp-all-settings').onclick = function() { showPauseMenu(true); };
@@ -2232,6 +2234,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         runToken++;
         if (waiter) stopWaiting();
         if (online()) {
+            if (G.round && !G.online.dead) forgetRoom();
             if (!G.recorded && !G.online.dead) { try { if (G.round) JPOnline.send('left', { }); if (hostHere()) JPOnline.abandonRoom(G.online.room.id); } catch (e) { } }
             playerNote('');
             if (typeof JPOnline !== 'undefined') JPOnline.disconnect();
@@ -2466,7 +2469,19 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         return true;
     }
 
-    // from: an unfinished game to go on with.
+    async function voicesReady(tok) {
+        // If the studio voice is chosen and still loading, give it a moment (it's usually seconds).
+        let earLoading = function() { return !kitDownloading && earAvailableHere() && S.earEngine != 'chrome' && JPEar.state.loading; };
+        if ((!kitDownloading && S.voiceEngine == 'neural' && neuralAvailableHere() && JPNeural.state.loading) || earLoading()) {
+            showPanel('<h1>One moment</h1><p>Preparing the studio ' + (earLoading() ? 'ear' : 'voice') + '…</p><p class="jp-note">Click or press <span class="jp-key">' + buzzKeyName() + '</span> to start without it (Chrome\'s recognizer and the system voice fill in).</p>').classList.add('jp-clickthrough');
+            let skip = false;
+            handlers.cont = function() { skip = true; };
+            for (let i = 0; i < 900 && ((neuralAvailableHere() && JPNeural.state.loading) || earLoading()) && !skip; i++) { await sleep(100, tok); if (!alive(tok)) return; }
+            handlers.cont = null;
+        }
+    }
+
+    // from: an unfinished game to go on with, or an online one this player comes back to (stateOf).
     async function startGame(from) {
         runToken++;
         let tok = runToken;
@@ -2478,15 +2493,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         G.humans = online() ? G.online.names : humanNames();
         G.ghost = online() ? null : ghostForGame(); G.late = { }; G.savedDone = false;
         if (G.ghost) setupVoices();
-        // If the studio voice is chosen and still loading, give it a moment (it's usually seconds).
-        let earLoading = function() { return !kitDownloading && earAvailableHere() && S.earEngine != 'chrome' && JPEar.state.loading; };
-        if ((!kitDownloading && S.voiceEngine == 'neural' && neuralAvailableHere() && JPNeural.state.loading) || earLoading()) {
-            showPanel('<h1>One moment</h1><p>Preparing the studio ' + (earLoading() ? 'ear' : 'voice') + '…</p><p class="jp-note">Click or press <span class="jp-key">' + buzzKeyName() + '</span> to start without it (Chrome\'s recognizer and the system voice fill in).</p>').classList.add('jp-clickthrough');
-            let skip = false;
-            handlers.cont = function() { skip = true; };
-            for (let i = 0; i < 900 && ((neuralAvailableHere() && JPNeural.state.loading) || earLoading()) && !skip; i++) { await sleep(100, tok); if (!alive(tok)) return; }
-            handlers.cont = null;
-        }
+        if (!(from && from.online)) { await voicesReady(tok); if (!alive(tok)) return; }
         G.scores = { };
         for (let n of allPlayers()) G.scores[n] = 0;
         G.played = { };
@@ -2508,6 +2515,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (from) {
             G.champ = from.champ; G.control = from.control;
             for (let k of [ 'scores', 'played', 'results', 'stats', 'cresults', 'trajectory', 'hstats' ]) if (from[k]) G[k] = clone(from[k]);
+            if (from.online) Object.assign(G.online, from.online);
         }
         renderPodiums();
         G.round = from ? from.round : 'J';
@@ -2515,6 +2523,15 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (waiter && U.stage.querySelector('.jp-queue-ways')) U.stage.innerHTML = '';
         waitChip();                                       // still in line for a match, if you were
         applyMicHold();                                   // "on for the whole game": open now, close at the end
+        noteRoom();
+        if (from && from.wait) {                          // back too late to play the last round: see how it ends
+            G.phase = 'other';
+            setHeader('Final Jeopardy!', '', '');
+            showPanel('<h1>The last round is on</h1><p>It started while you were away, so you\'ll see how it ends. A wager or an answer you had already sent still counts.</p>');
+            await finishOnline(tok, 600000);
+            if (alive(tok)) showFinalStandings();
+            return;
+        }
         if (from) { stage(h('div')); await runGame(tok, from.round, true); return; }
         if (S.intro !== false && !online()) { await introduceContestants(tok); if (!alive(tok)) return; }
         await runGame(tok, 'J', false);
@@ -2766,6 +2783,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             if (!alive(tok)) return;
             recordTrajectory(num);
             keepUnfinished();
+            noteRoom();
             if (hostHere()) sendScores(num);
         }
 
@@ -3730,6 +3748,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let fj = fjInfo();
         G.round = 'FJ';
         G.phase = 'other';
+        if (hostHere()) { G.online.between = true; answerRejoins(); }
         noPicker();
         if (usingNeural()) {
             JPNeural.clearPrefetch();
@@ -3774,8 +3793,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let hWager = { }, hAnswer = { };
         if (online()) {
             let me = G.online.me;
+            G.online.between = false;                      // whoever comes back from here on sees how it ends
             if (hIn.indexOf(me) >= 0) {
-                hWager[me] = await promptWager(0, G.scores[me], 'Final Jeopardy!', fj.category.name, 'You have <b>' + money(G.scores[me]) + '</b>. How much will you wager?', { limit: 65000, otherwise: 0 });
+                hWager[me] = await promptWager(0, G.scores[me], 'Final Jeopardy!', fj.category.name, 'You have <b>' + money(G.scores[me]) + '</b>. How much will you wager?', { limit: G.online.lateToFinal ? 50000 : 65000, otherwise: 0 });
                 if (!alive(tok)) return;
                 JPOnline.send('fjwager', { amount: hWager[me] });
                 podiumLine(me, 'wager locked in');
@@ -4123,9 +4143,13 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         // A guest whose own line went doesn't end the room: the others may still be playing in it.
         if (!G.recorded && (!own || hostHere())) { try { JPOnline.abandonRoom(G.online.room.id).catch(function() { }); } catch (e) { } }
         clearTimer(); showAnswerStrip(false);
+        let wayBack = own && !hostHere() && !G.recorded && keptRoom();
+        if (!wayBack) forgetRoom();
         let panel = showPanel('<h1>' + esc(title || 'Connection lost') + '</h1><p>' + esc(why || 'The host of this game dropped off (or the connection did), so the game is over. Nothing is scored.') + '</p>' +
-            '<p><button class="jp-btn jp-online-again">Play online again</button> <button class="jp-btn jp-secondary jp-cancel">Back to the page</button></p>');
-        panel.querySelector('.jp-online-again').onclick = function() { JPOnline.disconnect(); G.online = null; loadSettings(); G.humans = humanNames(); G.scores = { }; for (let n of allPlayers()) G.scores[n] = 0; renderPodiums(); showSetup(); };
+            '<p>' + (wayBack ? '<button class="jp-btn jp-get-back">Get back in</button> ' : '') + '<button class="jp-btn' + (wayBack ? ' jp-secondary' : '') + ' jp-online-again">Play online again</button> <button class="jp-btn jp-secondary jp-cancel">Back to the page</button></p>');
+        if (wayBack) panel.querySelector('.jp-get-back').onclick = getBackIn;
+        panel.querySelector('.jp-online-again').onclick = function() {
+            leaveOnline(); showSetup(); };
         panel.querySelector('.jp-cancel').onclick = function() { quitLive(); };
         setHint('');
     }
@@ -4326,7 +4350,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     // vote still open settles first (and there's a moment to call one on Final
     // Jeopardy!); the final word carries the host's standings and verdicts, so
     // nobody's record is missing a reversal.
-    async function finishOnline(tok) {
+    async function finishOnline(tok, waitMs) {
         JPOnline.send('fjdone', { });
         if (hostHere()) {
             // The reveal runs at each player's own voice's pace: wait until everyone is through it,
@@ -4344,7 +4368,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             if (voteCallable(true).length) { await hostInterlude({ kind: 'lastcall', seconds: 8 }, tok); if (!alive(tok)) return; }
         } else {
             // Interludes the host runs now (the last call, votes) play out here too, until the final word.
-            let r = null, deadline = Date.now() + 240000;
+            let r = null, deadline = Date.now() + (waitMs || 240000);
             while (!r && alive(tok)) {
                 r = await followInterludes(tok, [ 'finished' ], Math.max(1000, deadline - Date.now()));
                 if (r && r.t == 'interlude_done') { r = null; setHint('Waiting for the final word…'); }
@@ -4363,6 +4387,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (hostHere()) {
             setHint('Reporting the game…');
             try { deltas = await JPOnline.finishRoom(G.online.room.id, results); } catch (e) { deltas = { error: e.message }; }
+            G.online.reported = true;
             JPOnline.send('finished', { deltas: deltas, scores: G.scores, verdicts: Object.values(votes()).filter(function(v) { return v.verdict; }).map(function(v) { return { vid: v.vid, outcome: v.verdict, yes: v.yes, no: v.no, of: v.of, want: v.want }; }) });
         } else {
             let ev = G.online.finishedMsg;
@@ -4501,6 +4526,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     // Final Jeopardy! window; votes called during it run inside it). Returns when done.
     async function hostInterlude(call, tok) {
         let id = ++G.online.interludeSeq;
+        G.online.between = false;
         if (call.kind == 'vote') {
             if (votes()[call.vid]) return;
             let rec = voteRec(call.vid);
@@ -4560,6 +4586,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         while (alive(tok)) {
             while (hostCallsPending() && alive(tok)) { let c = nextHostCall(); await hostInterlude(c, tok); }
             if (!alive(tok)) return null;
+            G.online.between = true;
+            answerRejoins();
             let controller = G.control, num = null;
             if (remaining.length == 1) num = remaining[0];
             if (num == null && isHuman(controller) && !isMe(controller)) {
@@ -4599,6 +4627,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             } else { renderBoard(round, false); let cell = boardCell(num); if (cell) cell.classList.add('jp-picking'); }
             // A call that landed while the pick was being made runs first; if control moved, the pick starts over.
             if (hostCallsPending()) { let before = G.control; while (hostCallsPending() && alive(tok)) { let c = nextHostCall(); await hostInterlude(c, tok); } if (!alive(tok)) return null; if (G.control != before && remaining.length > 1) continue; }
+            G.online.between = false;
             JPOnline.send('startclue', { num: num, round: round, control: G.control, seq: ++G.online.clueSeq });
             let cell = boardCell(num); if (cell) cell.classList.add('jp-picking');
             return num;
@@ -4769,7 +4798,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             JPOnline.on('resumed', function(p) { if (p.from == G.online.hostId && G.online.resumeWaiter) G.online.resumeWaiter(p.id); }),
             JPOnline.on('resume', function(p) { if (hostHere() && G.online.resumeWaiter) G.online.resumeWaiter(p.id); }),
         ];
-        if (hostHere()) offs.push(hostCallListener());
+        if (hostHere()) offs.push(hostCallListener(), rejoinListener());
         return function() { offs.forEach(function(f) { f(); }); };
     }
     // The vote, on everyone's screen, until the host's verdict (shown for a moment).
@@ -4844,6 +4873,163 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         setHint('');
     }
 
+    // ---- coming back to a game after closing or reloading the tab ----------------------
+    // The game goes on without a player whose page is gone, and nothing of it is left on their new page.
+    // So they ask the host (`rejoin`), who answers between two clues with the whole game as it stands
+    // (`state`), and they play from the next clue. Until then their page isn't shown as present, so nobody
+    // waits for it. A host with a version that can't do this doesn't say `rejoin` in its presence, and
+    // is left alone. The host's own game can't be brought back this way: it runs in the host's tab.
+    const ROOM_KEY = 'jpLiveRoom', ROOM_KEEP_MS = 1800000;
+    function noteRoom() {
+        if (!online() || !G.round || G.recorded || G.online.dead || hostHere()) return;
+        try { localStorage.setItem(ROOM_KEY, JSON.stringify({ room: G.online.room.id, game: +gameId(), t: Date.now(), names: G.online.names.filter(function(n) { return n != G.online.me; }), lockouts: G.stats.lockouts })); } catch (e) { }
+    }
+    function forgetRoom() { try { localStorage.removeItem(ROOM_KEY); } catch (e) { } }
+    function keptRoom() {
+        let k = null;
+        try { k = JSON.parse(localStorage.getItem(ROOM_KEY) || 'null'); } catch (e) { }
+        return k && /^[0-9a-f-]{36}$/.test(k.room) && +k.game > 0 && Date.now() - k.t < ROOM_KEEP_MS ? k : null;
+    }
+    function keptHere() { let k = keptRoom(); return !!k && k.game == +gameId() && onlineAvailable(); }
+    function keptNames(k) { return joinNatural((Array.isArray(k.names) ? k.names : [ ]).slice(0, 2).map(function(n) { return '<b>' + esc(String(n).slice(0, 40)) + '</b>'; })) || 'someone'; }
+    function backInBanner() {
+        let k = keptRoom();
+        return k && onlineAvailable() ? '<div class="jp-challenge">You were in an online game with ' + keptNames(k) + '. <button class="jp-btn jp-small jp-get-back">Get back in</button></div>' : '';
+    }
+    function getBackIn() {
+        let k = keptRoom();
+        if (!k) { leaveOnline(); showSetup(); return; }
+        if (k.game == +gameId()) comeBack(k); else goToRoom(k.game, k.room);
+    }
+    // Out of the room, back to the settings and players of this computer.
+    function leaveOnline() {
+        if (online() && G.online.unsub) G.online.unsub();
+        JPOnline.disconnect(); G.online = null; loadSettings(); G.humans = humanNames(); G.scores = { };
+        for (let n of allPlayers()) G.scores[n] = 0;
+        renderPodiums();
+    }
+    // The page opened again. One click first: Chrome lets a new page make sound only after one.
+    function showBackIn(k) {
+        runToken++;
+        setHeader('', gameTitle(), '');
+        let panel = showPanel('<h1>Your online game</h1><p>You were playing with ' + keptNames(k) + '. If they\'re still at it, you come in at the next clue, with your money.</p>' +
+            '<p><button class="jp-btn jp-get-back">Get back in</button> <button class="jp-btn jp-secondary jp-cancel">Not now</button></p>');
+        panel.querySelector('.jp-get-back').onclick = function() { comeBack(k); };
+        panel.querySelector('.jp-cancel').onclick = function() { showSetup(); };
+        panel.querySelector('.jp-get-back').focus({ preventScroll: true });
+        setHint('');
+    }
+    async function comeBack(k) {
+        let tok = ++runToken;
+        JPOnline.disconnect(); G.online = null; G.round = ''; G.recorded = null;
+        setHeader('', gameTitle(), '');
+        let panel = showPanel('<h1>Getting back in</h1><p class="jp-online-status" role="status">Looking for your game…</p><p><button class="jp-btn jp-secondary jp-cancel">Not now</button></p>');
+        let say = function(t) { panel.querySelector('.jp-online-status').innerHTML = t; };
+        let out = function() { runToken++; leaveOnline(); showSetup(); };
+        panel.querySelector('.jp-cancel').onclick = out;
+        setHint('');
+        // It can't be done: say why. again: it may work in a moment; otherwise the game is over for this player.
+        let stop = function(why, again) {
+            runToken++; leaveOnline(); if (!again) forgetRoom();
+            let p = showPanel('<h1>' + (again ? 'Not in yet' : 'That game is over for you') + '</h1><p>' + why + '</p><p>' + (again ? '<button class="jp-btn jp-get-back">Try again</button> ' : '') + '<button class="jp-btn jp-secondary jp-cancel">Back</button></p>');
+            if (again) p.querySelector('.jp-get-back').onclick = function() { comeBack(k); };
+            p.querySelector('.jp-cancel').onclick = function() { showSetup(); };
+        };
+        await JPOnline.init();
+        if (!alive(tok)) return;
+        if (!JPOnline.signedIn) { showOnlineSignIn(function() { comeBack(k); }, 'Sign in to get back into your game.'); return; }
+        let st = null, failed = false;
+        try { st = await JPOnline.roomState(k.room); } catch (e) { failed = true; }
+        if (!alive(tok)) return;
+        if (failed) { stop('The online service didn\'t answer.', true); return; }
+        if (!st || !st.room || st.room.status != 'playing') { stop('It has finished, or it was called off.'); return; }
+        if (st.room.host == JPOnline.user.id) { stop('It ran in the tab you closed, so it ended there. Nothing is scored.'); return; }
+        setUpRoom(st);
+        let o = G.online, host = '<b>' + esc(onlineNameOf(o.hostId) || 'The host') + '</b>';
+        let until = async function(ok, ms) { let end = Date.now() + ms; while (alive(tok) && !ok() && Date.now() < end) await new Promise(function(r) { setTimeout(r, 250); }); return alive(tok) && ok(); };
+        try { await JPOnline.connect(o.room.id, o.hostId, onlinePresence, { quiet: true, deadlineMs: 60000 }); }
+        catch (e) { if (alive(tok)) stop('The online service didn\'t answer.', true); return; }
+        if (!alive(tok)) return;
+        if (!(await until(function() { return JPOnline.isPresent(o.hostId); }, 20000))) { if (alive(tok)) stop(host + ' isn\'t there, and the game runs on their computer.', true); return; }
+        if (!(JPOnline.presence()[o.hostId] || { }).rejoin) { stop(host + ' has an older version of J-Play Live, which can\'t bring players back in.'); return; }
+        // This player is still there: the old tab is open, or the service hasn't noticed yet that it's gone.
+        if (JPOnline.isPresent(o.myId)) {
+            say('Your game may still be open in another tab. Close it there, and you\'re let in here.');
+            if (!(await until(function() { return !JPOnline.isPresent(o.myId); }, 120000))) { if (alive(tok)) stop('Your game is still open in another tab. Play on there, or close it and try again.', true); return; }
+        }
+        say('Getting ready…');
+        await JPOnline.syncClock();
+        if (!alive(tok)) return;
+        await voicesReady(tok);
+        if (!alive(tok)) return;
+        if (!panel.isConnected) { panel = showPanel('<h1>Getting back in</h1><p class="jp-online-status" role="status"></p><p><button class="jp-btn jp-secondary jp-cancel">Not now</button></p>'); panel.querySelector('.jp-cancel').onclick = out; }
+        say('You\'re in from the next clue. The others are finishing this one.');
+        let s = null, awaySince = 0;
+        while (!s) {
+            JPOnline.send('rejoin', { });
+            s = await JPOnline.waitFor('state', function(p) { return p.to == o.myId; }, 8000);
+            if (!alive(tok)) return;
+            awaySince = s || JPOnline.isPresent(o.hostId) ? 0 : awaySince || Date.now();
+            if (awaySince && Date.now() - awaySince > HOST_GRACE_MS) { stop(host + ' dropped off, and the game runs on their computer.', true); return; }
+        }
+        if (s.stage == 'over') { stop('It finished while you were away.'); return; }
+        if (s.stage == 'left') { stop('You left it.'); return; }
+        // Nothing may come between the next lines: they take the game over at one moment.
+        JPOnline.dealtWith(o.hostId, s.n);
+        followRoom();
+        if (s.stage == 'play') JPOnline.arrive();        // from now on the others count on this player
+        await startGame(stateOf(s, k));
+    }
+
+    // ---- the host's side ----
+    function rejoinListener() {
+        return JPOnline.on('rejoin', function(p) {
+            p.used = true;
+            if (!online() || !hostHere() || !G.round || !onlineNameOf(p.from) || p.from == G.online.myId) return;
+            (G.online.back || (G.online.back = { }))[p.from] = true;
+            answerRejoins();
+        });
+    }
+    // Answers whoever asked, if this is a moment when the game can be handed over: between clues with no vote or
+    // pause going on, or before the last wagers. (G.online.between; otherwise the next such moment does it.)
+    function answerRejoins() {
+        let o = G.online, stage = o.reported ? 'over' : o.between ? 'play' : G.round == 'FJ' ? 'wait' : '';
+        for (let id in o.back || { }) {
+            let now = o.left && o.left[onlineNameOf(id)] ? 'left' : stage;
+            if (!now) continue;
+            delete o.back[id];
+            sendState(id, now);
+        }
+    }
+    function sendState(id, stage) {
+        let names = allPlayers(), o = G.online, hs = { };
+        for (let n of humans()) hs[n] = { b: ((G.hstats || { })[n] || { }).buzzWins || 0, s: ((G.hstats || { })[n] || { }).sweeps || 0 };
+        JPOnline.send('state', { to: id, stage: stage, round: G.round, control: G.control, scores: G.scores, played: Object.keys(G.played).map(Number), last: o.lastClueNum,
+            sseq: o.scoresSeq, cseq: o.clueSeq, iseq: o.interludeSeq, names: names, hs: hs, voted: Object.keys(votes()),
+            recs: (G.results || [ ]).filter(function(r) { return r.kind != 'fj'; }).map(function(r) { return { id: r.id, k: r.kind, n: r.num, w: r.who, a: r.amount, o: r.outcome, s: String(r.said || '').slice(0, 80) }; }),
+            crecs: (G.cresults || [ ]).map(function(r) { return { w: r.who, n: r.num, y: !!r.right, d: !!r.dd }; }),
+            traj: (G.trajectory || [ ]).filter(function(t) { return t.num; }).map(function(t) { return [ t.num ].concat(names.map(function(n) { return t.scores[n] || 0; })); }) });
+    }
+    // The game out of the host's `state`, as startGame() takes it. The clues' own texts come from this page.
+    function stateOf(s, k) {
+        let names = allPlayers(), known = function(w) { return names.indexOf(w) >= 0; }, real = function(n) { return n >= 1 && n <= 60 && !!clues[n] && !!clues[n].id; };
+        let info = { }, of = function(n) { return info[n] || (info[n] = clueInfo(n)); }, played = { }, scores = { }, hstats = { }, votesHeld = { };
+        for (let n of s.played || [ ]) if (real(n)) played[n] = true;
+        for (let n of names) { let v = (s.scores || { })[n]; scores[n] = Math.round(v) || 0; let x = (s.hs || { })[n] || { }; if (isHuman(n)) hstats[n] = { buzzWins: x.b || 0, sweeps: x.s || 0, lockouts: isMe(n) ? +k.lockouts || 0 : 0 }; }
+        let results = (s.recs || [ ]).filter(function(r) { return real(r.n) && known(r.w) && (r.k == 'clue' || r.k == 'dd') && /^(right|wrong|none)$/.test(r.o); }).map(function(r) {
+            let c = of(r.n), a = Math.round(r.a) || 0;
+            return { id: r.id, kind: r.k, num: r.n, round: roundOf(r.n), category: c.category.name, value: c.value, amount: a, who: r.w, said: r.s || '', correct: JPJudge.stripHtml(c.correct), outcome: r.o, applied: r.o == 'right' ? a : r.o == 'wrong' ? -a : 0 };
+        });
+        let count = function(o) { return results.filter(function(r) { return r.outcome == o; }).length; };
+        for (let v of s.voted || [ ]) votesHeld[v] = { vid: v, verdict: 'stands', ballots: { }, yes: 0, no: 0 };      // held already: not again
+        let cols = s.names || [ ], round = /^(J|DJ|FJ)$/.test(s.round) ? s.round : 'J';
+        return { wait: s.stage == 'wait', champ: null, round: round, control: known(s.control) ? s.control : names[0], scores: scores, played: played, results: results, hstats: hstats,
+            cresults: (s.crecs || [ ]).filter(function(r) { return real(r.n) && known(r.w); }).map(function(r) { return { who: r.w, num: r.n, right: !!r.y, value: of(r.n).value, dd: !!r.d }; }),
+            trajectory: (s.traj || [ ]).filter(function(t) { return real(t[0]); }).map(function(t) { let c = of(t[0]), sc = { }; for (let n of names) sc[n] = +t[cols.indexOf(n) + 1] || 0; return { num: t[0], round: roundOf(t[0]), label: c.category.name + ' ' + money(c.value) + (c.dd ? ' (DD)' : ''), scores: sc }; }),
+            stats: { buzzWins: humans().reduce(function(a, n) { return a + hstats[n].buzzWins; }, 0), buzzLost: 0, lockouts: +k.lockouts || 0, answered: results.length, correct: count('right'), wrong: count('wrong'), clues: Object.keys(played).length },
+            online: { votes: votesHeld, lastClueNum: s.last == null ? null : s.last, lastScoresSeq: s.sseq, clueSeq: s.cseq || 0, interludeSeq: s.iseq || 0, lateToFinal: round == 'FJ' } };
+    }
+
     // ---- getting into a game -------------------------------------------------------
     // The room is known (a match from the queue, or a lobby the host started):
     // everyone lands on the game's page with #jplive-room=<id>, joins the
@@ -4869,6 +5055,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (st.room.archive_game_id != +gameId()) { location.href = 'showgame.php?game_id=' + st.room.archive_game_id + '#jplive-room=' + roomId; return; }
         if (st.room.status == 'abandoned' && st.room.mode != 'custom') { showQueue(st.room.mode, SAID_NO); return; }   // someone said no while this page loaded
         if (st.room.status == 'done' || st.room.status == 'abandoned') { showPanel('<h1>That game is over</h1><p>This room has already finished.</p><p><button class="jp-btn jp-cancel">Back</button></p>').querySelector('.jp-cancel').onclick = function() { showSetup(); }; return; }
+        let kept = keptRoom();
+        if (st.room.status == 'playing' && kept && kept.room == roomId) { showBackIn(kept, st); return; }
         await showOnlineWaiting(st);
     }
     // A match that never got going (someone said no, or never arrived): straight back in line.
@@ -4893,12 +5081,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             if (!hostSeen && Date.now() - t0 > 60000) { try { await JPOnline.abandonRoom(room.id); } catch (e) { } matchOff(room, NEVER_CAME); return; }
         }
     }
-    async function showOnlineWaiting(st) {
-        let room = st.room, tok = ++runToken;
-        setHeader(modeLabel(room.mode), gameTitle(), '');
-        let panel = showPanel('<h1>' + esc(modeLabel(room.mode)) + '</h1><p class="jp-online-status">Joining the game…</p><div class="jp-online-players"></div><p><button class="jp-btn jp-secondary jp-cancel">Leave</button></p>');
-        panel.querySelector('.jp-cancel').onclick = function() { JPOnline.disconnect(); try { if (room.host == JPOnline.user.id && room.mode != 'custom') JPOnline.abandonRoom(room.id); else JPOnline.leaveRoom(room.id); } catch (e) { } G.online = null; loadSettings(); showSetup(); };
-        // Set the game up (players, settings) so the podiums show who's coming.
+    // Sets the game up (players, settings) so the podiums show who's coming.
+    function setUpRoom(st) {
+        let room = st.room;
         loadSettings();
         let overlay = room.mode == 'custom' ? Object.assign({ }, room.settings || { }) : Object.assign({ }, ONLINE_MATCH_SETTINGS);
         for (let k of ROOM_SETTING_KEYS) { let v = roomSetting(k, overlay[k]); if (v !== undefined) S[k] = v; }
@@ -4907,6 +5092,20 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         for (let p of st.players) { let nm = p.name; while (taken.indexOf(nm) >= 0 || names.indexOf(nm) >= 0) nm += ' 2'; names.push(nm); byId[p.user_id] = nm; byName[nm] = p.user_id; }
         G.online = { room: room, players: st.players, mode: room.mode, hostId: room.host, host: room.host == JPOnline.user.id, me: byId[JPOnline.user.id], myId: JPOnline.user.id, byId: byId, byName: byName, names: names, attempt: 0, gone: { }, overlay: overlay };
         G.humans = names; G.scores = { }; for (let n of allPlayers()) G.scores[n] = 0; renderPodiums();
+    }
+    // Listens to what the others send between the moments the game itself waits for something.
+    function followRoom() {
+        let offs = [ onlineScoresSync(), onlineVoteSync(), onlineLeaving() ];
+        JPOnline.onLine(ownLine);
+        G.online.unsub = function() { offs.forEach(function(f) { f(); }); };
+    }
+    async function showOnlineWaiting(st) {
+        let room = st.room, tok = ++runToken;
+        setHeader(modeLabel(room.mode), gameTitle(), '');
+        let panel = showPanel('<h1>' + esc(modeLabel(room.mode)) + '</h1><p class="jp-online-status">Joining the game…</p><div class="jp-online-players"></div><p><button class="jp-btn jp-secondary jp-cancel">Leave</button></p>');
+        panel.querySelector('.jp-cancel').onclick = function() { JPOnline.disconnect(); try { if (room.host == JPOnline.user.id && room.mode != 'custom') JPOnline.abandonRoom(room.id); else JPOnline.leaveRoom(room.id); } catch (e) { } G.online = null; loadSettings(); showSetup(); };
+        setUpRoom(st);
+        let byId = G.online.byId;
         let players = function(present) {
             return '<table class="jp-standings jp-inline">' + st.players.map(function(p) { let here = present && present[p.user_id]; return '<tr><td>' + esc(byId[p.user_id]) + (p.user_id == room.host ? ' <span class="jp-note">(host)</span>' : '') + (p.user_id == JPOnline.user.id ? ' <span class="jp-note">(you)</span>' : '') + '</td><td>' + (here ? '<span class="jp-plus">here</span>' : '<span class="jp-note">not yet…</span>') + '</td></tr>'; }).join('') + '</table>';
         };
@@ -4926,10 +5125,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (room.mode != 'custom') watchMatchOff(room, tok);
         panel.querySelector('.jp-online-status').innerHTML = hostHere() ? 'Waiting for everyone to arrive. The game starts on its own when they have.' : 'Waiting for the host to start the game…';
         panel.querySelector('.jp-online-players').innerHTML = players(JPOnline.presence());
-        let unsub = onlineScoresSync(), unsubVotes = onlineVoteSync();
-        let unsubLeft = onlineLeaving();
-        JPOnline.onLine(ownLine);
-        G.online.unsub = function() { unsub(); unsubVotes(); unsubLeft(); };
+        followRoom();
         // Listening before the clocks are compared: the host starts counting as soon as everyone is here.
         let offC = JPOnline.on('countdown', function(p) { let s = panel.querySelector('.jp-online-status'); if (s && s.isConnected) s.innerHTML = 'Everyone\'s here. Starting' + (+p.left > 0 ? ' in ' + (+p.left) : '') + '…'; });
         await JPOnline.syncClock();
@@ -5424,7 +5620,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         });
         for (let e of G.recordedAll) list.push(e);
         saveScores(list);
-        if (!online()) dropUnfinished();
+        if (!online()) dropUnfinished(); else forgetRoom();
         G.recorded = G.recordedAll[0];
         notePlayed();
         return G.recorded;
@@ -5860,9 +6056,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         }
     }
     // archive.js builds the page (and the Play Live button) at load; look after it.
-    if (/^#jplive-(next|play|first|continue|prev|online|room=|join=|challenge=|saved=)/.test(location.hash)) {
+    if (/^#jplive-(next|play|first|continue|prev|online|room=|join=|challenge=|saved=)/.test(location.hash) || keptHere()) {
         let tries = 0;
-        let t = setInterval(function() { if (document.getElementById('live_btn') || ++tries > 50) { clearInterval(t); autoOpenIfRequested(); continueIfRequested(); onlineIfRequested(); } }, 100);
+        let t = setInterval(function() { if (document.getElementById('live_btn') || ++tries > 50) { clearInterval(t); autoOpenIfRequested(); continueIfRequested(); onlineIfRequested(); if (!location.hash && !liveActive && keptHere() && document.getElementById('live_btn')) { startLiveGame(); showBackIn(keptRoom()); } } }, 100);
     }
     // Games finished before the archive's pages kept the list: fill it in.
     if (typeof JPPlayed != 'undefined') JPPlayed.importScores(loadScores());

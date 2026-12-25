@@ -51,6 +51,27 @@ jobs:
           for i in $(seq 150); do sleep 2; grep -q "READY" stack.log && break; if grep -q "FAILED" stack.log; then break; fi; done
           cat stack.log; grep -q READY stack.log
       - run: node test/online/local_game.js ${{ matrix.games }}
+  # The whole way through online play with the real extension, one Chrome profile for each player, also
+  # against 0.14.4, on the same throwaway copy of the service.
+  online-path:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        games: [ "friends host-leaves ranked", "old-guest old-host old-ranked", "tie" ]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: v0.14.4, path: old }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: mv old /tmp/old && cd test && npm ci --ignore-scripts && npx playwright install --with-deps chromium && node make_fixture.js
+      - name: start the copy of the service
+        run: |
+          node test/online/local/stack.js up > stack.log 2>&1 &
+          for i in $(seq 180); do grep -q "READY\|FAILED" stack.log && break; sleep 1; done; cat stack.log; grep -q READY stack.log
+      - run: OLD=/tmp/old node test/online/real_path.js ${{ matrix.games }}
   extension:
     runs-on: ubuntu-latest
     timeout-minutes: 10

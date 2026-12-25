@@ -1896,6 +1896,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         };
     }
 
+    let justInstalled = false;      // this page opened by itself, right after installing
     function showSetup() {
         if (G) { G.round = ''; G.ghost = online() ? null : ghostForGame(); for (let n of ghostNames()) G.scores[n] = 0; if (G.ghost) setupVoices(); }
         applyMicHold();                                   // no game running: the mic is let go
@@ -1908,6 +1909,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             '<div class="jp-setup-grid"><div class="jp-setup-main jp-marquee">' + challengeBanner() + '<div class="jp-intro">' + setupIntro() + '</div>' +
             (played ? '<details class="jp-how-again"><summary>How to play</summary><div class="jp-how-slot">' + howToPlay() + '</div></details>' : '<div class="jp-how-slot">' + howToPlay() + '</div>') +
             quickChoices() +
+            (justInstalled && !played ? '<p class="jp-note jp-from-friend">Here from a friend\'s link? Go back to that page and press Open the game.</p>' : '') +
             '<div class="jp-setup-actions"><button class="jp-btn jp-go-on" hidden></button> <button class="jp-btn jp-start">Start the game</button> <button class="jp-btn jp-secondary jp-all-settings">Settings</button> <button class="jp-btn jp-secondary jp-scores"' + (played ? '' : ' hidden') + '>High scores</button> <button class="jp-btn jp-secondary jp-cancel" data-esc>Back to the page</button></div>' +
             '<p class="jp-note jp-mic-first" hidden></p></div>' +
             '<div class="jp-setup-side"><div class="jp-people"><h2>Play with people</h2>' + hereBox() + '<div class="jp-online-slot"></div></div><div class="jp-kit" hidden></div></div></div>'
@@ -5523,7 +5525,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     function goToNextGame() { goToGame(nextGameLink()); }
     // On a page opened by "Play the next game", or from the welcome page: open the overlay ready to start.
     function autoOpenIfRequested() {
-        if (location.hash != '#jplive-next' && location.hash != '#jplive-play') return;
+        if (!/^#jplive-(next|play|first)$/.test(location.hash)) return;
+        justInstalled = location.hash == '#jplive-first';
         try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
         if (!document.getElementById('live_btn')) return;
         startLiveGame();
@@ -5591,7 +5594,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         }
     }
     // archive.js builds the page (and the Play Live button) at load; look after it.
-    if (/^#jplive-(next|play|continue|prev|online|room=|join=|challenge=|saved=)/.test(location.hash)) {
+    if (/^#jplive-(next|play|first|continue|prev|online|room=|join=|challenge=|saved=)/.test(location.hash)) {
         let tries = 0;
         let t = setInterval(function() { if (document.getElementById('live_btn') || ++tries > 50) { clearInterval(t); autoOpenIfRequested(); continueIfRequested(); onlineIfRequested(); } }, 100);
     }

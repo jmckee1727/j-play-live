@@ -86,9 +86,16 @@ chrome.runtime.onMessage.addListener(function(msg, sender, sendResponse) {
 // Keep the offscreen document around from the start so the first request is quick.
 chrome.runtime.onInstalled.addListener(function(why) {
     ensureOffscreen().catch(function() { });
-    // The first minute: a page with one button that opens a game ready to start. Never after an update.
-    if (why && why.reason == 'install') chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') });
+    // The first minute: a game opens by itself, ready to start. Never after an update.
+    if (why && why.reason == 'install') openFirstGame();
 });
+// If the archive doesn't answer, the welcome page opens instead of an error; its button leads to the same game.
+async function openFirstGame() {
+    const game = 'https://j-archive.com/showgame.php?game_id=9537';
+    let there = false;
+    try { let r = await fetch(game, { signal: AbortSignal.timeout(4000) }); there = r.ok; if (r.body) r.body.cancel(); } catch (e) { }
+    return chrome.tabs.create({ url: there ? game + '#jplive-first' : chrome.runtime.getURL('welcome.html') });
+}
 // The toolbar button opens the same page, which offers the next game to someone who has played.
 if (chrome.action) chrome.action.onClicked.addListener(function() { chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') }); });
 chrome.runtime.onStartup.addListener(function() { ensureOffscreen().catch(function() { }); });

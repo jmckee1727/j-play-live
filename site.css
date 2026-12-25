@@ -25,7 +25,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px soli
 main { padding: 56px 0 24px; }
 section { margin: 0 0 56px; }
 a { color: var(--link); }
-.steps { list-style: none; counter-reset: s; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; }
+.steps { list-style: none; counter-reset: s; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 22px 48px; }
 .steps li { counter-increment: s; }
 .steps li::before { content: counter(s); display: block; font: 44px/1 "JP Board", Impact, sans-serif; color: var(--link); margin-bottom: 10px; }
 .steps b { display: block; font-size: 1.08em; margin-bottom: 4px; }

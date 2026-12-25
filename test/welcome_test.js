@@ -1,5 +1,5 @@
-// The real extension in a real Chromium: right after installing, the welcome page opens by itself; its button
-// opens a game with the first screen up; the sample clue works; no new permission is asked for.
+// The real extension in a real Chromium: right after installing, a game opens by itself with the first screen up
+// (or the welcome page, when the archive doesn't answer, whose button leads to the same); the sample clue works; no new permission is asked for.
 //   xvfb-run -a node test/welcome_test.js   (needs a full Chromium: the headless shell loads no extensions)
 const { chromium } = require('playwright');
 const fs = require('fs'), os = require('os'), path = require('path');
@@ -16,8 +16,16 @@ let bad = 0; const ok = (n, c, i) => { if (!c) bad++; console.log((c ? 'PASS ' :
     const html = fs.readFileSync(path.join(__dirname, 'fixtures', 'synthetic.html'), 'utf8');
     const ctx = await chromium.launchPersistentContext(path.join(os.tmpdir(), 'jpl-prof-' + Date.now()), { headless: false, executablePath: process.env.PW_CHROME || undefined, args: [ '--no-sandbox', '--disable-extensions-except=' + dir, '--load-extension=' + dir ], viewport: { width: 1280, height: 800 } });
     await ctx.route('https://j-archive.com/**', r => r.fulfill({ contentType: 'text/html', body: html }));
-    let page = null; for (let i = 0; i < 60 && !page; i++) { page = ctx.pages().find(p => /welcome\.html$/.test(p.url())); if (!page) await new Promise(r => setTimeout(r, 250)); }
-    ok('the welcome page opens after installing', !!page); if (!page) throw new Error('no welcome page');
+    const find = async re => { for (let i = 0; i < 60; i++) { const p = ctx.pages().find(p => re.test(p.url())); if (p) return p; await new Promise(r => setTimeout(r, 250)); } return null; };
+    const own = await find(/welcome\.html$|showgame\.php\?game_id=9537/); ok('a tab opens by itself after installing', !!own); 
+    // Whether the archive can be reached from here is chance, so both answers are played out, and the addresses opened here.
+    const first = there => ctx.serviceWorkers()[0].evaluate(async t => { const f = self.fetch, c = chrome.tabs.create; let url; self.fetch = async () => { if (!t) throw new Error('offline'); return new Response('x'); }; chrome.tabs.create = async o => { url = o.url; }; try { await openFirstGame(); } finally { self.fetch = f; chrome.tabs.create = c; } return url; }, there);
+    const url = await first(true); ok('it is the first game', /game_id=9537#jplive-first$/.test(url), url);
+    const game = await ctx.newPage(); await game.goto(url); await game.waitForSelector('#jp_live .jp-start', { timeout: 15000 });
+    ok('ready to start: one press from here', await game.waitForFunction(() => document.activeElement.classList.contains('jp-start'), null, { timeout: 3000 }).then(() => true, () => false));
+    ok('with a way on for someone who came from a friend\'s link', await game.isVisible('.jp-from-friend')); await game.screenshot({ path: path.join(os.tmpdir(), 'jpl-first.png') }); await game.close();
+    const other = await first(false); ok('the welcome page when the archive does not answer', /welcome\.html$/.test(other), other);
+    const page = await ctx.newPage(); await page.goto(other);
     page.on('pageerror', e => ok('page error ' + e.message, false));
     await page.waitForSelector('.try-go');
     await page.click('.try-go'); await page.keyboard.press('Space'); ok('too early is said so', /Too early/.test(await page.textContent('.try-say')));

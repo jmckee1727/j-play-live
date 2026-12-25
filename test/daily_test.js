@@ -66,7 +66,7 @@ const yesterday = D.dayKey(new Date(Date.now() - 864e5));
         await p.click('.jp-again'); await p.click('.jp-start'); await p.waitForSelector('.jp-board'); await p.evaluate(() => { jpLiveDebug.state.scores.You = 77700; jpLiveDebug.showFinalStandings(); }); await p.waitForSelector('.jp-daily-marks');
         ok('a second try: the first one counts', /first try counts/.test(await p.textContent('.jp-daily-result')) && !/77,700/.test(await p.textContent('.jp-daily-result'))); await p.click('.jp-daily-copy'); ok('and is what gets copied', !/77,700/.test(await p.evaluate(() => window.__copied)));
         // ---- back on the archive
-        await p.goto(game(500)); await p.waitForSelector('.jp-continue-go'); ok('played: the panel goes back to the next game, with today\'s money', !/today/i.test(await p.textContent('.jp-continue-go')) && /Today's game: -?\$/.test(await p.textContent('.jp-continue')), await p.textContent('.jp-continue')); await shot(p, '4-panel-after'); await p.context().close();
+        await p.goto(game(500)); await p.waitForSelector('.jp-continue-go'); ok('played: the panel goes back to the next game after your own last one, with today\'s money', await p.textContent('.jp-continue-go') == 'Play the next game' && /9538#/.test(await p.getAttribute('.jp-continue-go', 'href')) && /Last played: Show #9,/.test(await p.textContent('.jp-continue')) && /Today's game: -?\$/.test(await p.textContent('.jp-continue')), await p.textContent('.jp-continue')); await shot(p, '4-panel-after'); await p.context().close();
     }
     async function others() {
         let p = await open(game(first), { seed: PLAYED }); await p.waitForSelector('.jp-continue-go'); await p.click('.jp-continue-go'); await p.waitForSelector('.jp-daily'); ok('already on the page of today\'s game: it opens here', at(p) == first); await p.context().close();
@@ -84,7 +84,19 @@ const yesterday = D.dayKey(new Date(Date.now() - 864e5));
         p = await open('https://site.test/welcome.html', { seed: Object.assign({ jpLiveDaily: { game: { [today]: first }, done: { [today]: { run: 'a', score: 5200 } } } }, PLAYED) }); await p.waitForFunction(() => /5,200/.test(document.querySelector('#text').textContent)); ok('played: the next game, and how today went', /next game/.test(await p.textContent('#play'))); await p.context().close();
         p = await open(game(first) + '#jplive-daily', { seed: PLAYED, w: 900, h: 600 }); await p.waitForSelector('.jp-daily'); await p.waitForTimeout(200); const b = await p.locator('.jp-start').boundingBox(); ok('a small window: Start is in view', b.y + b.height <= 600, JSON.stringify(b)); await shot(p, '7-first-screen-small'); await p.context().close();
     }
+    async function wholeGame() {
+        // ---- a daily game played to the end, answering most clues, some of them wrong
+        const p = await open(game(first) + '#jplive-daily', { seed: PLAYED, h: 768 }); await p.waitForSelector('.jp-start'); await p.evaluate(() => { const s = jpLiveDebug.settings; s.difficulty = 'medium'; s.answerSeconds = 3; }); await p.click('.jp-start');
+        await p.evaluate(() => { let n = 0, seen = null; const key = (k, el) => (el || document).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k == ' ' ? 'Space' : k, bubbles: true }));
+            setInterval(() => { const g = jpLiveDebug.state, box = document.querySelector('.jp-input'), open = document.querySelector('.jp-answer.jp-show'), clue = document.querySelector('.jp-clue.jp-lit'), cell = document.querySelector('.jp-cell.jp-pickable'), wager = document.querySelector('.jp-wager-panel input');
+                if (wager && wager.offsetParent) { wager.value = '200'; wager.dispatchEvent(new Event('input', { bubbles: true })); const b = document.querySelector('.jp-wager-panel button'); if (b) b.click(); return; }
+                if (open) { if (box.dataset.n == g.results.length) return; box.dataset.n = g.results.length; const c = g.current && jpLiveDebug.clueInfo(g.current.num); box.value = n++ % 4 == 2 || !c ? 'banana bread' : c.abbrev || c.correct; key('Enter', box); return; }
+                if (clue && seen != g.current.num && g.current.num % 2) { seen = g.current.num; setTimeout(() => key(' '), 60); return; }
+                if (cell && document.querySelector('.jp-picking-now')) cell.click(); }, 40); });
+        await p.waitForSelector('.jp-daily-marks', { timeout: 280000 }); await p.waitForTimeout(400); await shot(p, '3-end-of-a-whole-game'); await p.click('.jp-daily-copy'); const text = await p.evaluate(() => window.__copied); console.log(text); if (SHOTS) fs.writeFileSync(path.join(SHOTS, 'shared-whole-game.txt'), text);
+        ok('a whole game: a line for each round', /Round 1 .+\nRound 2 .+\nFinal .+\nhttps/.test(text), text); ok('and its marks are your answers', (text.match(/\u{1F7E9}|\u274C/gu) || [ ]).length == await p.evaluate(() => jpLiveDebug.state.results.filter(r => r.outcome != 'none').length)); await p.context().close();
+    }
     if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
-    await Promise.all([ dayOne, others, pages ].map(f => f().catch(e => ok(f.name + ' ran', false, e.message.split('\n').slice(0, 3).join(' ')))));
+    await Promise.all([ dayOne, others, pages, wholeGame ].map(f => f().catch(e => ok(f.name + ' ran', false, e.message.split('\n').slice(0, 3).join(' ')))));
     await browser.close(); console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
 })();

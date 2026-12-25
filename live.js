@@ -5423,6 +5423,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         G.recordedAll = who.map(function(hm, i) {
             let e = gameEntry({ id: stamp + (i ? '-' + i : ''), date: date, game: gameTitle(), gameId: gameId() }, hm);
             if (online()) { e.human = hm; e.player = YOU; e.online = G.online.mode; }   // an online game is yours, under your own name at the podium
+            if (G.daily) e.daily = G.daily;
             return e;
         });
         for (let e of G.recordedAll) list.push(e);
@@ -5453,7 +5454,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (!G.recorded || typeof JPPlayed == 'undefined') return;
         let a = nextGameLink(), m = a ? a.href.match(/game_id=(\d+)/) : null;
         let b = prevGameLink(), pm = b ? b.href.match(/game_id=(\d+)/) : null;
-        JPPlayed.note(gameId(), { t: gameTitle(), d: G.recorded.date, s: G.recorded.score, w: !!G.recorded.won, p: humans().length, next: m ? m[1] : '', prev: pm ? pm[1] : '', newest: !a, o: online() ? G.online.mode : '' });
+        JPPlayed.note(gameId(), { t: gameTitle(), d: G.recorded.date, s: G.recorded.score, w: !!G.recorded.won, p: humans().length, next: m ? m[1] : '', prev: pm ? pm[1] : '', newest: !a, o: online() ? G.online.mode : '', daily: G.daily || '' });
     }
     // Streaks: games won in a row (games with nobody to beat neither count nor
     // break it), and days played in a row (today or yesterday keeps it alive).
@@ -5671,7 +5672,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         }).join('');
         let title = online() && names.length > 1 && G.scores[names[1]] == G.scores[winner] && isHuman(names[1]) ? 'It\'s a tie!' : winner == YOU || (online() && isMe(winner)) ? 'You win!' : esc(winner) + ' wins' + (isHuman(winner) ? '!' : '');
         let chal = '<button class="jp-btn jp-secondary jp-chal">Challenge a friend</button>', small = function(cls, text) { return '<button class="jp-btn jp-secondary jp-small ' + cls + '">' + text + '</button> '; };
-        let actions = G.daily ? '<div><button class="jp-btn jp-daily-copy">Copy my result</button></div><div class="jp-less">' + (nextGameLink() ? small('jp-next', 'Play the next game') : '') + small('jp-chal', 'Challenge a friend') + small('jp-again', 'Play again') + small('jp-close', 'Back to the page') + '</div>' : online()
+        let actions = G.daily ? '<div><button class="jp-btn jp-daily-copy">Copy my result</button></div><div class="jp-less">' + small('jp-chal', 'Challenge a friend') + small('jp-again', 'Play again') + small('jp-close', 'Back to the page') + '</div>' : online()
             ? '<div><button class="jp-btn jp-again">Play online again</button> ' + chal + '</div><div class="jp-less"><button class="jp-btn jp-secondary jp-small jp-close">Back to the page</button></div>'
             : '<div>' + (nextGameLink() ? '<button class="jp-btn jp-next" title="The next game in the archive opens ready to start, with these settings">Play the next game &rarr;</button> ' : '<button class="jp-btn jp-again">Play again</button> ') + chal + '</div>' +
               '<div class="jp-less">' + (nextGameLink() ? '<button class="jp-btn jp-secondary jp-small jp-again">Play again</button> ' : '') +

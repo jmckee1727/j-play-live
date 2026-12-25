@@ -30,7 +30,8 @@ window.JPPlayed = (function() {
             let old = c.games[id] || { };
             let again = old.d && old.d != rec.d;
             c.games[id] = Object.assign({ }, old, rec, { n: (old.n || 0) + (old.d == rec.d ? 0 : 1), next: rec.next || old.next || '' });
-            c.last = { id: id, t: rec.t, d: rec.d, next: c.games[id].next };
+            // A daily game is from anywhere in the archive: it doesn't move your place in it.
+            if (!rec.daily || !c.last) c.last = { id: id, t: rec.t, d: rec.d, next: c.games[id].next };
             write();
             if (cb) cb(c, again);
         });
@@ -42,7 +43,7 @@ window.JPPlayed = (function() {
             for (let e of list || [ ]) {
                 if (!e.gameId) continue;
                 if (!c.games[e.gameId]) { c.games[e.gameId] = { t: e.game, d: e.date, s: e.score, w: !!e.won, p: 1, n: 1, next: '' }; changed = true; }
-                if (!latest || (e.date > latest.d)) { latest = { id: e.gameId, t: e.game, d: e.date, next: c.games[e.gameId].next || '' }; changed = true; }
+                if (!latest || (e.date > latest.d && !e.daily)) { latest = { id: e.gameId, t: e.game, d: e.date, next: c.games[e.gameId].next || '' }; changed = true; }
             }
             if (changed) { c.last = latest; write(); }
         });
@@ -98,7 +99,7 @@ window.JPPlayed = (function() {
     // 'newest' (the last was the archive's newest at the time), 'forward' (climbing through the
     // games) or 'backward' (working back in time).
     function style(c) {
-        let played = Object.keys(c.games).map(function(id) { return Object.assign({ id: +id }, c.games[id]); }).filter(function(g) { return g.d; });
+        let played = Object.keys(c.games).map(function(id) { return Object.assign({ id: +id }, c.games[id]); }).filter(function(g) { return g.d && !g.daily; });
         if (!played.length) return 'new';
         played.sort(function(a, b) { return a.d < b.d ? 1 : a.d > b.d ? -1 : 0; });
         let last = played[0];

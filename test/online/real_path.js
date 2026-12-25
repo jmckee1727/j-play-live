@@ -167,9 +167,9 @@ const SCEN = {
     },
     'back-oldhost': async check => {
         const ps = await threesome([ 'Flo', 'Gil', 'Hue' ], [ OLD, NEW, OLD ]); await reloadIn(check, ps, ps[1]);
-        const s = await until('the answer', async () => { const s = await state(ps[1]); return /older version/.test(s.text) && s; }, 40000);
+        const s = await until('the answer', async () => { const s = await state(ps[1]); return /older version/.test(s.text) && s; }, 40000), told = Date.now();
         check('with an older host, it says so', true, s.text); await shot(ps[1], 'Gil-back-4-oldhost');
-        await finish(check, [ ps[0], ps[2] ], 'custom').catch(() => { }); const l = await longest(ps[0]); check('and nobody waited for it', l < 11, 'longest time between two clues ' + l + ' s'); return ps;
+        await finish(check, [ ps[0], ps[2] ], 'custom').catch(() => { }); const l = await longest(ps[0], told); check('and nobody waited for it'      /* the older version itself can wait 20 s when a tab closes while a clue is read */, l < 11, 'longest time between two clues ' + l + ' s'); return ps;
     },
     // The host leaves: the game was running on that computer, so it's over at once. And a reload in the middle asks first.
     'host-leaves': async check => {
@@ -193,7 +193,8 @@ async function reloadIn(check, ps, g) {
     await g.page.click('.jp-get-back'); await wait(700); await shot(g, g.name + '-back-2-waiting');
     return t0;
 }
-const longest = p => p.ext('(() => { let m = 0; for (let i = 1; i < __clues.length; i++) m = Math.max(m, __clues[i].t - __clues[i - 1].t); return m / 1000; })()');
+// since: gaps that began before then don't count
+const longest = (p, since) => p.ext('(() => { let m = 0; for (let i = 1; i < __clues.length; i++) if (__clues[i - 1].t > ' + (since || 0) + ') m = Math.max(m, __clues[i].t - __clues[i - 1].t); return m / 1000; })()');
 async function backIn(check, names, srcs, g, noted) {
     const ps = await threesome(names, srcs), t0 = await reloadIn(check, ps, ps[g]);
     await until('back in', async () => (await state(ps[g])).round, 40000); check('and back in', true, ((Date.now() - t0) / 1000).toFixed(1) + ' s');

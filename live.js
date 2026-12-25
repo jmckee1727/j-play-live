@@ -4238,6 +4238,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     // clients synced theirs to it when they joined). Buzzes carry the offset from
     // that moment; the host takes the smallest one that arrives within a short
     // grace, against the archived contestants' reaction times when they play too.
+    // Worth waiting for: there, or gone for no more than a moment. A page that closed while the others wait is let go.
+    function notGone(id) { let at = (G.online.goneAt || { })[onlineNameOf(id)]; return JPOnline.isPresent(id) || (!!at && Date.now() - at < 2000); }
     async function onlineLights(num, attempt, tok) {
         JPOnline.send('ready', { num: num, attempt: attempt, rtt: JPOnline.rtt });
         let at;
@@ -4246,8 +4248,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             let deadline = Date.now() + 20000;
             while (need.length && Date.now() < deadline && alive(tok)) {
                 setCue('wait', 'Waiting for ' + joinNatural(need.map(function(id) { return '<b>' + esc(onlineNameOf(id) || '?') + '</b>'; })) + ' to finish hearing the clue…');
-                let ev = await JPOnline.waitFor('ready', function(p) { return p.num == num && p.attempt == attempt && need.indexOf(p.from) >= 0; }, deadline - Date.now());
-                if (!ev) break;
+                let ev = await JPOnline.waitFor('ready', function(p) { return p.num == num && p.attempt == attempt && need.indexOf(p.from) >= 0; }, Math.min(500, deadline - Date.now()));
+                if (!ev) { need = need.filter(notGone); continue; }
                 need.splice(need.indexOf(ev.from), 1);
                 if (+ev.rtt > 0) (G.online.rtts || (G.online.rtts = { }))[ev.from] = +ev.rtt;
                 need = need.filter(function(id) { return JPOnline.isPresent(id); });
@@ -4365,8 +4367,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             let deadline = Date.now() + 90000;
             if (need.length) setHint('Waiting for the others to finish…');
             while (need.length && Date.now() < deadline && alive(tok)) {
-                let ev = await JPOnline.waitFor('fjdone', function(p) { return need.indexOf(p.from) >= 0; }, deadline - Date.now());
-                if (!ev) break;
+                let ev = await JPOnline.waitFor('fjdone', function(p) { return need.indexOf(p.from) >= 0; }, Math.min(500, deadline - Date.now()));
+                if (!ev) { need = need.filter(notGone); continue; }
                 need.splice(need.indexOf(ev.from), 1);
                 need = need.filter(function(id) { return JPOnline.isPresent(id); });
             }

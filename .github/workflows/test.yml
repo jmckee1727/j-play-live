@@ -20,7 +20,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci --ignore-scripts
         working-directory: test
-      - run: node test/online/join_test.js && node test/online/replay_test.js && node test/messages_test.js && node test/online/match_hour_test.js && node test/voice_lines_test.js && node test/judge/judge_test.js && node test/make_fixture.js
+      - run: node test/online/join_test.js && node test/online/replay_test.js && node test/messages_test.js && node test/daily_unit.js && node test/online/match_hour_test.js && node test/voice_lines_test.js && node test/judge/judge_test.js && node test/make_fixture.js
       - name: a whole game
         run: |
           env FIXTURE=synthetic ${{ matrix.mode }} node test/harness.js | tee game.log
@@ -83,7 +83,7 @@ jobs:
         working-directory: test
       - run: xvfb-run -a node test/beat_test.js
       - run: xvfb-run -a node test/welcome_test.js
-      - run: node test/make_fixture.js && node test/keys_test.js && node test/settings_test.js && node test/newcomer_test.js && node test/ghost_test.js
+      - run: node test/make_fixture.js && node test/keys_test.js && node test/settings_test.js && node test/newcomer_test.js && node test/ghost_test.js && node test/daily_test.js
   # The real voice on a plain processor (downloads it from Hugging Face): only when a commit says [voice].
   voice:
     if: contains(github.event.head_commit.message, '[voice]')

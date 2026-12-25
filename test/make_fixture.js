@@ -2,7 +2,8 @@
 // harness and the screenshots run where j-archive.com can't be reached. Every clue and
 // contestant here is invented for the tests; nothing comes from the archive.
 //   node test/make_fixture.js && FIXTURE=synthetic node test/harness.js
-// Also writes short.html, the same game with one row in each round (12 clues and Final), for the online tests.
+// Also writes stress.html, whose names, clues and pictures are hard to fit on a screen (test/play_looks.js), and
+// short.html, the same game with one row in each round (12 clues and Final), for the online tests.
 const fs = require('fs'), path = require('path');
 const NAMES = [ 'Mark', 'Holly', 'Dev' ];   // podium order, left to right
 const BIOS = [
@@ -48,6 +49,17 @@ const CATS = [
         [ 'This South American capital\'s name comes from a phrase about fair winds', 'Buenos Aires' ],
         [ 'Formerly Frunze, it\'s the capital of Kyrgyzstan', 'Bishkek' ] ] },
 ];
+// The hard cases for the screens: long names and notes, very long clues and words, pictures there and missing.
+const link = (f, t) => '<a href="https://j-archive.com/media/' + f + '" target="_blank">' + t + '</a>';
+const STRESS = CATS.map((c, i) => ({ name: [ '19TH CENTURY PRESIDENTS & THE VICE PRESIDENTS WHO FOLLOWED THEM', 'COUNTRIES THAT BORDER EXACTLY ONE OTHER COUNTRY', 'ANTIDISESTABLISHMENTARIANISM', 'BEFORE, DURING & AFTER', '"IN" & "OUT"', 'POTPOURRI' ][i],
+    comments: [ '', '', '(Host: You\'ll have to tell us what the long word means.)', '(Host: Three overlapping things in every response, & all three must be there, in order.)', '', '' ][i],
+    clues: c.clues.map((q, r) => r ? q : [
+        [ 'Born in a log cabin in 1809, this president read borrowed books by firelight, split rails, ran a store that failed, taught himself the law & led the country through its Civil War', '(Abraham) Lincoln' ],
+        [ 'On November 28, 1520, after 38 days of cold, hunger & a mutiny, 3 of his 5 ships came out of the strait that is now named for him, into an ocean so quiet he called it "Pacific"; he would not live to finish the trip around the world, but 18 of his sailors, on a ship called the Victoria, did', '(Ferdinand) Magellan' ],
+        [ 'Pneumonoultramicroscopicsilicovolcanoconiosis is a disease of these', 'the lungs' ],
+        [ link('wide.jpg', 'Seen here') + ', it\'s the shape a compass draws, & the ancient Greeks tried in vain to turn it into a square', 'a circle', true ],
+        [ 'This tower is ' + link('tall.jpg', 'seen here') + ' at noon', 'the Eiffel Tower', true ],
+        [ 'The sailor ' + link('gone.jpg', 'seen here') + ' gave his name to a continent', '(Amerigo) Vespucci', true ] ][i]) }));
 function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
 let count = 0;
 // Who responded, cycling through the shapes the archive records: one right, a rebound, nobody.
@@ -58,8 +70,9 @@ function outcome(i) {
     return { wrong: [ ], right: [ a ] };
 }
 function td(cls, text) { return '<td class="' + cls + '">' + text + '</td>'; }
-function round(letter, mult, dds, rows) {
-    const cats = letter == 'J' ? CATS : CATS.slice().reverse();
+function round(letter, mult, dds, rows, from) {
+    from = from || CATS;
+    const cats = letter == 'J' ? from : from.slice().reverse();
     let h = '<table class="round"><tr>', order = 0;
     for (const c of cats) h += '<td class="category"><table><tr>' + td('category_name', esc(c.name)) + '</tr><tr>' + td('category_comments', c.comments || '') + '</tr></table></td>';
     h += '</tr>';
@@ -73,7 +86,7 @@ function round(letter, mult, dds, rows) {
             const said = o.wrong.map(w => '(' + w + ': What is something else?)<br>').join('') || (o.right.length ? '' : '...<br>');
             h += '<td class="clue"><table><tr><td><div><table class="clue_header"><tr><td class="clue_unstuck" id="' + id + '_stuck">&nbsp;</td>' +
                 td(dd ? 'clue_value_daily_double' : 'clue_value', (dd ? 'DD: ' : '') + value) + td('clue_order_number', '<a href="#">' + (++order) + '</a>') + '</tr></table></div></td></tr>' +
-                '<tr><td id="' + id + '" class="clue_text">' + esc(q[0]) + '</td></tr>' +
+                '<tr><td id="' + id + '" class="clue_text">' + (q[2] ? q[0] : esc(q[0])) + '</td></tr>' +
                 '<tr><td id="' + id + '_r" class="clue_text" style="display:none;">' + said + '<em class="correct_response">' + esc(q[1]) + '</em><br><br><table width="100%"><tr>' + cells + '</tr></table></td></tr></table></td>';
         }
         h += '</tr>';
@@ -83,12 +96,12 @@ function round(letter, mult, dds, rows) {
 function final(rows) {
     return rows.map(r => '<tr>' + td(r[1], r[0]) + '<td rowspan="2" valign="top">' + r[2] + '</td></tr><tr><td>' + r[3] + '</td></tr>').join('');
 }
-const page = (rows, ddJ, ddDJ) => '<!DOCTYPE html><html><head><meta charset="utf-8"><title>J! Archive - Show #9999, aired 2026-12-01</title></head><body><div id="content">' +
+const page = (rows, ddJ, ddDJ, from) => '<!DOCTYPE html><html><head><meta charset="utf-8"><title>J! Archive - Show #9999, aired 2026-12-01</title></head><body><div id="content">' +
     '<div id="game_title"><h1>Show #9999 - Tuesday, December 1, 2026</h1></div><div id="game_comments"></div>' +
     '<table><tr><td><a href="showgame.php?game_id=9536">[&lt;&lt; previous game]</a></td><td><a href="showgame.php?game_id=9538">[next game &gt;&gt;]</a></td></tr></table>' +
     '<div id="contestants">' + BIOS.slice().reverse().map(b => '<p class="contestants">' + b + '</p>').join('') + '</div>' +
-    '<div id="jeopardy_round"><h2>Jeopardy! Round</h2>' + round('J', 1, ddJ, rows) + '<table><tr>' + NAMES.map(n => td('score_player_nickname', n)).join('') + '</tr></table></div>' +
-    '<div id="double_jeopardy_round"><h2>Double Jeopardy! Round</h2>' + round('DJ', 2, ddDJ, rows) + '</div>' +
+    '<div id="jeopardy_round"><h2>Jeopardy! Round</h2>' + round('J', 1, ddJ, rows, from) + '<table><tr>' + NAMES.map(n => td('score_player_nickname', n)).join('') + '</tr></table></div>' +
+    '<div id="double_jeopardy_round"><h2>Double Jeopardy! Round</h2>' + round('DJ', 2, ddDJ, rows, from) + '</div>' +
     '<div id="final_jeopardy_round"><h2>Final Jeopardy! Round</h2><table class="final_round"><tr><td class="category"><div><table><tr>' + td('category_name', 'FAMOUS SHIPS') + '</tr><tr>' + td('category_comments', '') + '</tr></table></div></td></tr>' +
     '<tr><td class="clue"><table><tr><td id="clue_FJ" class="clue_text">In 1620 its 102 passengers signed a compact aboard this ship before going ashore</td></tr>' +
     '<tr><td id="clue_FJ_r" class="clue_text" style="display:none;"><table width="100%">' +
@@ -99,4 +112,6 @@ fs.mkdirSync(path.join(__dirname, 'fixtures'), { recursive: true });
 fs.writeFileSync(path.join(__dirname, 'fixtures', 'synthetic.html'), page(5, [ '4_4' ], [ '2_4', '5_3' ]));
 count = 0;
 fs.writeFileSync(path.join(__dirname, 'fixtures', 'short.html'), page(1, [ ], [ '3_1' ]));
-console.log('wrote fixtures/synthetic.html and short.html');
+count = 0;
+fs.writeFileSync(path.join(__dirname, 'fixtures', 'stress.html'), page(5, [ '4_4' ], [ '2_4', '5_3' ], STRESS));
+console.log('wrote fixtures/synthetic.html, short.html and stress.html');

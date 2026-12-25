@@ -433,7 +433,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             '<button class="jp-top-btn jp-pause-btn" type="button">Pause</button><button class="jp-top-btn jp-settings-btn" type="button">Settings</button>' +
             '<button class="jp-top-btn jp-fs-btn" type="button" title="Full screen" aria-label="Full screen"></button><div class="jp-timer"><div class="jp-timer-fill"></div></div></div>' +
             '<div class="jp-stage"></div><div class="jp-answer-dock">' +
-            '<div class="jp-answer"><div class="jp-mic"></div><input class="jp-input" type="text" autocomplete="off" spellcheck="false" placeholder="Type your response and press Enter">' +
+            '<div class="jp-answer"><div class="jp-mic"></div><input class="jp-input" type="text" autocomplete="off" spellcheck="false" placeholder="Type your response" aria-label="Your response">' +
             '<div class="jp-heard"></div><div class="jp-answer-time" aria-hidden="true"><div class="jp-timer-fill"></div></div></div></div>' +
             '<div class="jp-podiums"></div>' +
             '<div class="jp-foot"><div class="jp-hint"></div></div>';
@@ -545,38 +545,39 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         try { return new Date(+m[1], +m[2] - 1, +m[3], 12).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }); } catch (e) { return ''; }
     }
 
-    function setHint(html) { U.hint.innerHTML = html || ''; }
+    function setHint(html) { U.root.classList.remove('jp-cued'); U.hint.innerHTML = html || ''; }
 
-    // The timer bar is a CSS transition; on pause we freeze it at its current
-    // width and on resume restart the transition for the time that is left.
+    // The timer bar is a CSS transition (scaled, not resized, so a slow computer has little to draw);
+    // on pause we freeze it where it is and on resume restart the transition for the time that is left.
     let timerState = null; // { totalMs, startedAt (game clock) }
-    // Two bars, one clock: across the top of the screen, and along the answer box while it's open.
-    function fills(f) { U.timerFills.forEach(function(el) { f(el.style, el); }); }
+    // Three bars, one clock: across the top of the screen, along the answer box while it's open, and
+    // along the foot of the clue while you may ring in.
+    function fills(f) { U.timerFills.forEach(function(el) { f(el.style, el); }); let own = clueEl && clueEl.querySelector('.jp-timer-fill'); if (own) f(own.style, own); }
     function setTimer(seconds, color) {
         U.timer.className = 'jp-timer jp-on' + (color ? ' jp-' + color : '');
         fills(function(f, el) {
             f.transition = 'none';
-            f.width = '100%';
+            f.transform = 'scaleX(1)';
             void el.offsetWidth; // reflow
-            f.transition = 'width ' + seconds + 's linear';
-            f.width = '0%';
+            f.transition = 'transform ' + seconds + 's linear';
+            f.transform = 'scaleX(0)';
         });
         timerState = { totalMs: seconds * 1000, startedAt: JPClock.now() };
     }
     function clearTimer() {
-        fills(function(f) { f.transition = 'none'; f.width = '0%'; });
+        fills(function(f) { f.transition = 'none'; f.transform = 'scaleX(0)'; });
         U.timer.classList.remove('jp-on');
         timerState = null;
     }
     function freezeTimer() {
         if (!timerState || !U) return;
-        let pct = Math.max(0, 100 * (1 - (JPClock.now() - timerState.startedAt) / timerState.totalMs));
-        fills(function(f) { f.transition = 'none'; f.width = pct + '%'; });
+        let left = Math.max(0, 1 - (JPClock.now() - timerState.startedAt) / timerState.totalMs);
+        fills(function(f) { f.transition = 'none'; f.transform = 'scaleX(' + left + ')'; });
     }
     function thawTimer() {
         if (!timerState || !U) return;
         let remaining = Math.max(0, timerState.totalMs - (JPClock.now() - timerState.startedAt));
-        fills(function(f, el) { void el.offsetWidth; f.transition = 'width ' + (remaining / 1000) + 's linear'; f.width = '0%'; });
+        fills(function(f, el) { void el.offsetWidth; f.transition = 'transform ' + (remaining / 1000) + 's linear'; f.transform = 'scaleX(0)'; });
     }
     JPClock.onPause(freezeTimer);
     JPClock.onResume(thawTimer);
@@ -584,6 +585,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     function stage(node) {
         U.stage.innerHTML = '';
         U.stage.appendChild(node);
+        U.root.classList.toggle('jp-on-board', node === boardEl);     // who picks next matters here, and nowhere else
+        U.root.classList.remove('jp-cued');
         return node;
     }
 
@@ -604,7 +607,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
 
     // The clue screen. opts.category ({ name, comments }) puts the category
     // strip across the top of the clue, with opts.value (e.g. "$600") beside it.
-    let clueEl = null, clueTextEl = null, clueSubEl = null, clueMediaEl = null;
+    // The band across its foot says what matters now: wait, ring in, what was said and the ruling. The
+    // answer box opens in the same place, so the clue itself never moves.
+    let clueEl = null, clueTextEl = null, clueSubEl = null, clueMediaEl = null, clueFootEl = null;
     function showClue(html, opts) {
         opts = opts || { };
         clueEl = h('div', 'jp-clue');
@@ -618,8 +623,12 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         clueTextEl = h('div', 'jp-clue-text' + (S.upper && !opts.noUpper ? ' jp-upper' : '') + (opts.noUpper ? ' jp-special' : ''), html);
         clueMediaEl = null;
         clueSubEl = h('div', 'jp-clue-sub', '');
+        clueFootEl = h('div', 'jp-clue-foot');
+        clueFootEl.appendChild(clueSubEl);
+        clueFootEl.appendChild(h('div', 'jp-cue-time', '<div class="jp-timer-fill"></div>'));
+        clueFootEl.setAttribute('role', 'status');
         clueEl.appendChild(clueTextEl);
-        clueEl.appendChild(clueSubEl);
+        clueEl.appendChild(clueFootEl);
         stage(clueEl);
         clueEl.dataset.fit = opts.noUpper ? '0' : '1';
         // The clue's media (probed ahead by probeMedia): rendered in one go, below
@@ -636,7 +645,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (!clueEl || !r) return;
         if (late) {
             // Files that arrived after the clue was drawn: add what loaded; the note stays.
-            if (!clueMediaEl) { clueMediaEl = h('div', 'jp-clue-media'); clueEl.insertBefore(clueMediaEl, clueSubEl); }
+            if (!clueMediaEl) { clueMediaEl = h('div', 'jp-clue-media'); clueEl.insertBefore(clueMediaEl, clueFootEl); }
             let added = false;
             for (let it of r.items) if (it.ok && it.el && !it.el.isConnected) { placeMedia(it, opts); added = true; }
             if (added) fitClueText();
@@ -660,7 +669,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             if (strip) strip.appendChild(band); else clueEl.insertBefore(band, clueEl.firstChild);   // right under the category, before the clue is read
         }
         if (!box.childNodes.length) { clueMediaEl = null; return; }
-        clueEl.insertBefore(box, clueSubEl);
+        clueEl.insertBefore(box, clueFootEl);
         fitClueText();
     }
     function placeMedia(it, opts) {
@@ -748,19 +757,32 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         // length. Long clues get a wider column first, then a smaller size;
         // pictures and other extras below the text take from the height.
         let target = Math.max(18, Math.min(H * 0.1, W * 0.055));   // measured off the broadcast (~9% of the height), plus a little for this face's smaller capitals
-        // The category strip: nearly the clue's size (a touch smaller), and the clue clears it (20px in, inside the lights).
-        let setStrip = function(px) { if (strip) { strip.style.fontSize = px + 'px'; clueEl.style.paddingTop = (strip.offsetHeight + 40) + 'px'; } };
+        // The category strip: nearly the clue's size (a touch smaller), never more than a third of the
+        // clue (a long name with a long note), and the clue clears it (20px in, inside the lights).
+        let setStrip = function(px) {
+            if (!strip) return;
+            strip.style.fontSize = px + 'px';
+            while (strip.offsetHeight > H * 0.3 && px > 15) { px = Math.max(15, px * 0.88); strip.style.fontSize = px + 'px'; }
+            // A long name a little too wide for one line: smaller, rather than the money on a line of its own.
+            let name = strip.querySelector('.jp-clue-cat-name'), val = strip.querySelector('.jp-clue-cat-val'), low = Math.max(15, px * 0.7), was = px;
+            while (val && val.offsetTop > name.offsetTop + name.offsetHeight / 2 && px > low) { px -= 1; strip.style.fontSize = px + 'px'; }
+            if (px <= low && val && val.offsetTop > name.offsetTop + name.offsetHeight / 2) strip.style.fontSize = was + 'px';
+            clueEl.style.paddingTop = (strip.offsetHeight + 32) + 'px';
+        };
         setStrip(Math.round(target * 0.82));
-        let avail, cs, padT, padB;
+        // A picture or a video stands beside the words when the window is wider than it is tall, under them when it isn't.
+        let shows = clueMediaEl && clueMediaEl.isConnected ? [ ...clueMediaEl.querySelectorAll('img, video') ] : [ ], beside = shows.length > 0 && W > H * 1.15;
+        clueEl.classList.toggle('jp-beside', beside);
+        let avail;
         let measure = function() {
-            cs = getComputedStyle(clueEl);
-            padT = parseFloat(cs.paddingTop) || 0; padB = parseFloat(cs.paddingBottom) || 0;
-            let subH = clueSubEl ? clueSubEl.offsetHeight : 0;
-            let mediaH = (clueMediaEl && clueMediaEl.isConnected) ? clueMediaEl.offsetHeight + 14 : 0;
-            avail = clueEl.clientHeight - padT - padB - subH - mediaH - 6;
+            let cs = getComputedStyle(clueEl), room = clueEl.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0) - 6;
+            let each = (beside ? room : room * 0.55) / Math.max(1, shows.length) - (shows.length > 1 ? 8 : 0);
+            // The archive's pictures are small: up to half as large again, as far as there's room.
+            shows.forEach(function(el) { el.style.maxHeight = Math.max(60, Math.floor(each)) + 'px'; el.style.height = el.naturalHeight ? Math.round(el.naturalHeight * 1.5) + 'px' : ''; });
+            avail = room - (clueMediaEl && clueMediaEl.isConnected && !beside ? clueMediaEl.offsetHeight + 14 : 0);
         };
         measure();
-        if (avail < 40) return;
+        avail = Math.max(avail, 40);
         let fit = function(width) {
             clueTextEl.style.maxWidth = width + 'px';
             clueTextEl.style.width = width + 'px';
@@ -776,33 +798,89 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             return lo;
         };
         let fitAll = function() {
-            let size = fit(Math.round(W * 0.45));
-            if (size < target * 0.8) size = fit(Math.round(W * 0.6));
+            let size = fit(Math.round(W * (beside || W >= 2200 ? 0.45 : W >= 1000 ? 0.52 : 0.6)));     // short lines on a big screen; a small one has none to give away
+            if (beside) return size;
+            if (size < target * 0.8) size = fit(Math.round(W * 0.64));
             if (size < target * 0.65) size = fit(Math.round(W * 0.76));
             return size;
         };
         let size = fitAll();
         // A long clue came out smaller than the strip: the strip follows it down, and the text gets the room back.
-        if (strip && size < target * 0.82) { setStrip(Math.max(16, Math.round(size * 0.92))); measure(); if (avail >= 40) size = fitAll(); }
+        if (strip && size < target * 0.82) { setStrip(Math.max(16, Math.round(size * 0.92))); measure(); avail = Math.max(avail, 40); size = fitAll(); }
         clueTextEl.style.fontSize = Math.floor(size) + 'px';
+        fitFoot();
     }
+    // What the band says, in letters as large as it has room for.
+    function fitFoot() {
+        if (!clueSubEl || !clueSubEl.isConnected) return;
+        clueSubEl.style.fontSize = '';
+        let room = clueFootEl.clientHeight - 6, px = parseFloat(getComputedStyle(clueSubEl).fontSize);
+        while (clueSubEl.offsetHeight > room && px > 13) { px -= 1; clueSubEl.style.fontSize = px + 'px'; }
+    }
+    // Every category name as large as its own card allows, whole words and all of its note.
+    function fitCategories() {
+        if (!boardEl || !boardEl.isConnected) return;
+        boardEl.querySelectorAll('.jp-cathead').forEach(function(card) {
+            let W = card.clientWidth, H = card.clientHeight, note = !!card.querySelector('small');
+            if (W < 30 || H < 20) return;
+            let fits = function(px) { card.style.fontSize = px + 'px'; return card.firstElementChild.scrollWidth <= W - 16 && [ ...card.children ].reduce(function(a, c) { return a + c.offsetHeight; }, 0) <= H - 6; };
+            card.classList.remove('jp-tight');
+            let lo = 11, hi = Math.min(H * (note ? 0.27 : 0.32), W * 0.135, 44);
+            if (fits(hi)) return;
+            if (!fits(lo)) card.classList.add('jp-tight');         // the note is cut to its first line; it's read out, and comes with every clue
+            while (hi - lo > 0.4) { let mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+            card.style.fontSize = lo + 'px';
+        });
+    }
+    function fitStage() { fitClueText(); fitCategories(); }
     let fitObserver = null;
     function watchClueSize() {
         if (typeof ResizeObserver === 'undefined' || fitObserver) return;
-        fitObserver = new ResizeObserver(function() { fitClueText(); });
+        fitObserver = new ResizeObserver(fitStage);
         fitObserver.observe(U.stage);
-        window.addEventListener('resize', fitClueText);
+        window.addEventListener('resize', fitStage);
+        if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fitStage);   // the letters arrived after the first screen was drawn
     }
 
-    function setSub(html) { if (clueSubEl) { let before = clueSubEl.offsetHeight; clueSubEl.innerHTML = html; if (clueSubEl.offsetHeight != before) fitClueText(); } }
-    function setLit(on) { if (clueEl) { clueEl.classList.toggle('jp-lit', !!on); if (on && !(early && early.clue === clueEl && JPClock.now() < early.until)) clueEl.classList.remove('jp-locked'); if (!on) nowHint = ''; } }
+    // tone: 'right' or 'wrong' for a ruling on somebody at this keyboard (the whole band turns green or red), or nothing.
+    function setSub(html, tone) {
+        if (!clueSubEl) return;
+        clueSubEl.innerHTML = html;
+        clueFootEl.className = 'jp-clue-foot' + (tone ? ' jp-tone-' + tone : '');
+        U.root.classList.remove('jp-cued');
+        fitFoot();
+    }
+    // What to do now, in the band: 'wait' while the host reads, 'go' while a press counts. The bottom
+    // line has the same words for screen readers, unseen meanwhile. Nothing here measures the page, so
+    // the lights are never held up by it.
+    function setCue(tone, html) {
+        setHint(html);
+        if (!clueSubEl || !clueSubEl.isConnected) return;
+        clueSubEl.style.fontSize = '';
+        clueSubEl.innerHTML = html;
+        clueFootEl.className = 'jp-clue-foot jp-tone-' + tone;
+        U.root.classList.add('jp-cued');
+        let mine = clueSubEl;
+        requestAnimationFrame(function() { if (clueSubEl === mine && U.root.classList.contains('jp-cued')) fitFoot(); });
+    }
+    // "Mark: What is the Nile?  Yes."
+    function saidLine(who, said, wrote) { return '<span class="jp-part"><span class="jp-who">' + esc(who) + (wrote ? ' wrote:' : ':') + '</span> ' + said + '</span> '; }
+    function ruled(ok, words) { return '<span class="jp-part jp-ruling ' + (ok ? 'jp-correct' : 'jp-incorrect') + '">' + words + '</span> '; }
+    function correctLine(html) { return '<span class="jp-part"><span class="jp-note">Correct response:</span> <em class="correct_response">' + html + '</em></span> '; }
+    // Said just what the archive has? Then there's nothing to add to "Yes."
+    function saidExactly(said, correct) {
+        let bare = function(t) { return JPJudge.stripHtml(String(t || '')).toLowerCase().replace(/^\s*(what|who|where|when)('s|\s+(is|are|was|were))\s+/, '').replace(/^(the|an?)\s+/, '').replace(/[^a-z0-9\u00c0-\uffff]+/g, ' ').trim(); };
+        return !!bare(said) && bare(said) == bare(correct);
+    }
+    // theirs: the lights are on for the others only (you've missed this one): a paler frame.
+    function setLit(on, theirs) { if (clueEl) { clueEl.classList.toggle('jp-lit', !!on); clueEl.classList.toggle('jp-theirs', !!on && !!theirs); if (on && !(early && early.clue === clueEl && JPClock.now() < early.until)) clueEl.classList.remove('jp-locked'); if (!on) nowHint = ''; } }
     // Ringing in too early: the frame turns red and the clue says why, for as long as the lockout lasts
     // (before the lights, long enough to read). "Now!" comes back only once a press will count.
     let early = null;        // { el, until (game clock), note, clue }
     function flashLocked() {
         if (!clueEl) return;
         let lit = clueEl.classList.contains('jp-lit'), until = JPClock.now() + S.lockoutMs;
-        if (!early || early.clue !== clueEl) { early = { clue: clueEl, note: h('div', 'jp-early', '') }; early.note.setAttribute('role', 'status'); clueEl.appendChild(early.note); }
+        if (!early || early.clue !== clueEl) { early = { clue: clueEl, note: h('div', 'jp-early', '') }; early.note.setAttribute('role', 'status'); clueFootEl.appendChild(early.note); }
         early.until = until; early.words = lit ? until : JPClock.now() + Math.max(S.lockoutMs, 1300);
         early.note.textContent = lit ? 'Locked out for a moment' : 'Too early. Wait for the lights.';
         clueEl.classList.add('jp-locked');
@@ -813,7 +891,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (x.timer) JPClock.clearTimeout(x.timer);
         let now = JPClock.now(), lit = x.clue.classList.contains('jp-lit');
         if (now >= x.until) x.clue.classList.remove('jp-locked');
-        if (now >= (lit ? x.until : x.words)) { x.note.remove(); early = null; if (lit && nowHint && x.clue === clueEl) setHint(nowHint); return; }
+        if (now >= (lit ? x.until : x.words)) { x.note.remove(); early = null; if (lit && nowHint && x.clue === clueEl) setCue('go', nowHint); return; }
         x.timer = JPClock.setTimeout(earlyTick, Math.max(20, Math.min(now < x.until ? x.until - now : Infinity, (lit ? x.until : x.words) - now)));
     }
     // What the bottom line says while the lights are on; held back while a lone player is locked out.
@@ -821,7 +899,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     function hintNow(html) {
         nowHint = html;
         if (early && early.clue === clueEl && JPClock.now() < early.until && humans().length == 1) { early.note.textContent = 'Locked out for a moment'; setHint('You rang in too early.'); earlyTick(); }
-        else { setHint(html); if (early) earlyTick(); }
+        else { setCue('go', html); if (early) earlyTick(); }
     }
 
     function renderPodiums() {
@@ -833,8 +911,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             let p = h('div', 'jp-podium' + (isHuman(n) ? ' jp-you' : '') + (G.control == n ? ' jp-control' : '') + (online() && G.online.left && G.online.left[n] ? ' jp-left' : online() && G.online.gone[n] ? ' jp-gone' : ''));
             p.dataset.who = n;
             let sc = G.scores[n] || 0;
-            p.innerHTML = '<div class="jp-pdelta"></div><div class="jp-pscore' + (sc < 0 ? ' jp-neg' : '') + '">' + money(sc) + '</div>' +
-                          '<div class="jp-pname">' + esc(n) + '</div><div class="jp-pline"></div>';
+            p.innerHTML = '<div class="jp-pscore' + (sc < 0 ? ' jp-neg' : '') + '">' + money(sc) + '</div>' +
+                          '<div class="jp-pname">' + esc(n) + '</div><div class="jp-pline"></div><div class="jp-pdelta"></div>';
             U.podiums.appendChild(p);
         }
     }
@@ -945,15 +1023,17 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     // Final Jeopardy! and the end: nobody picks a clue any more, so nobody is marked as picking.
     function noPicker() { U.podiums.querySelectorAll('.jp-control').forEach(function(p) { p.classList.remove('jp-control'); }); }
 
-    function showAnswerStrip(on, listening) {
+    function showAnswerStrip(on, listening, who) {
         U.answer.classList.toggle('jp-show', !!on);
         // Over the foot of a clue (which keeps that room free), so the clue's text doesn't
         // reflow the moment you ring in; under the stage everywhere else.
         U.answer.classList.toggle('jp-over', !!on && !!(clueEl && clueEl.isConnected && clueEl.dataset.fit == '1'));
         U.mic.className = 'jp-mic' + (listening ? ' jp-listening' : '');
-        U.mic.textContent = listening ? 'Listening…' : (S.answerMode == 'speech' ? 'Mic off' : 'Type it');
+        // Typing needs no label (the box says so itself), except whose turn it is when several share the keyboard.
+        U.mic.textContent = listening ? 'Listening…' : S.answerMode == 'speech' ? 'Mic off' : who && who != YOU ? who : '';
         U.heard.textContent = '';
         U.input.value = '';
+        U.input.placeholder = listening ? 'or type it' : 'Type your response';
         if (on) setTimeout(function() { U.input.focus(); }, 0);
         else U.input.blur();
     }
@@ -2609,12 +2689,16 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
 
         // Board reveal + category read-through.
         renderBoard(round, false);
+        if (!resumed) boardEl.classList.add('jp-filling');
+        let reading = S.readCategories && !resumed;
+        if (reading) boardEl.querySelectorAll('.jp-cathead').forEach(function(x) { x.classList.add('jp-unread'); });
         JPAudio.play('boardfill');
         let r = { skipped: resumed ? true : false };
         if (resumed) { await pause(900, tok); if (!alive(tok)) return; }
         if (S.readCategories && !r.skipped) {
             r = await readCategories(round, tok);
             if (!alive(tok)) return;
+            endReveal();
             if (!r.skipped) { await sleep(500, tok); if (!alive(tok)) return; }
         } else if (!r.skipped) {
             await pause(900, tok);
@@ -2667,8 +2751,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 let info = clueInfo(num);
                 let cell = boardCell(num);
                 if (cell) cell.classList.add('jp-picking');
-                setHint('<b>' + esc(G.control) + '</b> picks.');
-                podiumLine(G.control, '&ldquo;' + esc(info.category.name) + ' for ' + money(info.value) + '&rdquo;');
+                setHint('<b>' + esc(G.control) + '</b> picks <b>' + esc(info.category.name) + '</b> for <b>' + money(info.value) + '</b>.');
+                lightPodium(G.control);
                 await csay(G.control, JPReader.categoryToSpeech(info.category.name) + ' for ' + info.value, tok);
                 if (!alive(tok)) return;
                 await sleep(S.contestantVoices ? 150 : 700, tok);
@@ -2695,7 +2779,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     // The standings at the end of a round, big and centered.
     function roundEndPanel(round) {
         let rp = showPanel('<h1>End of the ' + roundTitle(round) + '</h1>' + standingsTable() + '<p class="jp-note">Click or press ' + anyKeyHtml() + ' to continue.</p>');
-        rp.classList.add('jp-clickthrough'); rp.classList.add('jp-roundend');
+        rp.classList.add('jp-clickthrough'); rp.classList.add('jp-roundend', 'jp-marquee');
         return rp;
     }
 
@@ -2709,15 +2793,34 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let t = JPReader.categoryToSpeech(name);
         return i == 5 ? 'And finally, ' + t : t;
     }
+    // The one being read fills the board, name and note, large enough for across the room; then it takes
+    // its place at the top. The clues' values come back when all six are up.
+    function revealCategory(c, i) {
+        if (!boardEl) return;
+        let old = boardEl.querySelector('.jp-reveal'); if (old) old.remove();
+        let lamps = ''; for (let k = 0; k < 6; k++) lamps += '<i' + (k <= i ? ' class="jp-on"' : '') + '></i>';
+        let card = h('div', 'jp-reveal', '<div class="jp-reveal-name">' + esc(c.name) + '</div>' + (c.comments ? '<div class="jp-reveal-note">' + esc(c.comments) + '</div>' : '') + '<div class="jp-reveal-count" role="img" aria-label="Category ' + (i + 1) + ' of 6">' + lamps + '</div>');
+        let first = boardEl.querySelector('.jp-value'); if (first) card.style.top = first.offsetTop + 'px';      // right under the names
+        boardEl.appendChild(card); boardEl.classList.add('jp-revealing');
+        let name = card.firstElementChild, px = parseFloat(getComputedStyle(name).fontSize) || 0;
+        while (px > 20 && (name.scrollWidth > card.clientWidth - 40 || card.scrollHeight > card.clientHeight + 1)) { px *= 0.92; name.style.fontSize = px + 'px'; }
+    }
+    function endReveal() {
+        if (!boardEl) return;
+        let card = boardEl.querySelector('.jp-reveal'); if (card) card.remove();
+        boardEl.classList.remove('jp-revealing');
+        boardEl.querySelectorAll('.jp-unread, .jp-reading').forEach(function(x) { x.classList.remove('jp-unread', 'jp-reading'); });
+    }
     async function readCategories(round, tok) {
         let catIdx = round == 'J' ? 0 : 6;
-        setHint('The host is reading the categories — click or press ' + anyKeyHtml() + ' to skip.');
+        setHint('The six categories. Click or press ' + anyKeyHtml() + ' to skip to the game.');
         let r = await hostSaySkippable(round == 'J' ? 'Let\'s take a look at the categories.' : 'Here are the categories in Double Jeopardy.', tok, 0.95);
         if (!alive(tok) || r.skipped) return r;
         for (let i = 0; i < 6; i++) {
             let c = categoryInfo(catIdx + i);
             let cell = boardEl ? boardEl.querySelectorAll('.jp-cathead')[i] : null;
-            if (cell) cell.classList.add('jp-reading');
+            if (cell) { cell.classList.remove('jp-unread'); cell.classList.add('jp-reading'); }
+            revealCategory(c, i);
             let text = categorySpoken(c.name, i);
             r = await hostSaySkippable(text, tok, CATEGORY_RATE, 'category');
             // The category's note (a host's aside) follows straight on, at the normal clue speed; the long pause is between categories.
@@ -2738,7 +2841,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let catIdx = round == 'J' ? 0 : 6;
         for (let i = 0; i < 6; i++) {
             let c = categoryInfo(catIdx + i);
-            boardEl.appendChild(h('div', 'jp-cell jp-cathead', esc(c.name) + (c.comments ? '<small>' + esc(c.comments) + '</small>' : '')));
+            boardEl.appendChild(h('div', 'jp-cell jp-cathead', '<span>' + esc(c.name) + '</span>' + (c.comments ? '<small>' + esc(c.comments) + '</small>' : '')));
+            // Nothing left under it: the card steps back.
+            if (roundNums(round).every(function(n) { let q = position(n); return !q || q.col != i + 1 || G.played[n]; })) boardEl.lastChild.classList.add('jp-done');
         }
         let lowest = roundLowest(round);
         let byPos = { };
@@ -2764,7 +2869,15 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             }
         }
         stage(boardEl);
+        fitCategories();
     }
+    // A clue opens out of its place on the board. Only a look: the clue is there, whole and pressable,
+    // from the first moment, and the host is already speaking.
+    function tileSpot(num) {
+        let cell = boardCell(num), box = cell && cell.isConnected && U.stage.getBoundingClientRect(), b = box && cell.getBoundingClientRect();
+        return b && box.width ? ((b.left + b.width / 2 - box.left) / box.width * 100).toFixed(1) + '% ' + ((b.top + b.height / 2 - box.top) / box.height * 100).toFixed(1) + '%' : '';
+    }
+    function openFrom(spot) { if (spot && clueEl) { clueEl.style.transformOrigin = spot; clueEl.classList.add('jp-opening'); } }
     function boardCell(num) { return boardEl ? boardEl.querySelector('.jp-cell[data-num="' + num + '"]') : null; }
 
     // ---- picking a clue: click a cell, or say it ("Science for 600",
@@ -2952,6 +3065,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 if (done) return;
                 done = true;
                 U.root.classList.remove('jp-picking-now');
+                let cell = n != null && boardCell(n); if (cell) cell.classList.add('jp-picking');      // yes, that one
                 handlers.pick = null; handlers.pickKey = null;
                 JPClock.off(onPausePick);
                 if (current) { try { if (current.abort) current.abort(); else current.stop(); } catch (e) { } }   // the mic is released before the host speaks
@@ -3002,17 +3116,19 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         lightPodium(null);
         setHeader(roundTitle(G.round), '', '');            // the clue's own strip carries the category and the value
         JPAudio.play('select');
+        let from = tileSpot(num);
         await sleep(200, tok);
         if (!alive(tok)) return;
 
         if (info.dd) {
-            await playDailyDouble(info, tok);
+            await playDailyDouble(info, tok, from);
             return;
         }
 
         let media = await mediaFor(info, tok);
         if (!alive(tok)) return;
         showClue(clueHtml(info), { category: info.category, value: money(info.value), media: media });
+        openFrom(from);
         clearTimer();
 
         // Early buzz = lockout (for that player). The handler is live while the host is reading.
@@ -3024,7 +3140,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             JPAudio.play('lockout');
             flashLocked();
         };
-        setHint('Wait for the lights, then ' + ringInHint() + ' to ring in.');
+        setCue('wait', 'Wait for the lights, then ' + ringInHint() + ' to ring in.');
         await hostSay(info.queryText, 'clue');
         if (!alive(tok)) { handlers.buzz = null; return; }
         await playClueVideo(tok);                       // a clue's video plays after the reading (audio played with it)
@@ -3081,7 +3197,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                         await revealCorrect(info, tok, true);
                         resolved = true;
                     } else {
-                        if (!online()) { setLit(true); JPAudio.play('lights'); }
+                        if (!online()) { setLit(true, meOut()); JPAudio.play('lights'); }
                         lightPodium(null);
                         if (meOut()) setHint('The others can ring in now.'); else hintNow('<b>' + esc(who) + ' missed.</b> ' + capital(ringInHint(out)) + ' to ring in.');
                     }
@@ -3090,16 +3206,17 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 (G.ringIns || (G.ringIns = [ ])).push({ t: ev.t, hurry: !!hurry });   // for the tests
                 if (!userOut()) G.stats.buzzLost++;
                 JPAudio.play('buzz');
-                setHint('<b>' + esc(ev.who) + '</b> ' + (online() && G.online.localBuzz ? 'beat you to it.' : 'rang in first.'));
                 lightPodium(ev.who);
                 setLit(false);
+                setHint('');
+                setSub('<b class="jp-who">' + esc(ev.who) + '</b> ' + (online() && G.online.localBuzz ? 'beat you to it.' : meOut() || Object.keys(responded).length ? 'rings in.' : 'rang in first.'));
                 responded[ev.who] = true;
                 events.push({ who: ev.who, right: ev.right });
                 await sleep(clamp(gauss(650, 200), 300, 1200), tok);
                 if (!alive(tok)) break;
                 let text = ev.right ? (info.phrase + ' ' + JPJudge.stripHtml(info.abbrev) + '?') : (wrongResponseText(clues[num], ev.who) || '(an incorrect response)');
                 podiumLine(ev.who, '<span class="jp-pending">' + esc(text) + '</span>');     // white until the host rules on it
-                setSub('<span class="jp-who">' + esc(ev.who) + ':</span> ' + esc(text));
+                setSub(saidLine(ev.who, esc(text)));
                 await csay(ev.who, JPReader.responseToSpeech(text.replace(/^\(|\)$/g, '')), tok);
                 if (!alive(tok)) break;
                 let credit = isGhost(ev.who) ? info.value : othersCredit(info, info.value);      // a saved game's player had no more to go on than you
@@ -3109,7 +3226,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                     if (userRec) userRec.othersDelta[ev.who] = credit;
                     setControl(ev.who);
                     podiumLine(ev.who, '<span class="jp-correct">' + esc(text) + '</span>');
-                    setSub('<span class="jp-who">' + esc(ev.who) + ':</span> ' + esc(text) + ' &nbsp; <span class="jp-correct">' + esc(pick(HOST_RIGHT)) + '</span>' + creditNote(credit, info.value));
+                    setSub(saidLine(ev.who, esc(text)) + ruled(true, esc(pick(HOST_RIGHT))) + creditNote(credit, info.value));
                     await say(pick(HOST_RIGHT), tok);
                     resolved = true;
                 } else {
@@ -3117,7 +3234,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                     if (userRec) userRec.othersDelta[ev.who] = -credit;
                     markOut(ev.who, true);
                     podiumLine(ev.who, '<span class="jp-incorrect">' + esc(text) + '</span>');
-                    setSub('<span class="jp-who">' + esc(ev.who) + ':</span> ' + esc(text) + ' &nbsp; <span class="jp-incorrect">' + esc(pick(HOST_WRONG)) + '</span>' + creditNote(credit, info.value));
+                    setSub(saidLine(ev.who, esc(text)) + ruled(false, esc(pick(HOST_WRONG))) + creditNote(credit, info.value));
                     await say(pick(HOST_WRONG), tok);
                     if (!alive(tok)) break;
                     if (next && ev.who == next.who) seqIdx++;
@@ -3126,13 +3243,13 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                         await revealCorrect(info, tok, true);
                         resolved = true;
                     } else {
-                        if (!online()) { setLit(true); JPAudio.play('lights'); }
+                        if (!online()) { setLit(true, meOut()); JPAudio.play('lights'); }
                         lightPodium(null);
                         if (meOut()) setHint(more || !userOut() ? 'The others can ring in now.' : ''); else hintNow('<b>' + esc(ev.who) + ' missed. Now!</b> ' + capital(ringInHint(out)) + ' to ring in.');
                     }
                 }
             } else { // timeout
-                if (online() && G.online.localBuzz) setHint('Too late: the time to ring in had run out.');
+                setHint(online() && G.online.localBuzz ? 'Too late: the time to ring in had run out.' : '');
                 await revealCorrect(info, tok, false);
                 resolved = true;
             }
@@ -3241,11 +3358,11 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         who = who || humans()[0];
         G.stats.answered++;
         let useSpeech = S.answerMode == 'speech' && JPAudio.recognitionSupported();
-        showAnswerStrip(true, useSpeech);
+        setSub(online() && !isMe(who) ? '<b class="jp-who">' + esc(who) + '</b> is responding…' : '');
+        showAnswerStrip(true, useSpeech, who);
         setTimer(seconds, 'red');
         let lead = who == YOU ? '' : '<b>' + esc(who) + ':</b> ';
-        setHint(lead + (useSpeech ? 'Say your response (or type it and press <span class="jp-key">Enter</span>).' : 'Type your response and press <span class="jp-key">Enter</span>.'));
-        setSub('<span class="jp-who">' + esc(who) + ':</span> …');
+        setHint(lead + (useSpeech ? 'Say your response (or type it and press <span class="jp-key">Enter</span>).' : 'Type it and press <span class="jp-key">Enter</span>.' + (G.stats.answered <= 3 ? ' You don\'t have to add “What is”.' : '')));
 
         let collect = function() { return new Promise(function(resolve) {
             let done = false, listener = null, interim = '', phrases = [ ];   // phrases: the finished phrase heard, with its alternatives
@@ -3323,7 +3440,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (online() && !isMe(who)) {
             // Someone else's response: it arrives as what they typed or were heard to say, and every client judges it the same way.
             showAnswerStrip(false);
-            setHint('<b>' + esc(who) + '</b> is responding…');
+            setHint(G.online.localBuzz ? '<b>' + esc(who) + '</b> beat you to it.' + raceTimesNote() : '');
             let attempt = G.online.attempt;
             let ev = await fromPlayerOrForce('response', who, function(p) { return p.num == info.num && p.attempt == attempt; }, seconds * 1000 + 6000, { num: info.num, attempt: attempt, typed: '', phrases: [ ], interim: '' });
             if (!alive(tok)) return { correct: false };
@@ -3357,10 +3474,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             // wording) -- except after a miss while other people can still ring in: online, or
             // with several of you at the keyboard, it comes out when the clue is settled.
             let hide = !ok && !info.dd && (online() || humans().length > 1);
-            let line = '<span class="jp-who">' + esc(who) + ':</span> ' + (said ? esc(said) : '<i>(no response)</i>') +
-                ' &nbsp; <span class="' + (ok ? 'jp-correct' : 'jp-incorrect') + '">' + (none ? 'No response.' : esc(ok == correct ? ruling : ok ? pick(HOST_RIGHT) : pick(HOST_WRONG))) + '</span>' +
-                (hide ? '' : ' &nbsp; <span class="jp-note">Correct response: <em class="correct_response">' + info.correct + '</em></span>');
-            setSub(line);
+            setSub(saidLine(who, said ? esc(said) : '<i>(no response)</i>') +
+                ruled(ok, none ? 'No response.' : esc(ok == correct ? ruling : ok ? pick(HOST_RIGHT) : pick(HOST_WRONG))) +
+                (hide || (ok && saidExactly(said, info.correct)) ? '' : correctLine(info.correct)), !isMe(who) ? '' : ok ? 'right' : 'wrong');
             podiumLine(who, '<span class="' + (ok ? 'jp-correct' : 'jp-incorrect') + '">' + (said ? esc(said) : '(no response)') + '</span>');
         }
         show();
@@ -3413,13 +3529,14 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     function sweepNote(who, info) {
         podiumLine(who, '<span class="jp-correct">Ran the category!</span>');
         if (clueSubEl && clueSubEl.isConnected) clueSubEl.insertAdjacentHTML('beforeend', ' <span class="jp-sweep">' + (who == YOU ? 'You ran' : esc(who) + ' ran') + ' the category!</span>');
+        fitFoot();
     }
 
     async function revealCorrect(info, tok, afterWrongs) {
         setLit(false);
         lightPodium(null);
         if (!afterWrongs) JPAudio.play('timeout');
-        setSub('<span class="jp-note">The correct response:</span> <em class="correct_response">' + info.correct + '</em>');
+        setSub((afterWrongs ? '' : '<span class="jp-part"><b>Time\'s up.</b></span> ') + correctLine(info.correct));
         await say('The correct response: ' + info.phrase.toLowerCase() + ' ' + JPReader.responseToSpeech(info.abbrev) + '?', tok);
     }
 
@@ -3508,11 +3625,13 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         });
     }
 
-    async function playDailyDouble(info, tok) {
+    async function playDailyDouble(info, tok, from) {
         let who = G.control;
         let maxVal = roundMaxValue(G.round), most = Math.max(G.scores[who], maxVal);
         JPAudio.play('dd');
-        showClue('<div class="jp-clue-big">DAILY DOUBLE</div>', { noUpper: true, category: info.category });
+        setHint('');                                      // "Your pick" is over
+        showClue('<div class="jp-clue-big">DAILY DOUBLE</div><div class="jp-clue-medium">' + (who == YOU || online() && isMe(who) ? 'You found it' : esc(who) + ' found it') + '</div>', { noUpper: true, category: info.category }).classList.add('jp-dd');
+        openFrom(from);
         podiumLine(who, 'Daily Double!');
         await say(who == YOU ? 'You\'ve found the Daily Double! You have ' + money(G.scores[YOU]) + '. What will you wager?'
                              : who + ', you\'ve found the Daily Double. You have ' + money(G.scores[who]) + '. What will you wager?', tok);
@@ -3542,7 +3661,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             if (gd && gd.wager != null) d = { wager: gd.wager, why: 'the same share as in the game they played' };
             wager = clamp(Math.round(d.wager), 5, max);
             showClue('<div class="jp-clue-big">DAILY DOUBLE</div><div class="jp-clue-medium">' + esc(who) + ' wagers ' + money(wager) +
-                     '</div><div class="jp-clue-why">' + esc(d.why) + '</div>', { noUpper: true, category: info.category });
+                     '</div><div class="jp-clue-why">' + esc(d.why) + '</div>', { noUpper: true, category: info.category }).classList.add('jp-dd');
             await csay(who, wager == G.scores[who] ? 'Let\'s make it a true Daily Double.' : 'I\'ll wager ' + wager, tok);
             if (!alive(tok)) return;
             await pause(500, tok);
@@ -3557,6 +3676,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let media = await mediaFor(info, tok);
         if (!alive(tok)) return;
         showClue(clueHtml(info), { category: info.category, value: 'Daily Double · ' + money(wager), media: media });
+        setSub(who == YOU || isMe(who) ? 'This one is only for <b class="jp-who">' + (who == YOU ? 'you' : esc(who)) + '</b>. Respond when the host has read it.' : 'This one is only for <b class="jp-who">' + esc(who) + '</b>.');
         await hostSay(info.queryText, 'clue');
         if (!alive(tok)) return;
         await playClueVideo(tok);
@@ -3579,15 +3699,14 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             if (isGhost(who)) right = JPGhost.dailyDouble(G.ghost.run, info.num, 0).right;
             let text = right ? (info.phrase + ' ' + JPJudge.stripHtml(info.abbrev) + '?') : (!isGhost(who) && wrongResponseText(clues[info.num], ddWho || who) || '(an incorrect response)');
             podiumLine(who, '<span class="jp-pending">' + esc(text) + '</span>');          // white until the host rules on it
-            setSub('<span class="jp-who">' + esc(who) + ':</span> ' + esc(text));
+            setSub(saidLine(who, esc(text)));
             await csay(who, JPReader.responseToSpeech(text.replace(/^\(|\)$/g, '')), tok);
             if (!alive(tok)) return;
             let ddCredit = isGhost(who) ? wager : othersCredit(info, wager);
             (G.cresults || (G.cresults = [ ])).push({ who: who, num: info.num, right: right, value: info.value, dd: true });
             adjustScore(who, right ? ddCredit : -ddCredit);
             podiumLine(who, '<span class="' + (right ? 'jp-correct' : 'jp-incorrect') + '">' + esc(text) + '</span>');
-            setSub('<span class="jp-who">' + esc(who) + ':</span> ' + esc(text) + ' &nbsp; <span class="' + (right ? 'jp-correct' : 'jp-incorrect') + '">' + esc(right ? pick(HOST_RIGHT) : pick(HOST_WRONG)) + '</span>' +
-                   (right ? '' : ' &nbsp; <span class="jp-note">Correct response: <em class="correct_response">' + info.correct + '</em></span>') + creditNote(ddCredit, wager));
+            setSub(saidLine(who, esc(text)) + ruled(right, esc(right ? pick(HOST_RIGHT) : pick(HOST_WRONG))) + (right ? '' : correctLine(info.correct)) + creditNote(ddCredit, wager));
             let takes = ddCredit ? (right ? ' That takes you to ' : ' That takes you down to ') + money(G.scores[who]) + '.' : ' No change in score on this one.';
             await say((right ? pick(HOST_RIGHT) + takes
                              : pick(HOST_WRONG) + ' The correct response: ' + info.phrase.toLowerCase() + ' ' + JPReader.responseToSpeech(info.abbrev) + '?' + takes), tok);
@@ -3738,7 +3857,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let inFinal = Object.keys(players).concat(hIn);
         let order = ranked(G.scores).filter(function(n) { return inFinal.indexOf(n) >= 0; }).reverse();
         showClue(fj.queryHtml.replace(/<a [^>]*>(.*?)<\/a>/g, '$1'), fjOpts);
-        setSub('<span class="jp-note">The correct response:</span> <em class="correct_response">' + fj.correct + '</em>');
+        setHint('');
+        setSub(correctLine(fj.correct));
         await say('The correct response: ' + fj.phrase.toLowerCase() + ' ' + JPReader.responseToSpeech(fj.correct) + '?', tok);
         if (!alive(tok)) return;
         await pause(800, tok);
@@ -3759,15 +3879,15 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             setSub('<span class="jp-who">' + esc(who) + '</span> <span class="jp-note">— ' + place + ' place, ' + money(preScores[who]) + '</span>');
             await say(intro, tok);
             if (!alive(tok)) return;
-            setSub('<span class="jp-who">' + esc(who) + ' wrote:</span> ' + (resp ? esc(resp) : '<i>(nothing)</i>'));
+            setSub(saidLine(who, resp ? esc(resp) : '<i>(nothing)</i>', true));
             podiumLine(who, '<span class="jp-pending">' + (resp ? esc(resp) : '(nothing)') + '</span>');     // white until "Correct!" / "Sorry, no."
             await say((who == YOU ? 'You wrote: ' : 'The response: ') + (resp ? JPReader.responseToSpeech(resp) : 'nothing.'), tok);
             if (!alive(tok)) return;
             await pause(600, tok);
             if (!alive(tok)) return;
             podiumLine(who, '<span class="' + (right ? 'jp-correct' : 'jp-incorrect') + '">' + (resp ? esc(resp) : '(nothing)') + '</span>');
-            setSub('<span class="jp-who">' + esc(who) + ' wrote:</span> ' + (resp ? esc(resp) : '<i>(nothing)</i>') + ' &nbsp; <span class="' + (right ? 'jp-correct' : 'jp-incorrect') + '">' + (right ? 'Correct!' : 'Sorry, no.') + '</span> &nbsp; wager ' + money(wager) +
-                   (why ? '<div class="jp-clue-why">' + esc(why) + '</div>' : ''));
+            setSub(saidLine(who, resp ? esc(resp) : '<i>(nothing)</i>', true) + ruled(right, right ? 'Correct!' : 'Sorry, no.') + '<span class="jp-part">Wagered ' + money(wager) + '</span>' +
+                   (why ? '<div class="jp-clue-why">' + esc(why) + '</div>' : ''), isYou && isMe(who) ? (right ? 'right' : 'wrong') : '');
             if (isYou && right && (!online() || isMe(who))) JPAudio.play('fjright');   // the chime, for someone at this keyboard
             await say(right ? 'That is correct!' : 'That is incorrect.', tok);
             if (!alive(tok)) return;
@@ -3779,7 +3899,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                     setOutcome(fjRec, isRight ? 'right' : 'wrong');
                     let ok = fjRec.outcome == 'right';
                     podiumLine(who, '<span class="' + (ok ? 'jp-correct' : 'jp-incorrect') + '">' + (resp ? esc(resp) : '(nothing)') + '</span>');
-                    if (clueSubEl && clueSubEl.isConnected) setSub('<span class="jp-who">' + esc(who) + ' wrote:</span> ' + (resp ? esc(resp) : '<i>(nothing)</i>') + ' &nbsp; <span class="' + (ok ? 'jp-correct' : 'jp-incorrect') + '">' + (ok ? 'Correct!' : 'Sorry, no.') + '</span> &nbsp; wager ' + money(wager) + ' <span class="jp-note">(overruled)</span>');
+                    if (clueSubEl && clueSubEl.isConnected) setSub(saidLine(who, resp ? esc(resp) : '<i>(nothing)</i>', true) + ruled(ok, ok ? 'Correct!' : 'Sorry, no.') + '<span class="jp-part">Wagered ' + money(wager) + '</span> <span class="jp-note">(overruled)</span>', ok ? 'right' : 'wrong');
                     if (U.stage.querySelector('.jp-again')) showFinalStandings();
                 };
             }
@@ -3813,7 +3933,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let useSpeech = S.answerMode == 'speech' && JPAudio.recognitionSupported();
         let me = who == YOU ? '' : '<span class="jp-who">' + esc(who) + ':</span> ';
         let your = who == YOU ? 'your' : who + '\'s';
-        showAnswerStrip(true, false);
+        showAnswerStrip(true, false, who);
         U.input.value = '';
         setTimer(seconds, 'green');
         let key = '<span class="jp-key">' + buzzKeyName(who) + '</span>';
@@ -4070,7 +4190,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             let need = G.online.players.map(function(p) { return p.user_id; }).filter(function(id) { return id != G.online.myId && JPOnline.isPresent(id); });
             let deadline = Date.now() + 20000;
             while (need.length && Date.now() < deadline && alive(tok)) {
-                setHint('Waiting for ' + joinNatural(need.map(function(id) { return '<b>' + esc(onlineNameOf(id) || '?') + '</b>'; })) + ' to finish hearing the clue…');
+                setCue('wait', 'Waiting for ' + joinNatural(need.map(function(id) { return '<b>' + esc(onlineNameOf(id) || '?') + '</b>'; })) + ' to finish hearing the clue…');
                 let ev = await JPOnline.waitFor('ready', function(p) { return p.num == num && p.attempt == attempt && need.indexOf(p.from) >= 0; }, deadline - Date.now());
                 if (!ev) break;
                 need.splice(need.indexOf(ev.from), 1);
@@ -4081,7 +4201,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             at = JPOnline.hostNow() + 500;
             JPOnline.send('lights', { num: num, attempt: attempt, at: at });
         } else {
-            setHint('Waiting for the others to finish hearing the clue…');
+            setCue('wait', 'Waiting for the others to finish hearing the clue…');
             let ev = await JPOnline.waitFor('lights', function(p) { return p.num == num && p.attempt == attempt; }, 75000);
             if (!alive(tok)) return null;
             if (!ev) { onlineLost(); return null; }
@@ -4104,8 +4224,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         try { requestAnimationFrame(function() { requestAnimationFrame(function() { litAt = Math.max(litAt, JPOnline.hostNow()); }); }); } catch (e) { }
         (G.online.lights || (G.online.lights = [ ])).push({ num: num, attempt: attempt, at: at, lit: litAt });   // for the tests: the same moment on every screen
         setTimer(S.buzzWindowSeconds, 'green');
-        setHint(hostHere() || true ? 'Ring in: ' + ringInHint() + '.' : '');
         let me = G.online.me;
+        if (userAllowed(me)) setCue('go', '<b>Now!</b> ' + capital(ringInHint()) + ' to ring in.'); else { setLit(true, true); setHint('The others can ring in now.'); }
         return new Promise(function(resolve) {
             let done = false, timers = [ ], offs = [ ], cands = [ ], scheduled = false;
             function finish(ev) { if (done) return; done = true; timers.forEach(clearTimeout); offs.forEach(function(f) { f(); }); handlers.buzz = null; resolve(ev); }
@@ -4139,7 +4259,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                     // Right away, on this screen: the podium lights and the buzzer sounds. The host's
                     // word on who was first follows in a moment; if it wasn't you, the light moves.
                     G.online.localBuzz = true;
-                    JPAudio.play('buzz'); lightPodium(who); setHint('Ringing in…');
+                    JPAudio.play('buzz'); lightPodium(who); setHint(''); setSub('Ringing in…');
                 }
                 if (hostHere()) candidate({ type: 'user', who: who, off: off });
                 else JPOnline.send('buzz', { num: num, attempt: attempt, off: off });
@@ -4523,8 +4643,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             let cell = boardCell(ev.num); if (cell) cell.classList.add('jp-picking');
             if (remaining.length > 1 && !isHuman(G.control)) {
                 let info = clueInfo(ev.num);
-                setHint('<b>' + esc(G.control) + '</b> picks.');
-                podiumLine(G.control, '&ldquo;' + esc(info.category.name) + ' for ' + money(info.value) + '&rdquo;');
+                setHint('<b>' + esc(G.control) + '</b> picks <b>' + esc(info.category.name) + '</b> for <b>' + money(info.value) + '</b>.');
+                lightPodium(G.control);
                 await csay(G.control, JPReader.categoryToSpeech(info.category.name) + ' for ' + info.value, tok);
                 if (!alive(tok)) return null;
             }

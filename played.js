@@ -201,7 +201,7 @@ window.JPPlayed = (function() {
             else if (pv && pv.before) opts.push({ key: 'prev', label: 'Play the previous game', href: 'showgame.php?game_id=' + pv.before + '#jplive-prev', note: 'before ' + showNo(pv.title) });
             if (newest && !c.games[newest.id]) opts.push({ key: 'newest', label: newest.aired == daysAgo(1) ? 'Play yesterday\'s game' : 'Play the most recent game', href: 'showgame.php?game_id=' + newest.id + '#jplive-next', note: 'aired ' + fmtDate(newest.aired + 'T12:00:00') });
             else if (newest) opts.push({ key: 'newest', label: 'The most recent game', note: 'played — check back after the next one airs', dim: true });
-            let playable = here && document.getElementById('live_btn');
+            let playable = here && document.getElementById('jeopardy_round');
             // Someone new, on a game: that game. Anywhere else, the newest one if we've seen it, or a good first one.
             if (style == 'new' && playable) opts.unshift({ key: 'here', label: 'Play this game', href: 'showgame.php?game_id=' + here });
             else if (style == 'new' && !newest) opts.unshift({ key: 'here', label: 'Play your first game', href: 'showgame.php?game_id=' + JPPlayed.FIRST_GAME + '#jplive-play' });
@@ -210,7 +210,7 @@ window.JPPlayed = (function() {
             let main = null;
             for (let k of order) { main = opts.find(function(o) { return o.key == k && o.href; }); if (main) break; }
             // Already on the page the big button would open: play it here.
-            let onIt = main && main.href && gameIdOf(main.href) == here && document.getElementById('live_btn');
+            let onIt = main && main.href && gameIdOf(main.href) == here && document.getElementById('jeopardy_round');
             let body = '';
             if (style == 'new') body += '<div class="jp-continue-last">Any game on this site can be played live.</div>';
             else if (last) body += '<div class="jp-continue-last">Last played: ' + esc(lastTitle) + (last.id == here ? ' (this page)' : '') + '</div>';

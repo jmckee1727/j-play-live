@@ -23,7 +23,9 @@ let bad = 0; const ok = (n, c, i) => { if (!c) bad++; console.log((c ? 'PASS ' :
     await page.waitForFunction(() => document.activeElement && document.activeElement.classList.contains('jp-start'), null, { timeout: 5000 });
     await page.keyboard.press('Tab');
     ok('Tab moves on from Start', await page.evaluate(() => document.activeElement.classList.contains('jp-all-settings')));
-    await page.keyboard.press('Enter'); ok('Enter opens All settings', await page.evaluate(() => document.querySelector('.jp-more-settings').open));
+    await page.keyboard.press('Enter'); ok('Enter opens Settings, on its tabs', await page.waitForFunction(() => document.activeElement && document.activeElement.getAttribute('role') == 'tab', null, { timeout: 3000 }).then(() => true, () => false));
+    await page.keyboard.press('ArrowRight'); ok('arrows change the tab', await page.evaluate(() => document.activeElement.dataset.tab == 'sound' && !document.querySelector('#jp-tabp-sound').hidden && document.querySelector('#jp-tabp-game').hidden));
+    await page.keyboard.press('Escape'); ok('Esc closes it, back on the Settings button', await page.evaluate(() => !document.querySelector('.jp-dialog') && document.activeElement.classList.contains('jp-all-settings')));
     await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Space');
     await page.waitForSelector('.jp-cell.jp-pickable', { timeout: 15000 }); ok('Space on Start starts the game', true);
     const at = () => page.evaluate(() => { const c = document.querySelector('.jp-kbd'); if (!c) return null; const all = [ ...document.querySelectorAll('.jp-value') ], i = all.indexOf(c); return (i % 6 + 1) + ',' + (Math.floor(i / 6) + 1); });

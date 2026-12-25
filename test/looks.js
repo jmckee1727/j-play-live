@@ -77,7 +77,9 @@ window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
             const w = q('.jp-wager'); if (w && ((stop == 'wager' && jpLiveDebug.state.round != 'FJ') || (stop == 'fjwager' && jpLiveDebug.state.round == 'FJ'))) { clearInterval(window.__bot); window.__there = true; return; } if (w) { window.__wagered = jpLiveDebug.state.round; w.value = Math.max(+w.min || 0, Math.min(+w.max, 1000)); w.dispatchEvent(new Event('input', { bubbles: true })); q('.jp-ok').click(); }
             const i = q('.jp-answer.jp-show .jp-input'); if (i && window.__wagered && ((stop == 'ddclue' && window.__wagered != 'FJ') || (stop == 'fjanswer' && window.__wagered == 'FJ'))) { clearInterval(window.__bot); window.__there = true; return; } if (i && !ans) { const c = jpLiveDebug.state.current; i.value = 'What is ' + String(c ? c.correct : '').replace(/<[^>]+>/g, '') + '?'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); if (stop == 'response' && played() >= n) { clearInterval(window.__bot); jpLiveDebug.settings.autoAdvanceMs = 60000; window.__there = true; return; } } ans = i;
         }, 25); }, { n, stop });
-        await p.waitForFunction(() => window.__there, null, { timeout: 100000 }); await p.waitForTimeout(stop == 'response' ? 500 : 150); return p;
+        // To the final round without playing 60 clues: all but one in each round count as played.
+        if (/^fj/.test(stop)) await p.evaluate(() => { const G = jpLiveDebug.state; for (let n = 1; n <= 60; n++) if (n % 30 != 1) G.played[n] = true; });
+        await p.waitForFunction(() => window.__there, null, { timeout: 60000 }); await p.waitForTimeout(stop == 'response' ? 500 : 150); return p;
     };
     // The rest of the screens, for a look at every one (also only by name; 'more' is all of them).
     const seeded = async () => { const p = await midgame(6, 'board'); return p; };

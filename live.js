@@ -3201,11 +3201,12 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let buttons = dd ? ((all <= 0 || all < max ? '<button class="jp-btn jp-secondary jp-max">Maximum (' + money(max) + ')</button> ' : '') +
                             (all > 0 ? '<button class="jp-btn jp-secondary jp-all" title="Wager everything you have: right, your money doubles">True Daily Double (' + money(all) + ')</button>' : ''))
                          : '<button class="jp-btn jp-secondary jp-max">All of it (' + money(max) + ')</button>';
+        setHint('');                                      // the board's own advice is over
         return new Promise(function(resolve) {
             let panel = showPanel('<h1>' + esc(title) + '</h1><p>' + note + '</p>' +
-                '<p><input type="number" class="jp-wager" min="' + min + '" max="' + max + '" step="1" value="' + Math.min(max, Math.max(min, 1000)) + '" style="font-size:1.6em;width:9em;min-width:9em"> ' +
+                '<p class="jp-wager-row"><input type="number" class="jp-wager" aria-label="Your wager" min="' + min + '" max="' + max + '" step="1" value="' + Math.min(max, Math.max(min, 1000)) + '"> ' +
                 '<button class="jp-btn jp-ok">Wager</button> ' + buttons +
-                (useVoice ? ' <span class="jp-mic jp-listening" style="margin-left:8px">Listening…</span> <span class="jp-heard-wager jp-note"></span>' : '') + '</p>' +
+                (useVoice ? ' <span class="jp-mic jp-listening">Listening…</span> <span class="jp-heard-wager jp-note"></span>' : '') + '</p>' +
                 '<p class="jp-note">Between ' + money(min) + ' and ' + money(max) + '. ' + (useVoice ? 'Say it ("twelve hundred"' + (dd && all > 0 ? ', "true Daily Double"' : ', "all of it"') + ') or type it and press' : 'Press') + ' <span class="jp-key">Enter</span> to confirm.</p>');
             let inp = panel.querySelector('.jp-wager'), heard = panel.querySelector('.jp-heard-wager'), allBtn = panel.querySelector('.jp-all'), maxBtn = panel.querySelector('.jp-max');
             setTimeout(function() { inp.focus(); inp.select(); }, 0);
@@ -3260,14 +3261,14 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let wager;
         if (isHuman(who) && online() && !isMe(who)) {
             let max = Math.max(G.scores[who], maxVal);
-            showPanel('<h1>Daily Double — ' + esc(info.category.name) + '</h1><p><b>' + esc(who) + '</b> is wagering…</p>' + standingsTable(true));
+            showPanel('<h1>Daily Double: ' + esc(info.category.name) + '</h1><p><b>' + esc(who) + '</b> is wagering…</p>' + standingsTable(true));
             let ev = await fromPlayerOrForce('wager', who, function(p) { return p.num == info.num; }, 45000, { num: info.num, amount: Math.min(max, 1000) });
             if (!alive(tok)) return;
             if (!ev) { onlineLost(); return; }
             wager = clamp(Math.round(+ev.amount) || 0, 0, max);
         } else if (isHuman(who)) {
             let max = Math.max(G.scores[who], maxVal);
-            wager = await promptWager(0, max, 'Daily Double — ' + info.category.name,
+            wager = await promptWager(0, max, 'Daily Double: ' + info.category.name,
                 (who == YOU ? 'You have ' : esc(who) + ', you have ') + money(G.scores[who]) + '. You may wager up to ' + money(max) + '.' + standingsTable(true), { voice: true, all: G.scores[who] });
             if (!alive(tok)) return;
             if (online()) JPOnline.send('wager', { num: info.num, amount: wager });
@@ -3390,13 +3391,13 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (online()) {
             let me = G.online.me;
             if (hIn.indexOf(me) >= 0) {
-                hWager[me] = await promptWager(0, G.scores[me], 'Final Jeopardy! — ' + fj.category.name, 'You have ' + money(G.scores[me]) + '. How much will you wager?' + standingsTable(true));
+                hWager[me] = await promptWager(0, G.scores[me], 'Final Jeopardy! ' + fj.category.name, 'You have ' + money(G.scores[me]) + '. How much will you wager?' + standingsTable(true));
                 if (!alive(tok)) return;
                 JPOnline.send('fjwager', { amount: hWager[me] });
                 podiumLine(me, 'wager locked in');
             }
             for (let hm of hIn) if (hm != me) {
-                showPanel('<h1>Final Jeopardy! — ' + esc(fj.category.name) + '</h1><p>Waiting for <b>' + esc(hm) + '</b> to wager…</p>' + standingsTable(true));
+                showPanel('<h1>Final Jeopardy! ' + esc(fj.category.name) + '</h1><p>Waiting for <b>' + esc(hm) + '</b> to wager…</p>' + standingsTable(true));
                 let ev = await fromPlayerOrForce('fjwager', hm, null, 75000, { amount: 0 });
                 if (!alive(tok)) return;
                 if (!ev) { onlineLost(); return; }
@@ -3404,7 +3405,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 podiumLine(hm, 'wager locked in');
             }
         } else for (let hm of hIn) {
-            hWager[hm] = await promptWager(0, G.scores[hm], 'Final Jeopardy! — ' + fj.category.name,
+            hWager[hm] = await promptWager(0, G.scores[hm], 'Final Jeopardy! ' + fj.category.name,
                 (hm == YOU ? 'You have ' : '<b>' + esc(hm) + '</b>, you have ') + money(G.scores[hm]) + '. How much will you wager?' + (humans().length > 1 ? ' <span class="jp-note">(the others look away)</span>' : '') + standingsTable(true));
             if (!alive(tok)) return;
             podiumLine(hm, 'wager locked in');
@@ -3412,7 +3413,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         for (let hm of humans()) if (hIn.indexOf(hm) < 0) markOut(hm, true);
         let youIn = hIn.length > 0;
         if (!youIn) {
-            showPanel('<h1>Final Jeopardy! — ' + esc(fj.category.name) + '</h1><p>' + (humans().length == 1 ? 'With ' + money(G.scores[YOU]) + ' you can\'t play' : 'With no money, nobody at the keyboard can play') + ' Final Jeopardy!, but you can still play along. Click or press ' + anyKeyHtml() + '.</p>').classList.add('jp-clickthrough');
+            showPanel('<h1>Final Jeopardy! ' + esc(fj.category.name) + '</h1><p>' + (humans().length == 1 ? 'With ' + money(G.scores[YOU]) + ' you can\'t play' : 'With no money, nobody at the keyboard can play') + ' Final Jeopardy!, but you can still play along. Click or press ' + anyKeyHtml() + '.</p>').classList.add('jp-clickthrough');
             await pause(2500, tok);
             if (!alive(tok)) return;
         }

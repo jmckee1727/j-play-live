@@ -1,7 +1,7 @@
 // A spoken answer, end to end, in the real extension: a recorded voice stands in for the microphone, the
 // listening model that runs on this computer hears it, and the judge rules on it. The made-up game is served
 // in place of the archive's page, so the first clue's answer is known (the Nile).
-//   say -o nile.wav --data-format=LEI16@48000 "[[slnc 1200]] What is the Nile? [[slnc 1800]]"      (macOS)
+//   say -v Samantha -o nile.wav --data-format=LEI16@48000 "[[slnc 1200]] What is the Nile? [[slnc 1800]]"      (macOS)
 //   node test/spoken_real.js nile.wav [outdir]
 // Downloads the listening model (about 210 MB) into a throwaway profile. No window, no real microphone, no account.
 // What it leaves out: the microphone itself, and Chrome's own question about it.

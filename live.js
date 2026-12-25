@@ -1856,7 +1856,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             '<div class="jp-setup-grid"><div class="jp-setup-main">' + challengeBanner() + '<div class="jp-intro">' + setupIntro() + '</div>' +
             (played ? '<details class="jp-how-again"><summary>How to play</summary><div class="jp-how-slot">' + howToPlay() + '</div></details>' : '<div class="jp-how-slot">' + howToPlay() + '</div>') +
             quickChoices() +
-            '<div class="jp-setup-actions"><button class="jp-btn jp-start">Start the game</button> <button class="jp-btn jp-secondary jp-all-settings">Settings</button> <button class="jp-btn jp-secondary jp-scores">High scores</button> <button class="jp-btn jp-secondary jp-cancel" data-esc>Back to the page</button></div>' +
+            '<div class="jp-setup-actions"><button class="jp-btn jp-start">Start the game</button> <button class="jp-btn jp-secondary jp-all-settings">Settings</button> <button class="jp-btn jp-secondary jp-scores"' + (played ? '' : ' hidden') + '>High scores</button> <button class="jp-btn jp-secondary jp-cancel" data-esc>Back to the page</button></div>' +
             '<p class="jp-note jp-mic-first" hidden></p></div>' +
             '<div class="jp-setup-side"><div class="jp-kit" hidden></div><div class="jp-online-slot"></div></div></div>'
         );

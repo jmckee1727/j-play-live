@@ -91,7 +91,7 @@ window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
         queue: () => online(async p => { await again(p); await p.click('.jp-unrated'); }), leaderboard: () => online(async p => { await again(p); await p.click('.jp-leaderboard'); }),
         pause: async () => { const p = await seeded(); await p.click('.jp-pause-btn'); return p; }, 'pause-settings': async () => { const p = await seeded(); await p.click('.jp-settings-btn'); return p; },
         results: async () => { const p = await seeded(); await p.click('.jp-pause-btn'); await p.click('.jp-show-results'); return p; }, rewind: async () => { const p = await seeded(); await p.click('.jp-pause-btn'); await p.click('.jp-show-rewind'); return p; },
-        roundend: async () => { const p = await seeded(); await p.evaluate(() => { jpLiveDebug.showRoundEnd('J'); }); return p; }, scores: async () => { const p = await open(BASE); await start(p); await p.click('.jp-scores'); return p; },
+        roundend: async () => { const p = await seeded(); await p.evaluate(() => { jpLiveDebug.showRoundEnd('J'); }); return p; }, scores: async () => { const p = await open(BASE); await start(p); await p.evaluate(() => document.querySelector('.jp-scores').click()); return p; },
         dd: () => midgame(0, 'wager'), 'dd-clue': () => midgame(0, 'ddclue'), fjcat: () => midgame(0, 'fjwager'), fj: () => midgame(0, 'fjanswer'),
         lost: () => online(p => p.evaluate(() => jpLiveDebug.lost())), waiting: () => online(p => p.evaluate(() => jpLiveDebug.waiting({ room: { id: 'r', host: 'b', mode: 'unrated', status: 'playing', archive_game_id: 9537 }, players: [ { user_id: 'a', name: 'Dana' }, { user_id: 'b', name: 'Priya' } ] }))),
     };

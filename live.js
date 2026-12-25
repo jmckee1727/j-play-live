@@ -4106,7 +4106,12 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (G.online.left && G.online.left[who]) goneFor = 30000;   // left for good: nothing to wait for
         let wait = hostHere() ? (JPOnline.isPresent(id) ? timeoutMs : Math.min(timeoutMs, Math.max(1500, 30000 - goneFor))) : 1800000;     // a host who has gone is noticed by itself (onlinePresence)
         if (hostHere() && !JPOnline.isPresent(id) && wait > 1500) setHint('Waiting for <b>' + esc(who) + '</b> to reconnect…');
-        let ev = await JPOnline.waitFor(type, match, wait);
+        // Someone whose page is new (they're asking to come back) won't answer from the old one: no waiting for that.
+        if (hostHere() && G.online.back && G.online.back[id]) wait = Math.min(wait, 200);
+        let waiting = JPOnline.waitFor(type, match, wait);
+        if (hostHere()) G.online.waitingOn = { id: id, skip: waiting.cancel };
+        let ev = await waiting;
+        if (online()) G.online.waitingOn = null;
         if (ev) return ev;
         if (hostHere()) { let p = Object.assign({ forced: true, who: who }, forcedData || { }); JPOnline.send(type, p); return Object.assign({ from: hostId }, p); }
         return null;
@@ -4988,6 +4993,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             if (!online() || !hostHere() || !G.round || !onlineNameOf(p.from) || p.from == G.online.myId) return;
             (G.online.back || (G.online.back = { }))[p.from] = true;
             answerRejoins();
+            let w = G.online.waitingOn;
+            if (w && w.id == p.from) w.skip();
         });
     }
     // Answers whoever asked, if this is a moment when the game can be handed over: between clues with no vote or

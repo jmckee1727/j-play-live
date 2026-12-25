@@ -156,10 +156,10 @@ if (process.env.PAUSE) {
       if (stageDuring !== stageBefore) errors.push('stage changed while paused');
       const rs = doc.querySelector('.jp-dialog .jp-resume'); if (rs) rs.click(); else errors.push('no resume button');
       // In the middle of a clue it stays frozen a moment more, so you can find your place; then it runs.
-      const back = doc.querySelector('.jp-back'), at = w.JPClock.now();
+      const back = doc.querySelector('.jp-resuming'), at = w.JPClock.now();
       if (back && !w.JPClock.paused) errors.push('running already behind "Ready?"');
       if (!back && w.JPClock.paused) errors.push('still paused after resume');
-      setTimeout(() => { if (w.JPClock.paused || doc.querySelector('.jp-back') || w.JPClock.now() <= at) errors.push('still paused after "Ready?"'); }, 2200);
+      setTimeout(() => { if (w.JPClock.paused || doc.querySelector('.jp-resuming') || w.JPClock.now() <= at) errors.push('still paused after "Ready?"'); }, 2200);
       console.log('pause #' + pauses + ' ok' + (back ? ', after a moment to find your place' : ''));
     }, 700);
   }, 4000);

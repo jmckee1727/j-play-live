@@ -2076,7 +2076,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let clue = JPClock.paused && !online() && !isHome() && G.phase == 'clue' && clueEl && clueEl.isConnected ? clueEl : null;
         if (!clue || comingBack) { closePauseMenu(); return; }
         if (pauseEl) { pauseEl.remove(); pauseEl = null; }
-        let note = h('div', 'jp-early jp-back', 'Ready?'); clue.appendChild(note);
+        let note = h('div', 'jp-early jp-resuming', 'Ready?'); clue.appendChild(note);
         comingBack = { note: note, timer: setTimeout(closePauseMenu, BACK_MS) };
     }
     function endComingBack() { if (comingBack) { clearTimeout(comingBack.timer); comingBack.note.remove(); comingBack = null; } }

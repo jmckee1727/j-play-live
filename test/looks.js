@@ -102,16 +102,24 @@ window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
         lost: () => online(p => p.evaluate(() => jpLiveDebug.lost())), waiting: () => online(p => p.evaluate(() => jpLiveDebug.waiting({ room: { id: 'r', host: 'b', mode: 'unrated', status: 'playing', archive_game_id: 9537 }, players: [ { user_id: 'a', name: 'Dana' }, { user_id: 'b', name: 'Priya' } ] }))),
     };
     const STORE = { 'your-pick': () => midgame(9, 'board'), 'store-1-clue': () => midgame(14, 'clue'), 'store-2-board': () => midgame(12, 'board'), 'store-3-response': () => midgame(17, 'response') };
-    for (const name of (only[0] == 'more' ? Object.keys(MORE) : only.length ? only : Object.keys(SCREENS))) {
+    for (const name of (only[0] == 'all' ? Object.keys(SCREENS).concat(Object.keys(MORE)) : only[0] == 'more' ? Object.keys(MORE) : only.length ? only : Object.keys(SCREENS))) {
         try {
             const p = await (SCREENS[name] || STORE[name] || MORE[name])();
             if (name == 'page') console.log('script load, ms:', JSON.stringify(p.loadMs));
             await p.screenshot({ path: path.join(OUT, name + '.png') });
             const over = await p.evaluate(() => { const r = document.querySelector('#jp_live'); if (!r || r.style.display == 'none') return ''; const bad = [ ]; r.querySelectorAll('*').forEach(e => { const b = e.getBoundingClientRect(); if (b.width && (b.right > innerWidth + 1 || b.left < -1) && getComputedStyle(e).position != 'absolute') bad.push(e.className); }); return bad.slice(0, 4).join(' | '); });
-            console.log(name, 'ok', over ? 'OVERFLOW ' + over : '');
+            // A button lying over words, over another button, or sticking out of its panel is a mistake wherever it is.
+            const over2 = await p.evaluate(() => { const r = document.querySelector('#jp_live'); if (!r || r.style.display == 'none') return ''; const bad = [ ], shown = e => { const b = e.getBoundingClientRect(); return b.width > 1 && b.height > 1 && getComputedStyle(e).visibility != 'hidden'; };
+                r.querySelectorAll('.jp-panel, .jp-dialog').forEach(box => { if (r.querySelector('.jp-dialog') && !box.closest('.jp-dialog')) return; const B = box.getBoundingClientRect(), btns = [ ...box.querySelectorAll('button') ].filter(shown);
+                    const words = [ ]; const w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT); while (w.nextNode()) { const t = w.currentNode; if (!t.data.trim() || !shown(t.parentElement)) continue; const g = document.createRange(); g.selectNodeContents(t); let view = B; for (let e = t.parentElement; e && e !== box; e = e.parentElement) if (/auto|scroll|hidden/.test(getComputedStyle(e).overflowY)) { const v = e.getBoundingClientRect(); view = { top: Math.max(view.top, v.top), bottom: Math.min(view.bottom, v.bottom) }; } for (const c of g.getClientRects()) if (c.top < view.bottom && c.bottom > view.top) words.push({ t, c: { left: c.left, right: c.right, top: Math.max(c.top, view.top), bottom: Math.min(c.bottom, view.bottom) } }); }
+                    for (const b of btns) { const c = b.getBoundingClientRect(); if (c.left < B.left - 1 || c.right > B.right + 1) bad.push('"' + b.textContent.trim() + '" sticks out'); for (const x of words) if (!b.contains(x.t) && !x.t.parentElement.contains(b) && x.c.left < c.right - 2 && x.c.right > c.left + 2 && x.c.top < c.bottom - 3 && x.c.bottom > c.top + 3) { bad.push('"' + b.textContent.trim() + '" covers "' + x.t.data.trim().slice(0, 30) + '"'); break; } } });
+                return [ ...new Set(bad) ].slice(0, 5).join('; '); });
+            if (over2) errors.push(name + ': ' + over2);
+            console.log(name, 'ok', (over ? 'OVERFLOW ' + over : '') + (over2 ? ' MISPLACED ' + over2 : ''));
             await p.context().close();
         } catch (e) { console.log(name, 'FAILED', e.message.split('\n')[0]); errors.push(name + ': ' + e.message.split('\n')[0]); }
     }
     await browser.close();
     console.log('page errors:', errors.length, [ ...new Set(errors) ].slice(0, 8));
+    if (process.env.STRICT) process.exit(errors.filter(e => !/Failed to fetch/.test(e)).length ? 1 : 0);
 })();

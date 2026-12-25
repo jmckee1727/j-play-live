@@ -52,7 +52,7 @@ const QUIET = { voiceEngine: 'system', earEngine: 'chrome', micMode: 'off', sfx:
         ok('lights on while locked out: no "Now!" yet, the frame stays red', !seen.now && seen.red, JSON.stringify(seen)); ok('"Now!" comes when the lockout ends', seen.t > 300 && seen.t < 900, seen.t); ok('and that press rings in', seen.answering && !seen.left);
 
         // ---- pause in the middle of an answer
-        await p.keyboard.type('the N'); await p.click('.jp-pause-btn'); await p.waitForSelector('.jp-resume'); await p.click('.jp-resume'); await p.waitForSelector('.jp-back'); ok('resuming in a clue: a moment first, with the clock still stopped', await G(p, () => JPClock.paused)); await p.waitForFunction(() => !JPClock.paused); await p.waitForTimeout(80); await p.keyboard.type('ile');
+        await p.keyboard.type('the N'); await p.click('.jp-pause-btn'); await p.waitForSelector('.jp-resume'); await p.click('.jp-resume'); await p.waitForSelector('.jp-resuming'); ok('resuming in a clue: a moment first, with the clock still stopped', await G(p, () => JPClock.paused)); await p.waitForFunction(() => !JPClock.paused); await p.waitForTimeout(80); await p.keyboard.type('ile');
         ok('after a pause the typing goes on where it was', await p.inputValue('.jp-input') == 'the Nile', await p.inputValue('.jp-input'));
         await p.keyboard.press('Enter'); await p.waitForFunction(() => jpLiveDebug.state.results.length == 1);
         ok('and it is judged', await G(p, () => jpLiveDebug.state.results[0].outcome) == 'right');

@@ -545,7 +545,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         try { return new Date(+m[1], +m[2] - 1, +m[3], 12).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }); } catch (e) { return ''; }
     }
 
-    function setHint(html) { U.hint.innerHTML = html || ''; }
+    function setHint(html) { U.root.classList.remove('jp-cued'); U.hint.innerHTML = html || ''; }
 
     // The timer bar is a CSS transition (scaled, not resized, so a slow computer has little to draw);
     // on pause we freeze it where it is and on resume restart the transition for the time that is left.
@@ -777,7 +777,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let measure = function() {
             let cs = getComputedStyle(clueEl), room = clueEl.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0) - 6;
             let each = (beside ? room : room * 0.55) / Math.max(1, shows.length) - (shows.length > 1 ? 8 : 0);
-            shows.forEach(function(el) { el.style.maxHeight = Math.max(60, Math.floor(each)) + 'px'; });
+            // The archive's pictures are small: up to half as large again, as far as there's room.
+            shows.forEach(function(el) { el.style.maxHeight = Math.max(60, Math.floor(each)) + 'px'; el.style.height = el.naturalHeight ? Math.round(el.naturalHeight * 1.5) + 'px' : ''; });
             avail = room - (clueMediaEl && clueMediaEl.isConnected && !beside ? clueMediaEl.offsetHeight + 14 : 0);
         };
         measure();
@@ -1032,6 +1033,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         U.mic.textContent = listening ? 'Listening…' : S.answerMode == 'speech' ? 'Mic off' : who && who != YOU ? who : '';
         U.heard.textContent = '';
         U.input.value = '';
+        U.input.placeholder = listening ? 'or type it' : 'Type your response';
         if (on) setTimeout(function() { U.input.focus(); }, 0);
         else U.input.blur();
     }
@@ -4154,7 +4156,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             let need = G.online.players.map(function(p) { return p.user_id; }).filter(function(id) { return id != G.online.myId && JPOnline.isPresent(id); });
             let deadline = Date.now() + 20000;
             while (need.length && Date.now() < deadline && alive(tok)) {
-                setHint('Waiting for ' + joinNatural(need.map(function(id) { return '<b>' + esc(onlineNameOf(id) || '?') + '</b>'; })) + ' to finish hearing the clue…');
+                setCue('wait', 'Waiting for ' + joinNatural(need.map(function(id) { return '<b>' + esc(onlineNameOf(id) || '?') + '</b>'; })) + ' to finish hearing the clue…');
                 let ev = await JPOnline.waitFor('ready', function(p) { return p.num == num && p.attempt == attempt && need.indexOf(p.from) >= 0; }, deadline - Date.now());
                 if (!ev) break;
                 need.splice(need.indexOf(ev.from), 1);
@@ -4165,7 +4167,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             at = JPOnline.hostNow() + 500;
             JPOnline.send('lights', { num: num, attempt: attempt, at: at });
         } else {
-            setHint('Waiting for the others to finish hearing the clue…');
+            setCue('wait', 'Waiting for the others to finish hearing the clue…');
             let ev = await JPOnline.waitFor('lights', function(p) { return p.num == num && p.attempt == attempt; }, 75000);
             if (!alive(tok)) return null;
             if (!ev) { onlineLost(); return null; }
@@ -4223,7 +4225,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                     // Right away, on this screen: the podium lights and the buzzer sounds. The host's
                     // word on who was first follows in a moment; if it wasn't you, the light moves.
                     G.online.localBuzz = true;
-                    JPAudio.play('buzz'); lightPodium(who); setHint('Ringing in…');
+                    JPAudio.play('buzz'); lightPodium(who); setHint(''); setSub('Ringing in…');
                 }
                 if (hostHere()) candidate({ type: 'user', who: who, off: off });
                 else JPOnline.send('buzz', { num: num, attempt: attempt, off: off });

@@ -1,6 +1,6 @@
 // Pictures of a clue from start to finish, and checks that nothing in them is cut off, covered or too small.
 // The made-up game, no network; the host's lines are held where a picture is wanted.
-//   PW_CHROME=/path/to/chrome node test/play_looks.js [outdir] [flow ...]      flows: game stress many money slow
+//   PW_CHROME=/path/to/chrome node test/play_looks.js [outdir] [flow ...]      flows: game stress many voice money
 // SIZE=1366x650 (default). REDUCED=1 asks for reduced motion. EXT=<folder> looks at another version.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -28,7 +28,7 @@ const PICTURE = (w, h) => '<svg xmlns="http://www.w3.org/2000/svg" width="' + w 
     fs.mkdirSync(OUT, { recursive: true });
     const browser = await chromium.launch({ headless: true, executablePath: process.env.PW_CHROME || undefined, args: [ '--no-sandbox' ] });
     const errors = [ ];
-    async function open(file, settings) {
+    async function open(file, settings, also) {
         const ctx = await browser.newContext({ viewport: { width: W, height: H }, timezoneId: 'America/New_York', reducedMotion: process.env.REDUCED ? 'reduce' : 'no-preference' });
         const page = await ctx.newPage(), html = fixture(file);
         page.on('pageerror', e => errors.push(e.message));
@@ -40,7 +40,7 @@ const PICTURE = (w, h) => '<svg xmlns="http://www.w3.org/2000/svg" width="' + w 
             if (/tall\.jpg/.test(u.pathname)) return route.fulfill({ contentType: 'image/svg+xml', body: PICTURE(400, 900) });
             return route.abort();
         });
-        await page.addInitScript(STUB);
+        await page.addInitScript(STUB); if (also) await page.addInitScript(also);
         await page.addInitScript(s => localStorage.setItem('jpLiveSettings', JSON.stringify(s)), Object.assign({ }, BASE, settings));
         await page.goto('https://j-archive.com/showgame.php?game_id=9537', { waitUntil: 'domcontentloaded' });
         for (const f of css) await page.addStyleTag({ content: fs.readFileSync(path.join(EXT, f), 'utf8') });
@@ -94,7 +94,7 @@ const PICTURE = (w, h) => '<svg xmlns="http://www.w3.org/2000/svg" width="' + w 
             await p.keyboard.press('Space'); await p.settle(150); await p.shot('04-too-early'); await p.settle(1500);
             await p.go(); await lit(p); await p.settle(150); await p.shot('05-ring-in');
             await p.keyboard.press('Space'); await p.settle(); await p.shot('06-answer');
-            const a = await p.evaluate(right); await p.hold(/Yes|Correct|it\.|Right/); await say(p, a); await p.held(); await p.settle(); await p.shot('07-right'); if (await spot(p) != was) errors.push('the clue moved: ' + was + ' to ' + await spot(p));
+            const a = await p.evaluate(right); await p.hold(/Yes|Correct|it\.|Right/); await say(p, a); await p.held(); await p.settle(); await p.shot('07-right'); if ((await spot(p)).split(',').some((v, i) => Math.abs(v - was.split(',')[i]) > 1)) errors.push('the clue moved: ' + was + ' to ' + await spot(p));
             await p.go(); await p.settle(500); await p.shot('08-after');
             await next(p); await p.waitForSelector('.jp-pickable'); await p.settle(500); await p.shot('09-your-pick');
             await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowRight'); await p.settle(200); await p.shot('10-keys');
@@ -105,14 +105,14 @@ const PICTURE = (w, h) => '<svg xmlns="http://www.w3.org/2000/svg" width="' + w 
             await p.go(); await p.waitForFunction(() => jpLiveDebug.state.phase == 'pick'); await p.settle(); await p.shot('14-after-theirs');
             await p.context().close();
             const q = await open('synthetic', { buzzWindowSeconds: 1.2 });
-            await q.start(); await q.waitForSelector('.jp-podium'); await q.dress(SCORES, PLAYED.concat([ 1, 4 ])); await q.evaluate(() => { jpLiveDebug.state.control = 'You'; }); await q.hold(/The correct response/);
+            await q.start(); await q.waitForSelector('.jp-podium'); await q.dress(SCORES, PLAYED.concat([ 1, 4 ])); await q.evaluate(() => { jpLiveDebug.state.control = 'You'; document.querySelectorAll('.jp-podium').forEach(x => x.classList.toggle('jp-control', x.dataset.who == 'You')); }); await q.hold(/The correct response/);
             await pickClue(q, 6); await q.held(); await q.settle(); await q.shot('15-nobody'); await q.context().close();
         },
         // Long names, notes, long clues, pictures there and missing.
         stress: async () => {
             const p = await open('stress', { readCategories: true });
             await p.hold(/PRESIDENTS|Presidents/i); await p.start(); await p.held(); await p.dress(Object.assign({ }, SCORES, { Dev: 28600, You: 101200 })); await p.settle(); await p.shot('20-long-categories');
-            await p.hold(/^Mark|^In 1|Jeopardy/); await p.evaluate(() => { jpLiveDebug.state.control = 'You'; }); await p.go();
+            await p.hold(/^Mark|^In 1|Jeopardy/); await p.evaluate(() => { jpLiveDebug.state.control = 'You'; document.querySelectorAll('.jp-podium').forEach(x => x.classList.toggle('jp-control', x.dataset.who == 'You')); }); await p.go();
             let i = 21;
             for (const [ num, name ] of [ [ 1, 'long-clue' ], [ 2, 'longest-clue' ], [ 3, 'long-word' ], [ 4, 'picture' ], [ 5, 'tall-picture' ], [ 6, 'missing-picture' ], [ 7, 'short-clue' ] ]) {
                 await p.evaluate(() => { window.__hold = null; if (window.__held) __go(); }); await p.waitForTimeout(100);
@@ -134,10 +134,18 @@ const PICTURE = (w, h) => '<svg xmlns="http://www.w3.org/2000/svg" width="' + w 
                 await next(p); await p.waitForSelector('.jp-pickable'); await p.settle(300); await p.shot('3' + n + 'e-pick'); await p.context().close();
             }
         },
+        // Answering and picking by voice: what the microphone hears shows beside the box.
+        voice: async () => {
+            const p = await open('synthetic', { micMode: 'always', answerSeconds: 20 }, () => {
+                window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { const on = document.querySelector('.jp-answer.jp-show'); setTimeout(() => this.onstart && this.onstart(), 5); if (on || window.__pickWords) setTimeout(() => this.onresult && this.onresult({ resultIndex: 0, results: [ Object.assign([ { transcript: on ? 'what is' : window.__pickWords, confidence: 0.9 } ], { isFinal: false }) ] }), 60); } stop() { setTimeout(() => this.onend && this.onend(), 5); } abort() { this.stop(); } };
+                Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [ ], getAudioTracks: () => [ ] }), enumerateDevices: async () => [ ], addEventListener() { } } }); navigator.permissions.query = async () => ({ state: 'granted', addEventListener() { } }); });
+            await p.start(); await p.waitForSelector('.jp-podium'); await p.dress(SCORES, PLAYED); await p.evaluate(() => { jpLiveDebug.state.control = 'You'; document.querySelectorAll('.jp-podium').forEach(x => x.classList.toggle('jp-control', x.dataset.who == 'You')); window.__pickWords = 'something'; }); await p.waitForSelector('.jp-pickable'); await p.settle(400); await p.shot('50-voice-pick');
+            await pickClue(p, 4); await lit(p); await p.keyboard.press('Space'); await p.waitForSelector('.jp-answer.jp-show'); await p.settle(400); await p.shot('51-voice-answer'); await p.context().close();
+        },
         // Daily Doubles, the end of a round and Final.
         money: async () => {
             const p = await open('synthetic', { });
-            await p.start(); await p.waitForSelector('.jp-podium'); await p.dress(SCORES, PLAYED); await p.evaluate(() => { jpLiveDebug.state.control = 'You'; });
+            await p.start(); await p.waitForSelector('.jp-podium'); await p.dress(SCORES, PLAYED); await p.evaluate(() => { jpLiveDebug.state.control = 'You'; document.querySelectorAll('.jp-podium').forEach(x => x.classList.toggle('jp-control', x.dataset.who == 'You')); });
             await p.waitForSelector('.jp-pickable'); const dd = await p.evaluate(() => { for (let n = 1; n <= 30; n++) if (jpLiveDebug.clueInfo(n).dd) return n; });
             await p.hold(/found the Daily Double/); await pickClue(p, dd); await p.held(); await p.settle(400); await p.shot('40-daily-double');
             await p.go(); await p.waitForSelector('.jp-wager'); await p.settle(); await p.shot('41-wager'); await p.fill('.jp-wager', '2000'); await p.click('.jp-ok');

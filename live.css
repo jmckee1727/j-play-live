@@ -80,7 +80,7 @@ html.jp-live-on, html.jp-live-on body { overflow: hidden !important; }
 .jp-cell.jp-cathead.jp-done { background: #a9b1de; }
 .jp-cell.jp-cathead.jp-unread { background: var(--deep); color: transparent; }
 .jp-cell.jp-cathead.jp-reading { background: var(--yellow); }
-.jp-cell.jp-value { color: #fff; font-family: var(--board); font-weight: normal; font-size: clamp(1.5em, 6.4vh, 4.4em); letter-spacing: 0.01em; line-height: 1; }
+.jp-cell.jp-value { color: #fff; font-family: var(--board); font-weight: normal; font-size: clamp(1.5em, min(6.4vh, 4.6vw), 5em); letter-spacing: 0.01em; line-height: 1; }
 .jp-cell.jp-value .jp-dollar { font-size: 0.62em; align-self: center; margin-right: 0.08em; color: var(--yellow); }
 .jp-cell.jp-value.jp-pickable { cursor: pointer; }
 .jp-cell.jp-value.jp-pickable:hover { background: var(--tile-up); }
@@ -141,7 +141,7 @@ html.jp-live-on, html.jp-live-on body { overflow: hidden !important; }
 .jp-clue-text.jp-upper { text-transform: uppercase; letter-spacing: 0.01em; }
 .jp-clue-text img, .jp-clue-text video { max-height: 40vh; max-width: 80%; display: block; margin: 12px auto 0; }
 .jp-clue-media { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 14px; text-transform: none; }
-.jp-clue-media img, .jp-clue-media video { max-height: 38vh; max-width: 100%; display: block; border-radius: 8px; }   /* fitClueText() sets the height there is */
+.jp-clue-media img, .jp-clue-media video { max-height: 38vh; max-width: 100%; object-fit: contain; display: block; border-radius: 8px; }   /* fitClueText() sets the height there is */
 .jp-clue.jp-beside { flex-direction: row; gap: 3%; }
 .jp-clue.jp-beside .jp-clue-text { flex: none; }
 .jp-clue.jp-beside .jp-clue-media { flex: 0 1 auto; min-width: 0; max-width: 46%; margin: 0; }
@@ -244,10 +244,14 @@ em.correct_response { font-style: normal; }
 .jp-answer-time .jp-timer-fill { background: #ff6a5e; }
 .jp-mic { white-space: nowrap; font-weight: bold; }
 .jp-mic:empty { display: none; }
-.jp-mic.jp-listening::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 50%; background: #ff5a50; animation: jp-blink 1s infinite; }
+.jp-mic.jp-listening::before { content: ""; display: inline-block; width: 0.7em; height: 0.7em; margin-right: 0.5em; border-radius: 50%; background: #ff5a50; animation: jp-blink 1s infinite; }
 @keyframes jp-blink { 50% { opacity: 0.2; } }
 .jp-heard { flex: 1; font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jp-heard:empty { flex: 0; }
+/* answering by voice: what it hears gets the room, the box for typing steps aside */
+.jp-answer:has(.jp-listening) .jp-mic, .jp-answer:has(.jp-listening) .jp-heard { font-size: clamp(18px, 3vh, 30px); }
+.jp-answer:has(.jp-listening) .jp-heard { flex: 1; order: 1; text-align: left; font-style: normal; }
+.jp-answer:has(.jp-listening) input.jp-input { flex: 0 1 34%; order: 2; }
 
 /* ---- the players ---- */
 .jp-podiums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: 100%; max-width: calc(var(--wide) + 2 * var(--side)); margin: 0 auto; padding: 2px var(--side) 4px; font-size: clamp(16px, 1.95vh, 23px); }
@@ -545,6 +549,7 @@ table.jp-rewind td.jp-rw-info { min-width: 14em; }
     .jp-board { gap: 6px; }
 }
 @media (max-height: 700px) { .jp-standings-now { display: none; } }   /* the players' cards say it already */
+@media (max-width: 860px) { .jp-on-board .jp-podium.jp-control .jp-pname::after { display: none; } #jp_live:not(.jp-home) .jp-cat { display: none; } }   /* the card's color and the clue's own strip say it */
 @media (max-width: 1040px) { .jp-on-board .jp-podiums.jp-many .jp-podium.jp-control .jp-pname::after { display: none; } .jp-result-choice { white-space: normal; } .jp-mic { min-width: 0; } }
 @media (max-width: 700px) { .jp-how { grid-template-columns: 1fr; } .jp-how li { flex-direction: row; } .jp-row { grid-template-columns: 1fr; } .jp-brand span { display: none; } }
 

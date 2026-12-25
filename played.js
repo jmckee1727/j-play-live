@@ -123,7 +123,9 @@ window.JPPlayed = (function() {
         }
         return null;
     }
-    return { note: note, importScores: importScores, importIds: importIds, get: get, read: read, forget: forget, nextUp: nextUp, prevUp: prevUp, style: style, readDates: readDates, noteDates: noteDates, newestComplete: newestComplete };
+    // A complete game to start with, for someone who has none (the welcome page opens the same one).
+    const FIRST_GAME = 9537;
+    return { FIRST_GAME: FIRST_GAME, note: note, importScores: importScores, importIds: importIds, get: get, read: read, forget: forget, nextUp: nextUp, prevUp: prevUp, style: style, readDates: readDates, noteDates: noteDates, newestComplete: newestComplete };
 })();
 
 // ---- the page: badges, the note on a played game, the continue panel ----
@@ -134,7 +136,7 @@ window.JPPlayed = (function() {
     function money(n) { n = Math.round(+n || 0); return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US'); }
     function el(tag, cls, html) { let e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function(ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); }
-    function played(rec) { return rec.cloud && !rec.d ? 'Played (per your account)' : 'Played ' + fmtDate(rec.d) + (typeof rec.s == 'number' ? ' — ' + money(rec.s) + (rec.w ? ', won' : '') : '') + (rec.n > 1 ? ' (' + rec.n + ' times)' : '') + (rec.p > 1 ? ', ' + rec.p + ' players' : ''); }
+    function played(rec) { return rec.cloud && !rec.d ? 'Played (per your account)' : 'Played ' + fmtDate(rec.d) + (typeof rec.s == 'number' ? ' for ' + money(rec.s) + (rec.w ? ', won' : '') : '') + (rec.n > 1 ? ' (' + rec.n + ' times)' : '') + (rec.p > 1 ? ', ' + rec.p + ' players' : ''); }
     let here = gameIdOf(location.pathname + location.search);
 
     const MONTHS = { january: 1, february: 2, march: 3, april: 4, may: 5, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12 };
@@ -145,6 +147,7 @@ window.JPPlayed = (function() {
         if (m && MONTHS[m[1].toLowerCase()]) return m[3] + '-' + String(MONTHS[m[1].toLowerCase()]).padStart(2, '0') + '-' + String(+m[2]).padStart(2, '0');
         return '';
     }
+    function daysAgo(n) { let d = new Date(); d.setDate(d.getDate() - n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
     function noteNewest() {
         let max = +here || 0, found = { };
         document.querySelectorAll('a[href*="showgame.php?game_id="]').forEach(function(a) {
@@ -196,21 +199,25 @@ window.JPPlayed = (function() {
             else if (nx && nx.after) opts.push({ key: 'next', label: 'Play the next game', href: 'showgame.php?game_id=' + nx.after + '#jplive-continue', note: 'after ' + showNo(nx.title) + ', once the archive has it' });
             if (pv && pv.id) opts.push({ key: 'prev', label: 'Play the previous game', href: 'showgame.php?game_id=' + pv.id + '#jplive-next', note: 'before ' + showNo(pv.title) });
             else if (pv && pv.before) opts.push({ key: 'prev', label: 'Play the previous game', href: 'showgame.php?game_id=' + pv.before + '#jplive-prev', note: 'before ' + showNo(pv.title) });
-            if (newest && !c.games[newest.id]) opts.push({ key: 'newest', label: style == 'new' ? 'Play yesterday\'s game' : 'Play the most recent game', href: 'showgame.php?game_id=' + newest.id + '#jplive-next', note: 'aired ' + fmtDate(newest.aired + 'T12:00:00') });
+            if (newest && !c.games[newest.id]) opts.push({ key: 'newest', label: newest.aired == daysAgo(1) ? 'Play yesterday\'s game' : 'Play the most recent game', href: 'showgame.php?game_id=' + newest.id + '#jplive-next', note: 'aired ' + fmtDate(newest.aired + 'T12:00:00') });
             else if (newest) opts.push({ key: 'newest', label: 'The most recent game', note: 'played — check back after the next one airs', dim: true });
+            let playable = here && document.getElementById('live_btn');
+            // Someone new, on a game: that game. Anywhere else, the newest one if we've seen it, or a good first one.
+            if (style == 'new' && playable) opts.unshift({ key: 'here', label: 'Play this game', href: 'showgame.php?game_id=' + here });
+            else if (style == 'new' && !newest) opts.unshift({ key: 'here', label: 'Play your first game', href: 'showgame.php?game_id=' + JPPlayed.FIRST_GAME + '#jplive-play' });
             opts.push({ key: 'online', label: 'Play online', href: 'showgame.php?game_id=' + ((nx && (nx.id || nx.after)) || (newest && newest.id) || here || 9537) + '#jplive-online', note: 'friends, or a ranked match' });
-            let order = { online: [ 'online', 'next', 'newest', 'prev' ], newest: [ 'newest', 'prev', 'next', 'online' ], 'new': [ 'newest', 'next', 'online' ], backward: [ 'prev', 'next', 'newest', 'online' ], forward: [ 'next', 'newest', 'prev', 'online' ] }[style] || [ 'next', 'online' ];
+            let order = { online: [ 'online', 'next', 'newest', 'prev' ], newest: [ 'newest', 'prev', 'next', 'online' ], 'new': [ 'here', 'newest', 'next', 'online' ], backward: [ 'prev', 'next', 'newest', 'online' ], forward: [ 'next', 'newest', 'prev', 'online' ] }[style] || [ 'next', 'online' ];
             let main = null;
             for (let k of order) { main = opts.find(function(o) { return o.key == k && o.href; }); if (main) break; }
             // Already on the page the big button would open: play it here.
             let onIt = main && main.href && gameIdOf(main.href) == here && document.getElementById('live_btn');
             let body = '';
-            if (style == 'new') body += '<div class="jp-continue-last">New here? Start with the newest game that\'s complete' + (newest ? '' : ' — open the archive\'s front page or a season list to find it') + '.</div>';
+            if (style == 'new') body += '<div class="jp-continue-last">Any game on this site can be played live.</div>';
             else if (last) body += '<div class="jp-continue-last">Last played: ' + esc(lastTitle) + (last.id == here ? ' (this page)' : '') + '</div>';
-            if (main) body += '<div class="jp-continue-actions">' + (onIt ? '<button class="jp-continue-go" data-key="' + main.key + '">▶ ' + esc(main.label) + '</button>' : '<a class="jp-continue-go" href="' + esc(main.href) + '">▶ ' + esc(main.label) + '</a>') + (main.note ? ' <span class="jp-continue-note">' + esc(main.note) + '</span>' : '') + '</div>';
+            if (main) body += '<div class="jp-continue-actions">' + (onIt ? '<button class="jp-continue-go" data-key="' + main.key + '">' + esc(main.label) + '</button>' : '<a class="jp-continue-go" href="' + esc(main.href) + '">' + esc(main.label) + '</a>') + (main.note ? ' <span class="jp-continue-note">' + esc(main.note) + '</span>' : '') + '</div>';
             let rest = opts.filter(function(o) { return o !== main; });
-            if (rest.length) body += '<div class="jp-continue-more">' + rest.map(function(o) { return o.href ? '<div><a href="' + esc(o.href) + '">' + esc(o.label) + '</a>' + (o.note ? ' <span class="jp-continue-note">— ' + esc(o.note) + '</span>' : '') + '</div>' : '<div class="jp-continue-dim">' + esc(o.label) + (o.note ? ' <span class="jp-continue-note">— ' + esc(o.note) + '</span>' : '') + '</div>'; }).join('') + '</div>';
-            let box = el('div', 'jp-continue', '<div class="jp-continue-head">J-Play Live <button class="jp-continue-x" title="Hide for now">×</button></div>' + body);
+            if (rest.length) body += '<div class="jp-continue-more">' + rest.map(function(o) { return o.href ? '<div><a href="' + esc(o.href) + '">' + esc(o.label) + '</a>' + (o.note ? ' <span class="jp-continue-note">' + esc(o.note) + '</span>' : '') + '</div>' : '<div class="jp-continue-dim">' + esc(o.label) + (o.note ? ' <span class="jp-continue-note">' + esc(o.note) + '</span>' : '') + '</div>'; }).join('') + '</div>';
+            let box = el('div', 'jp-continue', '<div class="jp-continue-head"><svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#fc3"/><circle cx="16" cy="16" r="10.5" fill="#fff"/><circle cx="16" cy="16" r="5.5" fill="#e2231a"/></svg> J-Play Live <button class="jp-continue-x" title="Hide for now" aria-label="Hide for now">×</button></div>' + body);
             document.body.appendChild(box);
             box.querySelector('.jp-continue-x').onclick = function() { box.remove(); try { sessionStorage.setItem('jpLiveContinueHidden', '1'); } catch (e) { } };
             let go = box.querySelector('button.jp-continue-go');

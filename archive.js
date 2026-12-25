@@ -529,17 +529,20 @@ function createScores(containing_el, nicknames)
 function createButtons(containing_el, dj_el, fj_el)
 {
     let div_el = document.createElement('div');
-    let html = '<br><table align="center" valign="middle"><tr><td>'
-             + '<button id="live_btn" class="pLaYliveBtn">&#9654; Play Live</button>'
-             + '<button id="toggle_btn">Toggle game style</button>'
-             + '<button id="J_btn">Start Jeopardy!</button>';
+    // Play Live is the way in; j-play's own buttons, for stepping through a game by hand, fold away under it.
+    let html = '<br><div align="center"><button id="live_btn" class="pLaYliveBtn">'
+             + '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#0a1145"/><circle cx="16" cy="16" r="10.5" fill="#fff"/><circle cx="16" cy="16" r="5.5" fill="#e2231a"/></svg>'
+             + 'Play Live</button>'
+             + '<details class="pLaYreview"><summary>Or step through this game yourself</summary><div>'
+             + '<button id="toggle_btn">Toggle game style</button> '
+             + '<button id="J_btn">Start Jeopardy!</button> ';
     if (dj_el)
-        html += '<button id="DJ_btn">Start Double Jeopardy!</button>';
+        html += '<button id="DJ_btn">Start Double Jeopardy!</button> ';
     if (fj_el)
-        html += '<button id="FJ_btn">Start Final Jeopardy!</button>';
-    html += '<button id="upper_btn">Toggle uppercase clues</button>';
+        html += '<button id="FJ_btn">Start Final Jeopardy!</button> ';
+    html += '<button id="upper_btn">Toggle uppercase clues</button> ';
     html += '<button id="help_btn">Show/Hide help</button>';
-    html += '</td></tr></table>';
+    html += '</div></details></div>';
 
     div_el.innerHTML = html;
 

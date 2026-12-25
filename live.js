@@ -1104,10 +1104,10 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             rows += '<div class="jp-player-row" data-i="' + i + '">' +
                 (count > 1 ? '<input class="jp-pname" maxlength="16" placeholder="' + (i == 0 ? 'You' : 'Player ' + (i + 1)) + '" value="' + esc(p.name || '') + '"> ' : '') +
                 (count > 1 ? 'rings in with ' : 'Ring in with ') + '<button class="jp-btn jp-secondary jp-small jp-key-btn" title="Choose another key">' + esc(keyName(humanKey(i))) + '</button>' +
-                (count > 1 ? ' <label><input type="radio" name="jp-mouse" value="' + i + '"' + (+S.mousePlayer == i ? ' checked' : '') + '> and the mouse</label>' : ' <span class="jp-note">or the mouse</span>') +
+                (count > 1 ? ' <label><input type="radio" name="jp-mouse" value="' + i + '"' + (+S.mousePlayer == i ? ' checked' : '') + '>or the mouse</label>' : ' <span class="jp-note">or the mouse</span>') +
                 '</div>';
         }
-        if (count > 1) rows += '<div class="jp-player-row jp-note"><label><input type="radio" name="jp-mouse" value="-1"' + (!(+S.mousePlayer >= 0 && +S.mousePlayer < count) ? ' checked' : '') + '> nobody rings in with the mouse</label></div>';
+        if (count > 1 && !brief) rows += '<div class="jp-player-row jp-note"><label><input type="radio" name="jp-mouse" value="-1"' + (!(+S.mousePlayer >= 0 && +S.mousePlayer < count) ? ' checked' : '') + '> nobody rings in with the mouse</label></div>';
         if (online()) return '<div class="jp-players">' + rows + '</div>';
         let show = '<div><label><input type="checkbox" data-s="contestantsOn"' + (S.contestantsOn !== false ? ' checked' : '') + '>The show\'s contestants play too</label></div>';
         if (brief) return '<div class="jp-players">' + rows + '</div>' + show;
@@ -1170,11 +1170,11 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     function howToPlay() {
         let hs = humanNames();
         let key = function(i) { return '<span class="jp-key">' + keyName(humanKey(i)) + '</span>'; };
-        let ring = hs.length == 1 ? 'Press ' + key(0) + ' or click'
-                                  : joinNatural(hs.map(function(nm, i) { return esc(nm) + (i ? ': ' : ' presses ') + key(i) + (+S.mousePlayer == i ? ' or a click' : ''); }));
+        let ring = hs.length == 1 ? 'Then press ' + key(0) + ' or click to ring in.'
+                                  : 'Then ring in. ' + hs.map(function(nm, i) { return esc(nm) + ': ' + key(i) + (+S.mousePlayer == i ? ' or a click' : ''); }).join(', ') + '.';
         let step = function(art, name, text) { return '<li>' + HOW_ART[art] + '<div><b>' + name + '</b><span>' + text + '</span></div></li>'; };
         return '<ol class="jp-how">' + step('listen', 'Listen', 'The host reads the clue.') +
-            step('ring', 'Wait for the lights, then ring in', ring + '. Too early locks you out for a moment.') +
+            step('ring', 'Wait for the lights', ring + ' Too early locks you out for a moment.') +
             step('answer', S.micMode == 'off' ? 'Type your answer' : 'Say your answer', 'Get it right and you pick the next clue.') + '</ol>';
     }
 
@@ -1352,7 +1352,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     function voiceSection(vopts) {
         let nv = S.neuralVoice || 'am_michael';
         let neuralOpts = (neuralVoiceList || [ ]).map(function(v) { return '<option value="' + esc(v.id) + '"' + (nv == v.id ? ' selected' : '') + '>' + esc(v.label) + '</option>'; }).join('');
-        if (!neuralOpts) neuralOpts = '<option value="' + esc(nv) + '" selected>' + esc(nv) + '</option>';
+        if (!neuralOpts) neuralOpts = '<option value="' + esc(nv) + '" selected>' + esc(nv.replace(/^.._(.)/, function(m, c) { return c.toUpperCase(); })) + '</option>';
         return '<div class="jp-voice jp-choice"><label><input type="radio" name="jp-engine" value="neural"' + (S.voiceEngine == 'neural' ? ' checked' : '') + (neuralAvailableHere() ? '' : ' disabled') + '> <b>Natural</b> <span class="jp-note">Runs on this computer. Free, one download.</span></label>' +
             '<div class="jp-choice-more jp-voice-neural">' +
               '<div class="jp-neural-status jp-note" role="status">…</div>' +
@@ -4504,7 +4504,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let rated = p.ranked_games ? ', rating <b>' + p.elo + '</b> after ' + p.ranked_games + ' ranked game' + (p.ranked_games == 1 ? '' : 's') : '';
         return '<div class="jp-online-box"><h2>Play with people</h2>' +
             '<div class="jp-online-row"><button class="jp-btn jp-secondary jp-lobby">Invite a friend</button> <span class="jp-join-wrap"><input type="text" class="jp-join-code" placeholder="or a code" aria-label="Lobby code" maxlength="6"> <button class="jp-btn jp-secondary jp-join">Join</button></span></div>' +
-            '<div class="jp-q-label">Find a match</div><div class="jp-online-row"><button class="jp-btn jp-secondary jp-unrated" title="Nothing counts">Just for fun</button> <button class="jp-btn jp-secondary jp-ranked" title="Three players; your rating moves">Ranked</button></div>' +
+            '<div class="jp-q-label">Find a match</div><div class="jp-online-row"><button class="jp-btn jp-secondary jp-unrated" title="Nothing counts but bragging rights">Unrated</button> <button class="jp-btn jp-secondary jp-ranked" title="Three players; your rating moves">Ranked</button></div>' +
             '<p class="jp-queue-now" hidden></p><div class="jp-saved" hidden></div><div class="jp-hour-slot jp-brief"></div>' +
             '<div class="jp-note jp-acct-line"><b>' + esc(p.name) + '</b>' + rated + '<br><a href="#" class="jp-link jp-leaderboard">Leaderboard</a> <a href="#" class="jp-link jp-signout">Sign out</a> <a href="#" class="jp-link jp-delete-acct" title="Remove the account and everything kept with it">Delete account</a></div></div>';
     }
@@ -4800,20 +4800,20 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                     (isMe && p.user_id != st.room.host ? ' <button class="jp-btn ' + (p.ready ? 'jp-secondary' : '') + ' jp-small jp-ready">' + (p.ready ? 'Unready' : 'Ready') + '</button>' : '') + '</td></tr>';
             }).join('');
             let s = st.room.settings || { };
-            let summary = (s.contestantsOn === false ? 'no archive contestants' : 'with the archive contestants (' + (DIFFICULTY[s.difficulty] ? DIFFICULTY[s.difficulty].label.replace(/ \(.*$/, '') : s.difficulty) + ')') + ' · ' + s.buzzWindowSeconds + ' s to ring in · ' + s.answerSeconds + ' s to respond';
+            let summary = (s.contestantsOn === false ? 'just the players here' : 'with the show\'s contestants (' + (DIFFICULTY[s.difficulty] ? DIFFICULTY[s.difficulty].label.replace(/ \(.*$/, '').toLowerCase() : s.difficulty) + ')') + ', ' + s.buzzWindowSeconds + ' seconds to ring in, ' + s.answerSeconds + ' to answer';
             let status = host ? (st.players.length < 2 ? 'Waiting for at least one more player…' : allReady ? 'Everyone\'s ready.' : 'Waiting for ' + joinNatural(others.filter(function(p) { return !p.ready; }).map(function(p) { return esc(p.name); })) + ' to be ready…')
                               : (mine.ready ? 'Ready — waiting for ' + esc((st.players.find(function(p) { return p.user_id == st.room.host; }) || { }).name || 'the host') + ' to start the game…' : 'Test your microphone, then press Ready.');
             let open = 3 - st.players.length;
             return '<h1>Lobby</h1>' +
-                '<p>Game: <b>' + esc(st.room.archive_game_id == +gameId() ? gameTitle() : 'archive game ' + st.room.archive_game_id) + '</b> · ' + esc(summary) + '</p>' +
+                '<p>Game: <b>' + esc(st.room.archive_game_id == +gameId() ? gameTitle() : 'archive game ' + st.room.archive_game_id) + '</b>, ' + esc(summary) + '</p>' +
                 '<div class="jp-invite"><div><div class="jp-note">Lobby code</div><div class="jp-code jp-invite-code" title="Click to copy">' + esc(st.room.code) + '</div></div>' +
                 '<div><button class="jp-btn' + (host && st.players.length < 2 ? '' : ' jp-secondary') + ' jp-copy-link">Copy invite link</button> <button class="jp-btn jp-secondary jp-copy-code">Copy code</button>' +
-                '<div class="jp-note">Send the link to a friend. It works even if they don\'t have J-Play Live yet. Or they type the code under Play online.</div></div></div>' +
+                '<div class="jp-note">Send the link to a friend. It works even if they don\'t have J-Play Live yet. Or they type the code under Play with people.</div></div></div>' +
                 '<table class="jp-standings jp-inline jp-lobby-table">' + players + '</table>' + (open > 0 ? '<p class="jp-note jp-open-seats">' + (open == 1 ? '1 open seat' : open + ' open seats') + '</p>' : '') +
                 '<p class="jp-online-status">' + status + '</p>' +
                 '<p>' + (host ? '<button class="jp-btn jp-start-room"' + (st.players.length >= 2 && allReady ? '' : ' disabled') + '>Start the game</button> <button class="jp-btn jp-secondary jp-room-settings">Settings</button> ' : '') + '<button class="jp-btn jp-secondary jp-cancel">Leave</button></p>' +
-                (host ? '<p class="jp-note">The lobby plays this page\'s game with your settings (contestants, speed, timing) for everyone; Settings changes them. Voices and microphones stay each player\'s own. The game starts when everyone else is ready.</p>'
-                      : '<p class="jp-note">The host\'s settings (contestants, speed, timing) apply to everyone in the lobby — your own settings are for your own games. Your voice and microphone stay yours.</p>');
+                (host ? '<p class="jp-note">Everyone plays this page\'s game with your contestants and timing. Sound and microphone are each player\'s own.</p>'
+                      : '<p class="jp-note">You play with the host\'s contestants and timing. Sound and microphone are your own.</p>');
         };
         let panel = showPanel(render(st));
         let bind = function() {
@@ -5151,7 +5151,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         setHeader('Final results', '', '');
         clearTimer();
         showAnswerStrip(false);
-        lightPodium(winner);
+        lightPodium(winner); setControl(null);            // nobody picks any more
         // The fanfare, once, for a win by someone at this keyboard (online: by you).
         if (!G.winCue && names.length > 1 && G.scores[winner] > 0 && (online() ? isMe(winner) : isHuman(winner))) { G.winCue = true; JPAudio.play('win'); }
         recordScore();

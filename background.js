@@ -84,7 +84,13 @@ chrome.runtime.onMessage.addListener(function(msg, sender, sendResponse) {
 });
 
 // Keep the offscreen document around from the start so the first request is quick.
-chrome.runtime.onInstalled.addListener(function() { ensureOffscreen().catch(function() { }); });
+chrome.runtime.onInstalled.addListener(function(why) {
+    ensureOffscreen().catch(function() { });
+    // The first minute: a page with one button that opens a game ready to start. Never after an update.
+    if (why && why.reason == 'install') chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') });
+});
+// The toolbar button opens the same page, which offers the next game to someone who has played.
+if (chrome.action) chrome.action.onClicked.addListener(function() { chrome.tabs.create({ url: chrome.runtime.getURL('welcome.html') }); });
 chrome.runtime.onStartup.addListener(function() { ensureOffscreen().catch(function() { }); });
 
 // A tab looking for an online match must keep saying so, or the service drops it from the queue.

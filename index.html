@@ -3,126 +3,76 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>J-Play Live — play archived Jeopardy! games</title>
-<meta name="description" content="A free Chrome extension that turns any game on J! Archive into a live game: the host reads the clues, you ring in and answer by voice, racing the original contestants.">
-<style>
-  :root {
-    --bg: #f6f4ee; --panel: #fffdf8; --ink: #1d1c1a; --muted: #5d5a53; --line: #e2ddd1;
-    --blue: #0a2a8a; --blue-ink: #ffffff; --gold: #d4a017; --code: #eeeae0;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #14161c; --panel: #1c1f27; --ink: #ecebe6; --muted: #a9a79f; --line: #2c3040; --blue: #3556d6; --code: #262a36; }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
-  main { max-width: 760px; margin: 0 auto; padding: 40px 16px 64px; }
-  header { text-align: center; margin-bottom: 28px; }
-  h1 { font-size: 2.3em; line-height: 1.1; margin: 0 0 10px; letter-spacing: -0.01em; }
-  h1 span { color: var(--blue); }
-  @media (prefers-color-scheme: dark) { h1 span { color: #8ea3ff; } }
-  .tag { display: inline-block; font-size: 0.8em; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; margin-bottom: 14px; }
-  .lede { font-size: 1.15em; color: var(--muted); margin: 0 auto; max-width: 600px; }
-  .download { text-align: center; margin: 26px 0 8px; }
-  .btn { display: inline-block; background: var(--blue); color: var(--blue-ink); text-decoration: none; font-weight: 700; font-size: 1.15em; padding: 14px 28px; border-radius: 12px; box-shadow: 0 6px 18px rgba(10,42,138,0.25); }
-  .btn:hover { filter: brightness(1.08); }
-  .btn small { display: block; font-weight: 400; font-size: 0.72em; opacity: 0.85; margin-top: 2px; }
-  .fine { text-align: center; color: var(--muted); font-size: 0.9em; margin: 6px 0 30px; }
-  .shot { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); margin: 0 0 34px; }
-  h2 { font-size: 1.35em; margin: 36px 0 12px; }
-  .invite { margin: 0 0 30px; padding: 26px 28px 22px; background: var(--blue); color: var(--blue-ink); border-radius: 14px; }
-  .invite[hidden], .download[hidden] { display: none; }
-  .invite h2 { margin: 0 0 8px; font-size: 1.75em; line-height: 1.15; }
-  .invite p { margin: 0 0 18px; }
-  .invite .go { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
-  .invite .go li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-  .invite .btn { background: var(--gold); color: #1d1c1a; padding: 11px 22px; font-size: 1.05em; box-shadow: none; }
-  .invite .btn.alt { background: transparent; color: #fff; border: 2px solid #fff; }
-  .invite span { font-size: 0.92em; }
-  ol.steps { list-style: none; counter-reset: s; padding: 0; margin: 0; }
-  ol.steps li { counter-increment: s; position: relative; padding: 16px 18px 16px 62px; margin-bottom: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
-  ol.steps li::before { content: counter(s); position: absolute; left: 18px; top: 16px; width: 30px; height: 30px; border-radius: 50%; background: var(--gold); color: #1d1c1a; font-weight: 800; text-align: center; line-height: 30px; }
-  ol.steps li b { display: block; font-size: 1.05em; margin-bottom: 4px; }
-  ol.steps li p { margin: 6px 0 0; }
-  code { background: var(--code); border-radius: 6px; padding: 2px 7px; font-size: 0.92em; }
-  .copy { font: inherit; font-size: 0.82em; margin-left: 6px; padding: 2px 9px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
-  .note { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 10px; padding: 14px 18px; margin: 14px 0; }
-  ul.tips { padding-left: 22px; }
-  ul.tips li { margin-bottom: 8px; }
-  a { color: var(--blue); }
-  @media (prefers-color-scheme: dark) { a { color: #8ea3ff; } }
-  footer { margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.85em; }
-  footer p { margin: 6px 0; }
-</style>
+<title>J-Play Live: play archived games live</title>
+<meta name="description" content="A free Chrome extension that turns any game on J! Archive into a live one: the host reads the clues, you ring in and answer out loud, against the contestants who played it.">
+<link rel="icon" href="icons/32.png">
+<link rel="stylesheet" href="site.css">
 </head>
 <body>
-<main>
-  <header>
-    <div class="tag">Free · open source · nothing collected unless you make an account</div>
-    <h1><span>J-Play Live</span></h1>
-    <p class="lede">Turns any game on <a href="https://j-archive.com">J! Archive</a> into a live game: the host reads the clues aloud, you ring in and answer by voice, and you race the three original contestants.</p>
-  </header>
-
-  <!-- Someone arrived from a friend's link: who sent it, and the two ways on. Filled in by the script below. -->
-  <section class="invite" id="invite" hidden>
-    <h2 id="invite-title"></h2>
-    <p id="invite-text"></p>
-    <ol class="go">
-      <li><a class="btn" href="https://chromewebstore.google.com/detail/knmdbebngmkekoeoaoekogeaipinklnp" target="_blank" rel="noopener">Add J-Play Live to Chrome</a> <span>Free, a few seconds. Skip this if you have it.</span></li>
-      <li><a class="btn alt" id="invite-go" href="#">Open the game</a> <span id="invite-note"></span></li>
-    </ol>
-  </section>
-
-  <div class="download" id="download">
-    <a class="btn" href="https://chromewebstore.google.com/detail/knmdbebngmkekoeoaoekogeaipinklnp">Add to Chrome<small>free · from the Chrome Web Store</small></a>
+<div class="top">
+  <div class="wrap">
+    <div class="brand"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#fc3"/><circle cx="16" cy="16" r="10.5" fill="#fff"/><circle cx="16" cy="16" r="5.5" fill="#e2231a"/></svg>J-Play Live</div>
+    <div class="hero">
+      <div id="intro">
+        <h1>Play any game on J! Archive, live</h1>
+        <p>The host reads each clue. You ring in and answer out loud, against the three contestants who played that day.</p>
+        <a class="btn" href="https://chromewebstore.google.com/detail/knmdbebngmkekoeoaoekogeaipinklnp">Add to Chrome</a>
+        <p class="fine" id="needs">Free, no account. For Chrome, Edge or Brave on a Mac or PC.</p>
+      </div>
+      <!-- Someone arrived from a friend's link: who sent it, and the two ways on. Filled in by the script below. -->
+      <div class="invite" id="invite" hidden>
+        <h1 id="invite-title"></h1>
+        <p id="invite-text"></p>
+        <ol>
+          <li><a class="btn" href="https://chromewebstore.google.com/detail/knmdbebngmkekoeoaoekogeaipinklnp" target="_blank" rel="noopener">Add J-Play Live to Chrome</a> <span>Free. Skip this if you have it.</span></li>
+          <li><a class="btn alt" id="invite-go" href="#">Open the game</a> <span id="invite-note"></span></li>
+        </ol>
+      </div>
+      <div class="try" id="tryit"></div>
+    </div>
   </div>
-  <p class="fine">For Chrome on a Mac or PC (Edge and Brave can install it from the same page).</p>
-
-  <img class="shot" src="store/screenshots/next/1-clue.png" alt="A clue on the board with the lights on, ready to ring in" width="1280" height="800">
-
-  <h2>Start playing</h2>
-  <ol class="steps" id="steps">
-    <li><b>Add it to Chrome.</b>
-      <p>Use the button above, then choose <b style="display:inline">Add extension</b>.</p>
-    </li>
-    <li><b>Open a game.</b>
-      <p>Any game on J! Archive works, for example <a href="https://j-archive.com/showgame.php?game_id=9537">this one</a>. Click <b style="display:inline">▶ Play Live</b> above the board.</p>
-    </li>
-    <li><b>Start.</b>
-      <p>Pick how fast the contestants are and press <b style="display:inline">Start the game</b>. Allow the microphone when Chrome asks, or choose to type your answers.</p>
-    </li>
-  </ol>
-
-  <h2>Tips for the first game</h2>
-  <ul class="tips">
-    <li><b>Ring in with the space bar</b> once the lights come on around the clue (after the host finishes reading; ringing in early locks you out for a moment, just like the show). Then say your response, "What is…", and the host judges it.</li>
-    <li><b>Get the studio host.</b> One button on the first screen downloads a natural host voice and speech recognition that both run on your own computer (170 to 530 MB depending on the computer, once). Nothing you say is sent anywhere. Without them the game uses your computer's built-in voice and Chrome's recognizer, which work too.</li>
-    <li><b>Press Esc</b> to pause. From there you can change settings, fix a call the judge got wrong (<b>Edit results</b>), rewind to an earlier clue, or see the high scores.</li>
-    <li><b>Say the category and amount</b> to pick a clue when you have control of the board ("Potent Potables for 600"), or just click it.</li>
-    <li><b>Play with friends on one keyboard.</b> Under <b>Players</b> in Settings, choose two or three of you, give everyone a name and a ring-in key (one of you can use the mouse), and keep the archive's contestants in or leave them out — up to six podiums. Everyone gets their own saved game and stats.</li>
-    <li><b>Pick up where you left off.</b> Games you've finished get a gold ✓ in the archive's lists, and a small J-Play Live panel in the corner of every archive page offers the next game after the last one you played.</li>
-    <li><b>Challenge a friend.</b> When a game ends, <b>Challenge a friend to this game</b> copies a link with your whole game in it. They play the same board, whenever they like, with you at a podium: you ring in when you did and know what you knew.</li>
-    <li><b>Come to match hour.</b> Sundays at 8 PM Eastern, everyone who wants to play against people looks for a match at the same time. The first screen shows it in your own time and can put it in your calendar.</li>
-    <li><b>Play online, live.</b> Create a free account from the setup screen (a name, an email and a password) and choose <b>Play with friends</b>: two or three of you join with a code or a link. Or look for a ranked or unrated match against anyone, on a game none of you has played; you can play another game while you wait. Ranked matches move your rating and your average Coryat; there's a leaderboard. Ruled wrong when you were right? Press <b>y</b> between clues to call a vote — a majority of the players reverses it. Press <b>p</b> to ask for a pause.</li>
-  </ul>
-
-  <h2>Using the zip instead</h2>
-  <details class="note"><summary>For anyone who installed a copy by hand, or wants to</summary>
-    <p>The store copy updates itself, so it's the better one to have. If you loaded an earlier copy from a zip, add the store one and remove the old one in <code>chrome://extensions</code>; your settings and high scores carry over, since the site keeps them.</p>
-    <p>The <a href="https://github.com/jmckee1727/j-play-live/releases/latest/download/j-play-live.zip">newest zip</a> still works: unzip it somewhere it can stay, open <code>chrome://extensions</code> <button class="copy" data-copy="chrome://extensions">copy</button>, turn on <b>Developer mode</b>, click <b>Load unpacked</b> and choose the <code>j-play-live</code> folder.</p>
-  </details>
-
-  <h2>Requirements</h2>
-  <p>Google Chrome on a Mac or a PC (Edge and Brave work too). A microphone to answer by voice; you can also type responses. The studio voice and ear are optional downloads and run best on a computer with a graphics processor.</p>
-
-  <footer>
-    <p>Free and open source (MIT), built on <a href="https://github.com/WayneD/j-play">j-play</a> by Wayne Davison. Source, issues and release notes: <a href="https://github.com/jmckee1727/j-play-live">github.com/jmckee1727/j-play-live</a>. <a href="store/privacy-policy.html">Privacy policy</a> (short version: nothing is collected unless you create an account for online play).</p>
-    <p>Not affiliated with Jeopardy Productions, Sony Pictures Television, or the J! Archive. <em>Jeopardy!</em> is a trademark of Jeopardy Productions, Inc. The game data is read from the J! Archive page you have open; nothing is copied or stored elsewhere.</p>
-  </footer>
+</div>
+<main>
+  <div class="wrap">
+    <section>
+      <h2>Playing in a minute</h2>
+      <ol class="steps">
+        <li><b>Add it to Chrome</b><p>Press Add to Chrome, then Add extension.</p></li>
+        <li><b>Press Play your first game</b><p>A page with that button opens by itself. Any other game on <a href="https://j-archive.com/">J! Archive</a> works too: press Play Live above its board.</p></li>
+        <li><b>Press Start</b><p>Allow the microphone when Chrome asks, or choose to type your answers.</p></li>
+      </ol>
+    </section>
+    <section><img class="shot" src="store/screenshots/next/1-clue.png" alt="A clue with the lights on around it, ready to ring in" width="1280" height="800"></section>
+    <section>
+      <h2>What else it does</h2>
+      <dl class="more">
+        <div><dt>Play a friend, live</dt><dd>Send a link and you’re on the same board from your own computers. This part needs a free account.</dd></div>
+        <div><dt>Or whenever they like</dt><dd>After a game, Challenge a friend copies a link with your whole game in it. They play against you, ringing in when you did.</dd></div>
+        <div><dt>Two or three at one keyboard</dt><dd>Everyone gets a name, a key and a score.</dd></div>
+        <div><dt>Match hour</dt><dd>Sundays at 8 PM Eastern, when players look for each other.</dd></div>
+        <div><dt>A better host voice</dt><dd>One free download gives the host a natural voice and hears your answers better. It runs on your computer, and nothing you say leaves it.</dd></div>
+        <div><dt>Fix a bad call</dt><dd>Press y after a ruling to say you were right, or use Edit results in the pause menu.</dd></div>
+        <div><dt>Pick clues by voice</dt><dd>Say the category and the amount, or click.</dd></div>
+        <div><dt>Keep your place</dt><dd>Games you’ve finished get a check mark in the archive’s lists, with your scores and streaks in High scores.</dd></div>
+      </dl>
+    </section>
+    <details class="zip"><summary>Installing from the zip instead</summary>
+      <p>The store copy updates itself, so it’s the better one to have. If you loaded an earlier copy from a zip, add the store one and remove the old one in <code>chrome://extensions</code>. Your settings and scores carry over.</p>
+      <p>The <a href="https://github.com/jmckee1727/j-play-live/releases/latest/download/j-play-live.zip">newest zip</a> still works: unzip it somewhere it can stay, open <code>chrome://extensions</code>, turn on <b>Developer mode</b>, press <b>Load unpacked</b> and choose the <code>j-play-live</code> folder.</p>
+    </details>
+  </div>
 </main>
+<footer><div class="wrap">
+  <p>Open source (MIT), built on <a href="https://github.com/WayneD/j-play">j-play</a> by Wayne Davison. <a href="https://github.com/jmckee1727/j-play-live">Source and issues</a>. <a href="store/privacy-policy.html">Privacy policy</a>: nothing is collected unless you create an account for online play.</p>
+  <p>Not affiliated with Jeopardy Productions, Sony Pictures Television, or the J! Archive. <em>Jeopardy!</em> is a trademark of Jeopardy Productions, Inc. The game is read from the J! Archive page you have open; nothing is copied or stored elsewhere.</p>
+</div></footer>
+<script src="tryit.js"></script>
 <script>
   // A friend's link: #challenge=game~name~score~coryat~run or #join=CODE~game. Everything is in the
   // address itself; this page asks no server anything. Text goes in as text, never as markup.
   (function () {
+    var phone = /Mobi|Android|iPhone|iPad/.test(navigator.userAgent);
+    if (phone) document.getElementById('needs').textContent = 'You\u2019ll need a computer: open this page in Chrome on a Mac or PC.';
     var m = /^#(challenge|join)=(.+)$/.exec(location.hash);
     if (!m) return;
     var parts; try { parts = decodeURIComponent(m[2].replace(/\+/g, ' ')).split('~'); } catch (e) { return; }
@@ -148,16 +98,9 @@
     }
     $('invite-title').textContent = title; $('invite-text').textContent = text; $('invite-note').textContent = note;
     $('invite-go').href = 'https://j-archive.com/showgame.php?game_id=' + game + hash;
-    $('invite').hidden = false; $('download').hidden = true;
-    var fine = document.querySelector('.fine'); if (/Mobi|Android|iPhone|iPad/.test(navigator.userAgent)) fine.textContent = 'You\u2019ll need a computer for this one: open this link in Chrome on a Mac or PC.'; else fine.hidden = true;
+    $('invite').hidden = false; $('intro').hidden = true;
+    if (phone) $('invite-note').textContent = 'You\u2019ll need a computer for this: open this same link in Chrome on a Mac or PC.';
     document.title = title + ' J-Play Live';
-  })();
-  (function () {
-    var btns = document.querySelectorAll('.copy');
-    for (var i = 0; i < btns.length; i++) btns[i].addEventListener('click', function () {
-      var b = this, t = b.getAttribute('data-copy');
-      try { navigator.clipboard.writeText(t).then(function () { b.textContent = 'copied'; setTimeout(function () { b.textContent = 'copy'; }, 1500); }); } catch (e) { }
-    });
   })();
 </script>
 </body>

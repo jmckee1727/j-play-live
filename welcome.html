@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>J-Play Live</title>
+<link rel="icon" href="icons/32.png">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<!-- Opens once after installing, and from the toolbar button. welcome.js fits it to someone who has played before. -->
+<div class="top">
+  <div class="wrap">
+    <div class="brand"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#fc3"/><circle cx="16" cy="16" r="10.5" fill="#fff"/><circle cx="16" cy="16" r="5.5" fill="#e2231a"/></svg>J-Play Live</div>
+    <div class="hero">
+      <div>
+        <h1 id="title">You’re ready to play</h1>
+        <p id="text">Your first game is one click away. The host reads each clue, you ring in, and you answer out loud or by typing.</p>
+        <a class="btn" id="play" href="https://j-archive.com/showgame.php?game_id=9537#jplive-play">Play your first game</a>
+        <p class="fine" id="other">Or choose any game on <a href="https://j-archive.com/">J! Archive</a> and press Play Live above its board.</p>
+        <p class="fine" id="friend">Did a friend send you a link? Go back to that page and press Open the game.</p>
+      </div>
+      <div class="try" id="tryit"></div>
+    </div>
+  </div>
+</div>
+<main>
+  <div class="wrap">
+    <section>
+      <h2>Good to know</h2>
+      <dl class="more">
+        <div><dt>Wait for the lights</dt><dd>You can ring in once the host has finished reading. Too early locks you out for a moment.</dd></div>
+        <div><dt>The microphone</dt><dd>Chrome asks about it when your first game starts. Choose Allow to answer out loud, or pick Typing on the first screen.</dd></div>
+        <div><dt>The judge got it wrong?</dt><dd>Press y after the ruling to say you were right. Pause has Edit results for later.</dd></div>
+        <div><dt>Finding this page again</dt><dd>Press the J-Play Live button in Chrome’s toolbar. It may be under the puzzle piece, where you can pin it.</dd></div>
+      </dl>
+    </section>
+  </div>
+</main>
+<script src="tryit.js"></script>
+<script src="welcome.js"></script>
+</body>
+</html>

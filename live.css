@@ -87,16 +87,13 @@ html.jp-live-on, html.jp-live-on body { overflow: hidden !important; }
     --bulb: rgba(195, 202, 245, 0.3); --frame: var(--deep);
     position: relative; width: 100%; max-width: 1500px; height: 100%;
     display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
-    padding: clamp(78px, 10vh, 104px) 40px 70px;   /* the foot is where the answer box opens */
+    padding: clamp(78px, 10vh, 104px) 40px 98px;   /* the foot is where the answer box opens */
     border-radius: 16px; background: #1a2ba8;
     box-shadow: inset 0 0 0 20px var(--frame);
 }
-.jp-clue::after {
-    content: ""; position: absolute; inset: 4px; pointer-events: none; border-radius: 12px;
-    --dot: radial-gradient(circle at center, var(--bulb) 0 4px, transparent 4.8px);
-    background: var(--dot) top / 32px 12px round no-repeat, var(--dot) bottom / 32px 12px round no-repeat, var(--dot) left / 12px 32px no-repeat round, var(--dot) right / 12px 32px no-repeat round;
-    background-repeat: round no-repeat, round no-repeat, no-repeat round, no-repeat round;
-}
+.jp-clue::before, .jp-clue::after { content: ""; position: absolute; pointer-events: none; --dot: radial-gradient(circle at center, var(--bulb) 0 4px, transparent 4.8px); }
+.jp-clue::before { inset: 4px 20px; background-image: var(--dot), var(--dot); background-position: top, bottom; background-size: 32px 12px; background-repeat: round no-repeat; }
+.jp-clue::after { inset: 20px 4px; background-image: var(--dot), var(--dot); background-position: left, right; background-size: 12px 32px; background-repeat: no-repeat round; }
 .jp-clue.jp-lit { --bulb: #fff; --frame: var(--yellow); box-shadow: inset 0 0 0 20px var(--frame), 0 0 34px rgba(255, 204, 51, 0.75); }
 .jp-clue.jp-locked { --bulb: #ffd3cf; --frame: var(--red); }
 .jp-clue > *:not(.jp-clue-cat):not(.jp-clue-nomedia) { position: relative; }
@@ -144,7 +141,7 @@ em.correct_response { font-style: normal; }
 /* a window with little in it: a card in the middle */
 .jp-panel.jp-card { height: auto; width: fit-content; min-width: min(560px, 100%); max-width: min(820px, 100%); margin: auto; padding: 30px 40px 28px; font-size: 1.12em; }
 .jp-panel.jp-card > p:last-child { margin-bottom: 0; }
-.jp-panel select, .jp-panel input[type=number], .jp-panel input[type=text], .jp-panel input[type=email], .jp-panel input[type=password] { font-size: 1em; min-height: 38px; padding: 4px 10px; background: #fff; color: #0a1145; border: 1px solid var(--soft); border-radius: 8px; max-width: 100%; }
+.jp-panel select, .jp-panel input[type=number], .jp-panel input[type=text], .jp-panel input:not([type]), .jp-panel input[type=email], .jp-panel input[type=password] { font-size: 1em; min-height: 38px; padding: 4px 10px; background: #fff; color: #0a1145; border: 1px solid var(--soft); border-radius: 8px; max-width: 100%; }
 .jp-panel input[type=number] { width: 5.2em; }
 .jp-panel input[type=range] { width: 14em; vertical-align: middle; accent-color: var(--yellow); }
 .jp-panel input[type=checkbox]:not(.jp-switch), .jp-panel input[type=radio] { width: 18px; height: 18px; margin: 0 8px 0 0; vertical-align: -3px; accent-color: var(--yellow); }
@@ -249,7 +246,8 @@ em.correct_response { font-style: normal; }
 .jp-switch::before { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
 .jp-switch:checked { background: var(--yellow); }
 .jp-switch:checked::before { transform: translateX(22px); background: #0a1145; }
-.jp-choice > label { display: block; margin: 2px 0; cursor: pointer; }
+.jp-choice > label { display: block; margin: 2px 0; padding-left: 26px; cursor: pointer; }
+.jp-panel .jp-choice > label input[type=radio] { margin-left: -26px; }
 .jp-choice-more { margin: 4px 0 12px 26px; }
 .jp-choice-more select { max-width: 100%; margin-right: 4px; }
 .jp-neural-bar { height: 10px; margin: 6px 0; max-width: 420px; overflow: hidden; border-radius: 999px; background: var(--deep); }
@@ -317,8 +315,8 @@ table.jp-rewind td.jp-rw-info { min-width: 14em; }
 .jp-roundend .jp-standings td.jp-num { font-family: var(--board); font-weight: normal; text-align: right; }
 
 /* ---- the first screen: who you're playing, how it goes, three choices, Start ---- */
-.jp-panel.jp-setup-panel { max-width: 1240px; padding: 0; background: none; }
-.jp-setup-grid { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.jp-panel.jp-setup-panel { max-width: 1240px; padding: 0; background: none; display: flex; flex-direction: column; }
+.jp-setup-grid { margin: auto 0; display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .jp-setup-main { padding: 28px 34px 24px; background: var(--panel); border-radius: 16px; }
 .jp-setup-panel .jp-intro h1 { margin: 0 0 18px; font-size: clamp(1.8em, 4.6vh, 2.5em); }
 .jp-how { list-style: none; margin: 0 0 24px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }

@@ -36,6 +36,8 @@ jobs:
         include:
           - { name: drops, proposed: "", games: "guest-cut guest-hole host-cut host-hole" }
           - { name: basics, proposed: "", games: "clean two three host-gone" }
+          - { name: coming back, proposed: "", games: "back-reload back-picker back-final back-tabs" }
+          - { name: the host coming back, proposed: "", games: "back-host back-hosttwo back-hostfinal back-hostslow" }
           - { name: quiet queue, proposed: "1", games: "decline busy ghost saved" }
     name: online, ${{ matrix.name }}
     steps:
@@ -59,7 +61,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        games: [ "friends host-leaves ranked", "old-guest old-host old-ranked", "tie" ]
+        games: [ "friends host-leaves ranked", "old-guest old-host old-ranked", "tie", "back back-third back-oldhost", "back-host back-oldguest" ]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4

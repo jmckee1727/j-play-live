@@ -10,6 +10,8 @@
 //   back         a guest reloads in the middle, is offered the way back and plays on
 //   back-third   the same with the older version as the third player
 //   back-oldhost the older version hosts: a guest who reloads is told it can't be done, and the host's game doesn't wait
+//   back-host    the host reloads in the middle, and all go on together
+//   back-oldguest the host reloads with an older version among the guests: not possible, it ends as before
 // The extension is loaded from a copy whose only change is the service's address.
 const { chromium } = require('playwright');
 const fs = require('fs'), os = require('os'), path = require('path');
@@ -157,6 +159,12 @@ const SCEN = {
     'old-host': (check) => mixed(check, OLD, NEW, [ 'Kit', 'Lou' ]),
     back: check => backIn(check, [ 'Abe', 'Bea' ], [ NEW, NEW ], 1),
     'back-third': check => backIn(check, [ 'Cal', 'Deb', 'Eli' ], [ NEW, NEW, OLD ], 1),
+    'back-host': check => backIn(check, [ 'Ivy', 'Jan', 'Kim' ], [ NEW, NEW, NEW ], 0),
+    'back-oldguest': async check => {
+        const ps = await threesome([ 'Lea', 'Mia', 'Ned' ], [ NEW, OLD, NEW ]); await reloadIn(check, ps, ps[0]);
+        const s = await until('the answer', async () => { const s = await state(ps[0]); return /older version/.test(s.text) && s; }, 40000); check('with an older guest, the host is told', true, s.text);
+        await until('the others being told', async () => (await Promise.all(ps.slice(1).map(state))).every(x => x.lost), 60000); check('and the others are told as before', true); return ps;
+    },
     'back-oldhost': async check => {
         const ps = await threesome([ 'Flo', 'Gil', 'Hue' ], [ OLD, NEW, OLD ]); await reloadIn(check, ps, ps[1]);
         const s = await until('the answer', async () => { const s = await state(ps[1]); return /older version/.test(s.text) && s; }, 40000);
@@ -210,7 +218,7 @@ async function mixed(check, hostSrc, guestSrc, names) {
 }
 (async () => {
     const want = process.argv.slice(2).length ? process.argv.slice(2) : [ 'friends', 'ranked' ];
-    if (want.some(w => /^old|third|oldhost/.test(w)) && !OLD) throw new Error('OLD=<folder> is needed for ' + want.join(' '));
+    if (want.some(w => /old|third/.test(w)) && !OLD) throw new Error('OLD=<folder> is needed for ' + want.join(' '));
     let line = Promise.resolve();     // the ranked queue is one line for everyone: those take turns
     await Promise.all(want.map(async w => {
         const t0 = Date.now(), check = (n, ok, info) => { if (!ok) fails++; console.log((ok ? 'PASS ' : 'FAIL ') + w + ': ' + n + (info != null && info !== '' ? ' — ' + String(info).slice(0, 300) : '')); };

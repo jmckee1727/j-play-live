@@ -46,7 +46,7 @@ Not affiliated with Jeopardy Productions, Sony Pictures Television, or the J! Ar
 
 For the next release, in `store/screenshots/next/`, all on the made-up game (no real clues), in this order:
 `1-clue.png` a clue with the lights on, `2-board.png` the board partway through a round, `3-response.png` an
-answer judged, `4-setup.png` the first screen, `5-lobby.png` a lobby with friends (invented names). Made with
+answer judged, `4-setup.png` the first screen (all retaken for 0.23.0), `5-lobby.png` a lobby with friends (invented names). Made with
 `node test/looks.js out store-1-clue store-2-board store-3-response setup lobby`. The promo tiles
 (`promo-small.png`, `promo-marquee.png`) are drawn by `node test/promo.js`.
 

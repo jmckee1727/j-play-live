@@ -20,7 +20,7 @@ Nothing, unless you create an account. Your settings (difficulty, voice choice, 
 
 **Who can see it:** your display name, ratings and averages are public. Your results can be read by other signed-in players. Your email address is not shown to anyone.
 
-**People beside you.** Names you type for a second or third player at your own keyboard stay on your computer; the service only gets "Player 2" or "Player 3" and their scores. (Until version 0.22.0, those names were stored with the results of a player who was signed in.)
+**People beside you.** Names you type for a second or third player at your own keyboard stay on your computer; the service only gets "Player 2" or "Player 3" and their scores. (Until version 0.23.0, those names were stored with the results of a player who was signed in.)
 
 **Challenge links.** A link you copy to challenge a friend holds the name you put in it, your score, and which clues you got and when you rang in. It is all in the link itself: nothing is sent to a server, and only the people you give the link to have it.
 

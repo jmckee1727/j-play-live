@@ -1,6 +1,6 @@
 -- PROPOSED, NOT APPLIED to the live service (needs John's yes). Stands alone; the extension works with or without it.
 -- 1. The names of second and third players at one keyboard are kept as "Player 2" and "Player 3".
---    The extension does this itself from 0.22.0 on; this covers older versions still in use,
+--    The extension does this itself from 0.23.0 on; this covers older versions still in use,
 --    and the rows already stored (the update at the end changes data: it can't be undone).
 -- 2. Results are read by their own player. Nothing in the extension reads anyone else's.
 -- 3. A profile is made only by the sign-up function; it always starts from the defaults.

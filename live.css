@@ -165,6 +165,11 @@ em.correct_response { font-style: normal; }
 .jp-standings td.jp-num { text-align: right; font-weight: bold; }
 .jp-standings tr.jp-you td:first-child { color: var(--yellow); }
 
+/* a wager: in the middle of the stage, framed in lamps */
+.jp-panel.jp-wager-panel { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; max-width: 1200px; padding: clamp(30px, 5vh, 56px); text-align: center; background: #1a2ba8; font-size: clamp(16px, 2.4vh, 24px); }
+.jp-wager-title { font-family: var(--board); font-size: clamp(44px, 10.5vh, 104px); line-height: 1.1; color: var(--yellow); }
+.jp-wager-cat { margin: 4px 0 1.2vh; font-family: var(--board); font-size: clamp(24px, 5vh, 50px); line-height: 1.15; text-transform: uppercase; }
+.jp-wager-panel p { margin: 0.9vh 0; } .jp-wager-panel .jp-wager-row { justify-content: center; margin: 1.6vh 0; }
 .jp-wager-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .jp-wager-row .jp-btn { margin: 0; }
 .jp-panel input.jp-wager[type=number] { width: 6.5em; font-family: var(--board); font-size: 1.7em; }
@@ -314,6 +319,7 @@ table.jp-rewind td.jp-rw-info { min-width: 14em; }
 .jp-dyn-tip .jp-num { font-weight: bold; margin-left: 6px; }
 /* everything in one view: title and buttons up top, standings and your game on the left, the chart on the right */
 .jp-panel.jp-final-panel { padding: 18px 28px; max-width: 1500px; }
+.jp-panel.jp-final-panel.jp-marquee { position: relative; padding: 34px 42px; }
 .jp-final-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
 .jp-final-head h1 { margin: 0; font-size: 2.6em; }
 .jp-final-line { margin: 2px 0; font-size: 1.2em; }
@@ -334,7 +340,7 @@ table.jp-rewind td.jp-rw-info { min-width: 14em; }
 /* a few numbers, large, with what they are under them */
 .jp-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(114px, 1fr)); gap: 8px; margin: 10px 0; }
 .jp-tile { padding: 10px 14px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.07); }
-.jp-tile b { display: block; font-family: var(--board); font-weight: normal; font-size: 1.9em; line-height: 1.2; }
+.jp-tile b { display: block; font-family: var(--board); font-weight: normal; font-size: 1.62em; line-height: 1.25; white-space: nowrap; }
 .jp-tile i { font-style: normal; font-size: 0.62em; }
 .jp-tile span { font-size: 0.88em; color: var(--soft); }
 .jp-tile.jp-on { background: var(--yellow); color: #0a1145; } .jp-tile.jp-on span { color: #0a1145; font-weight: 600; }

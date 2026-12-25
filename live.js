@@ -3406,7 +3406,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (online() && !isMe(who)) {
             // Someone else's response: it arrives as what they typed or were heard to say, and every client judges it the same way.
             showAnswerStrip(false);
-            setHint(raceTimesNote() && G.online.localBuzz ? raceTimesNote() : '');
+            setHint(G.online.localBuzz ? '<b>' + esc(who) + '</b> beat you to it.' + raceTimesNote() : '');
             let attempt = G.online.attempt;
             let ev = await fromPlayerOrForce('response', who, function(p) { return p.num == info.num && p.attempt == attempt; }, seconds * 1000 + 6000, { num: info.num, attempt: attempt, typed: '', phrases: [ ], interim: '' });
             if (!alive(tok)) return { correct: false };

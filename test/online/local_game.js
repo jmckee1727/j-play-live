@@ -12,7 +12,9 @@
 //   back-picker   a guest reloads with the board waiting for their pick         back-buzz    after ringing in, before answering
 //   back-dd       at their Daily Double's wager                                 back-round   between the two rounds
 //   back-final    just before the last round: plays it                          back-late    in the last round: sees how it ends
-//   back-tabs     a second tab waits until the first is closed                  back-host    the host reloads: told, not let in
+//   back-tabs     a second tab waits until the first is closed                  back-host    the HOST reloads in the middle of a clue: all go on together
+//   back-hostpick between clues         back-hostfinal before the last round      back-hosttwo two players, twice
+//   back-hostlate in the last round: it ends, as before          back-hostslow  too late: it ends, as before
 //   three         three strangers meet in the ranked queue
 // and with stack.js started with PROPOSED=1:
 //   match         two strangers meet in the unrated queue
@@ -173,8 +175,8 @@ async function scenario(browser, name, who) {
         }
         const back = /^back-(.+)$/.exec(name);
         if (back) {
-            const kind = back[1], g = kind == 'host' ? host : ps[1], others = ps.filter(p => p !== g);
-            const when = { reload: 'n >= 3 && s.phase == "clue"', two: 'n >= 3 && s.phase == "clue"', twice: 'n >= 2 && s.phase == "clue"', close: 'n >= 3', tabs: 'n >= 3', host: 'n >= 2', picker: 'n >= 2 && !!document.querySelector(".jp-cell.jp-pickable")', buzz: '!!document.querySelector(".jp-answer.jp-show .jp-input")', dd: '!!document.querySelector(".jp-wager") && s.round != "FJ"', round: 'n == 6 && s.phase == "other"', final: 'n == 12', late: 's.round == "FJ" && !!document.querySelector(".jp-wager")' }[kind];
+            const kind = back[1], g = /^host/.test(kind) ? host : ps[1], others = ps.filter(p => p !== g);
+            const when = { reload: 'n >= 3 && s.phase == "clue"', two: 'n >= 3 && s.phase == "clue"', twice: 'n >= 2 && s.phase == "clue"', close: 'n >= 3', tabs: 'n >= 3', host: 'n >= 3 && s.phase == "clue"', hosttwo: 'n >= 3 && s.phase == "clue"', hostpick: 'n >= 3 && s.phase == "pick"', hostfinal: 'n == 12 && s.phase == "other"', hostlate: 's.round == "FJ" && !!document.querySelector(".jp-clue") && !document.querySelector(".jp-wager-panel") && !!document.querySelector(".jp-answer.jp-show")', hostslow: 'n >= 3', picker: 'n >= 2 && !!document.querySelector(".jp-cell.jp-pickable")', buzz: '!!document.querySelector(".jp-answer.jp-show .jp-input")', dd: '!!document.querySelector(".jp-wager") && s.round != "FJ"', round: 'n == 6 && s.phase == "other"', final: 'n == 12', late: 's.round == "FJ" && !!document.querySelector(".jp-wager")' }[kind];
             if (/picker|buzz|dd|late/.test(kind)) { await g.page.evaluate(w => { window.__still = { when: '(() => { const s = jpLiveDebug.state, n = Object.keys(s.played).length; return ' + w + '; })()' }; }, when); if (/buzz|dd/.test(kind)) for (const p of others) await p.page.evaluate(() => { window.__quiet = true; }); }     // at that moment this one just sits there
             await g.page.waitForFunction('(() => { const s = jpLiveDebug.state, n = Object.keys(s.played).length; return ' + when + '; })()', null, { timeout: 100000, polling: 30 });
             if (kind == 'late') await wait(1500);
@@ -183,15 +185,15 @@ async function scenario(browser, name, who) {
             if (kind == 'close') { await g.page.close(); await wait(6000); await reopen(await g.ctx.newPage()); await g.page.goto('https://j-archive.com/showgame.php?game_id=9537'); }
             else if (kind == 'tabs') { const old = g.page; await reopen(await g.ctx.newPage()); await g.page.goto('https://j-archive.com/showgame.php?game_id=9537'); await g.page.click('.jp-get-back', { timeout: 15000 }); await wait(4000); check('a second tab waits', /another tab/.test((await state(g)).text), (await state(g)).text); await old.close(); }
             else { await reopen(g.page); await g.page.reload(); }
-            if (kind == 'host') {
-                await wait(1500); check('the host is not offered a way back', !(await g.page.$('.jp-get-back')));
+            if (/hostlate|hostslow/.test(kind)) {
+                await wait(1500); if (kind == 'hostlate') check('the host is not offered a way back', !(await g.page.$('.jp-get-back')));
                 const e = Date.now() + 60000; let st; do { await wait(500); st = await Promise.all(others.map(state)); } while (Date.now() < e && !st.every(s => s.lost));
-                check('the others are told, as before', st.every(s => s.lost), st.map(s => s.h1).join(' / ')); for (const p of ps) await p.ctx.close(); return log;
+                check('the others are told, as before', st.every(s => s.lost), st.map(s => s.h1).join(' / ')); if (kind == 'hostslow') { await g.page.click('.jp-get-back'); await wait(3000); const x = await state(g); check('and so is the host', /over for you/.test(x.h1), x.text); } for (const p of ps) await p.ctx.close(); return log;
             }
             const enter = async () => { if (kind != 'tabs') await g.page.click('.jp-get-back', { timeout: 15000 }); await g.page.evaluate(() => { window.__in = 0; const t = setInterval(() => { if (jpLiveDebug.state.round) { window.__in = Date.now(); clearInterval(t); } }, 20); }); await g.page.waitForFunction(() => jpLiveDebug.state.round, null, { timeout: 60000 }); await g.page.evaluate(bot, 31337); };
             await enter();
             for (const p of others) await p.page.evaluate(() => { window.__quiet = false; });
-            if (kind == 'twice') { await g.page.waitForFunction(() => Object.keys(jpLiveDebug.state.played).length >= 6 && jpLiveDebug.state.phase == 'clue', null, { timeout: 60000 }); await g.page.reload(); await enter(); }
+            if (/twice|hosttwo/.test(kind)) { await g.page.waitForFunction(() => Object.keys(jpLiveDebug.state.played).length >= 6 && jpLiveDebug.state.phase == 'clue', null, { timeout: 60000 }); await g.page.reload(); await enter(); }
             const now = await state(g);
             check('back in the game', !!now.round || now.played > 0, before.played + ' clues before, ' + now.played + ' now, ' + ((Date.now() - t1) / 1000).toFixed(1) + ' s');
         }
@@ -219,7 +221,7 @@ async function scenario(browser, name, who) {
     // The unrated queue is one line for everyone, so its scenarios take turns; the rest run beside them.
     let next = 0, last = Promise.resolve();
     const logs = await Promise.all(want.map(s => {
-        const n = /^(two|back-two|match|busy|decline|ghost|saved)$/.test(s) ? 2 : 3, who = NAMES.slice(next, next + n); next += n;
+        const n = /^(two|back-two|back-hosttwo|match|busy|decline|ghost|saved)$/.test(s) ? 2 : 3, who = NAMES.slice(next, next + n); next += n;
         if (who.length < n) throw new Error('twelve players are not enough for ' + want.join(' '));
         if (!/^(match|busy|decline|ghost)$/.test(s)) return scenario(browser, s, who);
         return last = last.then(() => scenario(browser, s, who));

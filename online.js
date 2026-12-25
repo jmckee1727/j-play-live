@@ -408,6 +408,8 @@ window.JPOnline = (function() {
     // The first unconsumed message of that type matching pred, waiting up to timeoutMs; null on timeout.
     // The promise has a cancel(): it stops listening without consuming anything and resolves null
     // (for a wait that lost a race -- a waiter left behind would swallow the next message).
+    let waits = new Set();
+    function dropWaits() { for (let f of [ ...waits ]) f(); }      // the game starts over from the host's word: whatever it waited for is off
     function waitFor(type, pred, timeoutMs) {
         for (let p of inbox) if (!p.used && p.t == type && (!pred || pred(p))) { p.used = true; let r = Promise.resolve(p); r.cancel = function() { }; return r; }
         let off = null, t = null, done = false, res = null;
@@ -417,6 +419,7 @@ window.JPOnline = (function() {
             t = setTimeout(function() { if (done) return; done = true; off(); resolve(null); }, timeoutMs == null ? 30000 : timeoutMs);
         });
         pr.cancel = function() { if (done) return; done = true; if (t) clearTimeout(t); if (off) off(); res(null); };
+        waits.add(pr.cancel); pr.then(function() { waits.delete(pr.cancel); });
         return pr;
     }
     // The first unconsumed message of any of several types matching pred (which sees p.t); null on timeout.
@@ -430,6 +433,7 @@ window.JPOnline = (function() {
             t = setTimeout(function() { if (done) return; done = true; offs.forEach(function(f) { f(); }); resolve(null); }, timeoutMs == null ? 30000 : timeoutMs);
         });
         pr.cancel = function() { if (done) return; done = true; if (t) clearTimeout(t); offs.forEach(function(f) { f(); }); res(null); };
+        waits.add(pr.cancel); pr.then(function() { waits.delete(pr.cancel); });
         return pr;
     }
     // Everything a player sent before their message number n is dealt with (it's all in the state they sent).
@@ -464,7 +468,7 @@ window.JPOnline = (function() {
         savedHome: savedHome, findSaved: findSaved, getSaved: getSaved, offerGame: offerGame, finishSaved: finishSaved, withdrawGames: withdrawGames,
         onlineNow: onlineNow, matchHour: matchHour, setMatchHour: setMatchHour, matchHourGoogle: matchHourGoogle, matchHourIcs: matchHourIcs,
         enqueue: enqueue, matchMe: matchMe, dequeue: dequeue, dequeueNow: dequeueNow, reroll: reroll, noteMaxGame: noteMaxGame,
-        connect: connect, warmup: warmup, disconnect: disconnect, send: send, onLine: onLine, cleanMessage: clean, arrive: arrive, dealtWith: dealtWith, on: on, waitFor: waitFor, waitForAny: waitForAny, drain: drain, get log() { return log; }, isPresent: isPresent, presence: presence, syncClock: syncClock, hostNow: hostNow, onReconnect: onReconnect, get rtt() { return rtt; },
+        connect: connect, warmup: warmup, disconnect: disconnect, send: send, onLine: onLine, cleanMessage: clean, arrive: arrive, dealtWith: dealtWith, dropWaits: dropWaits, on: on, waitFor: waitFor, waitForAny: waitForAny, drain: drain, get log() { return log; }, isPresent: isPresent, presence: presence, syncClock: syncClock, hostNow: hostNow, onReconnect: onReconnect, get rtt() { return rtt; },
         get roomId() { return roomId; }, get hostId() { return hostId; }, log: log,
     };
 })();

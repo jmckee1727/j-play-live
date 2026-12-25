@@ -969,7 +969,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         reconcileOthers(rec);
         if (!(opts && opts.noControl)) followControl(rec);
         refreshRecord();
-        amendUnfinished(before);
+        amendUnfinished(before, rec);
     }
     // Control of the board follows your result on the clue just played: right,
     // the board is yours; wrong, it goes to whoever answered right after you,
@@ -2559,9 +2559,11 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         putUnfinished(all);
     }
     // A call corrected later, maybe in the middle of the next clue: the kept copy (as of the last whole clue) follows.
-    function amendUnfinished(before) {
+    // A clue that isn't in that copy yet, or is still going, stays out of it: its own end saves everything.
+    function amendUnfinished(before, rec) {
         if (online() || !G.round || G.recorded) return;
         let all = unfinishedAll(), u = all[gameId()]; if (!u || !u.scores || !u.played) return;
+        if (!u.played[rec.num] || (G.phase == 'clue' && G.current && G.current.num == rec.num)) return;
         for (let n in u.scores) u.scores[n] += (G.scores[n] || 0) - (before[n] || 0);
         let whole = function(r) { return u.played[r.num]; };
         u.results = G.results.filter(whole); u.cresults = (G.cresults || [ ]).filter(whole);
@@ -4089,14 +4091,37 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (hostHere()) { let p = Object.assign({ forced: true, who: who }, forcedData || { }); JPOnline.send(type, p); return Object.assign({ from: hostId }, p); }
         return null;
     }
+    // Your own connection. The others see at once that you dropped off; your page only knows its own line is dead,
+    // so it says that, and gives the line some minutes: whoever comes back catches up with the game.
+    const OWN_GRACE_MS = 240000;
+    function ownLine(down) {
+        if (!online() || G.online.dead) return;
+        let o = G.online, el = U.root.querySelector('.jp-line-note');
+        if (!down) { o.lineDown = 0; if (el) el.remove(); return; }
+        if (o.lineDown) return;
+        let since = o.lineDown = Date.now();
+        let tick = function() {
+            if (!online() || G.online !== o || o.lineDown != since || o.dead) return;
+            if (G.recorded) { ownLine(false); return; }
+            if (Date.now() - since > (o.ownGrace || OWN_GRACE_MS)) { onlineLost('Your connection dropped and didn\'t come back. The others can play on without you.'); return; }
+            if (Date.now() - since > 1500 && !U.root.querySelector('.jp-line-note')) {
+                hostAwayNote(0); playerNote('');
+                let n = h('div', 'jp-away-note jp-line-note'); n.setAttribute('role', 'status'); n.innerHTML = '<b>Your connection dropped.</b> Trying to get back… ' + (hostHere() ? 'The others wait for you for a moment.' : 'You\'ll catch up with the game.'); U.root.appendChild(n);
+            }
+            setTimeout(tick, 500);
+        };
+        tick();
+    }
     // The host's connection is gone (or ours): the game can't go on.
     function onlineLost(why, title) {
         if (!online() || G.online.dead) return;
         G.online.dead = true;
         hostAwayNote(0);
+        let line = U.root.querySelector('.jp-line-note'), own = !!G.online.lineDown; if (line) line.remove(); G.online.lineDown = 0;
         runToken++;
         JPAudio.stopSpeaking(); JPAudio.stopLoop();
-        if (!G.recorded) { try { JPOnline.abandonRoom(G.online.room.id); } catch (e) { } }
+        // A guest whose own line went doesn't end the room: the others may still be playing in it.
+        if (!G.recorded && (!own || hostHere())) { try { JPOnline.abandonRoom(G.online.room.id).catch(function() { }); } catch (e) { } }
         clearTimer(); showAnswerStrip(false);
         let panel = showPanel('<h1>' + esc(title || 'Connection lost') + '</h1><p>' + esc(why || 'The host of this game dropped off (or the connection did), so the game is over. Nothing is scored.') + '</p>' +
             '<p><button class="jp-btn jp-online-again">Play online again</button> <button class="jp-btn jp-secondary jp-cancel">Back to the page</button></p>');
@@ -4106,7 +4131,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     }
     // A strip across the top while the host is away: the game waits, and everyone can see why.
     function hostAwayNote(since) {
-        let el = U && U.root.querySelector('.jp-away-note:not(.jp-brief-note)');
+        let el = U && U.root.querySelector('.jp-away-note:not(.jp-brief-note):not(.jp-line-note)');
         if (!since) { if (el) el.remove(); return; }
         if (!el) { el = h('div', 'jp-away-note'); U.root.appendChild(el); }
         playerNote('');
@@ -4391,7 +4416,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 // Your own response ruled right: you can take it back (no vote). Someone
                 // else's: a challenge, with three players or more.
                 if (isMe(r.who)) out.push({ rec: r, want: 'wrong', self: true });
-                else if (G.online.players.length > 2) out.push({ rec: r, want: 'wrong' });
+                else if (stillHere().length > 2) out.push({ rec: r, want: 'wrong' });
                 else if (anyone) out.push({ rec: r, want: 'wrong', self: true });
             }
         }
@@ -4903,6 +4928,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         panel.querySelector('.jp-online-players').innerHTML = players(JPOnline.presence());
         let unsub = onlineScoresSync(), unsubVotes = onlineVoteSync();
         let unsubLeft = onlineLeaving();
+        JPOnline.onLine(ownLine);
         G.online.unsub = function() { unsub(); unsubVotes(); unsubLeft(); };
         // Listening before the clocks are compared: the host starts counting as soon as everyone is here.
         let offC = JPOnline.on('countdown', function(p) { let s = panel.querySelector('.jp-online-status'); if (s && s.isConnected) s.innerHTML = 'Everyone\'s here. Starting' + (+p.left > 0 ? ' in ' + (+p.left) : '') + '…'; });

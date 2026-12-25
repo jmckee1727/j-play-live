@@ -36,7 +36,42 @@ async function open(settings, o) {
 const G = (p, f, a) => p.evaluate(f, a), wait = ms => new Promise(r => setTimeout(r, ms));
 const NOCON = Object.assign({ }, QUIET, { contestantsOn: false, buzzWindowSeconds: 15, autoAdvanceMs: 0 });
 async function answer(p, text) { await p.waitForSelector('.jp-clue.jp-lit', { timeout: 15000 }); await p.keyboard.press('Space'); await p.waitForSelector('.jp-answer.jp-show'); await p.waitForTimeout(60); await p.fill('.jp-input', text); await p.keyboard.press('Enter'); }
+const unf = p => G(p, () => { const u = JSON.parse(localStorage.jpLiveUnfinished || '{}')['9537']; return u && { scores: u.scores, played: Object.keys(u.played).length, results: u.results.length }; });
+const pickNth = async (p, n) => { await p.waitForSelector('.jp-picking-now'); const num = await G(p, n => { const c = [ ...document.querySelectorAll('.jp-pickable') ].filter(c => !clues[c.dataset.num].dd_wager)[n || 0]; return c.dataset.num; }, n); await p.click('.jp-cell[data-num="' + num + '"]'); return num; };
+const right = (p, num) => G(p, n => jpLiveDebug.clueInfo(+n).correct.replace(/<[^>]+>/g, ''), num);
+const cont = async p => { await p.click('#live_btn'); await p.waitForSelector('.jp-start'); await p.click('.jp-go-on:not([hidden])'); await p.waitForSelector('.jp-pickable'); return G(p, () => ({ scores: Object.assign({ }, jpLiveDebug.state.scores), played: Object.keys(jpLiveDebug.state.played).length })); };
 const T = {
+    // One clue done; on the second: wrong, y during the ruling, out at once (before the clue ends). The second clue isn't in the kept game, so its money mustn't be either.
+    async fixMidClueThenQuit() {
+        for (const con of [ false ]) {
+        const p = await open(Object.assign({ }, NOCON, { contestantsOn: con, difficulty: 'easy' })); await G(p, () => { }); await p.click('.jp-start'); let num;
+        if (con) { await p.waitForSelector('.jp-podium.jp-you', { timeout: 20000 }); await p.waitForFunction(() => jpLiveDebug.state.round == 'J', null, { timeout: 20000 }); await G(p, () => { jpLiveDebug.state.control = 'You'; }); }
+        if (!con) { num = await pickNth(p); await answer(p, await right(p, num)); await p.waitForSelector('.jp-picking-now', { timeout: 15000 }); } else { await p.waitForSelector('.jp-clue.jp-lit', { timeout: 20000 }); }
+        const kept = await unf(p);
+        await G(p, () => { window.__say = 1500; }); if (!con) await pickNth(p); await answer(p, 'banana');
+        await p.waitForFunction(() => jpLiveDebug.state.results.length && jpLiveDebug.state.results[jpLiveDebug.state.results.length - 1].outcome == 'wrong'); await p.keyboard.press('y'); await wait(80);
+        const after = await unf(p); await p.keyboard.press('Escape'); await p.click('.jp-quit'); await G(p, () => { window.__say = 20; });
+        if (!after) { console.log('note  nothing kept yet'); await p.close(); continue; }
+        const back = await cont(p); say('y during a clue, then out before it ends: the kept money includes a clue you will play again' + (con ? ' (contestants on)' : ''), JSON.stringify(kept.scores) != JSON.stringify(back.scores), { asOfTheLastClue: kept, afterY: after, continued: back }); await p.close(); }
+    },
+    // A kept game, then a new one on the same page; y in its first clue; out before it ends.
+    async newGameOverKept() {
+        const p = await open(NOCON); await p.click('.jp-start'); for (let i = 0; i < 3; i++) { const num = await pickNth(p, 1); await answer(p, await right(p, num)); await p.waitForSelector('.jp-picking-now', { timeout: 15000 }); }
+        await p.keyboard.press('Escape'); await p.click('.jp-quit'); const kept = await unf(p);
+        await p.click('#live_btn'); await p.waitForSelector('.jp-start'); await p.click('.jp-start'); await G(p, () => { window.__say = 1500; });
+        await wait(300); await pickNth(p); await answer(p, 'banana'); await p.waitForFunction(() => jpLiveDebug.state.results.length); await p.keyboard.press('y'); await wait(80); const after = await unf(p);
+        say('a correction in a new game changes the older kept game', JSON.stringify(kept) != JSON.stringify(after), { kept, after }); await p.close();
+    },
+    // y after the Final ruling, out before the last line: the Final is played again when you come back, so its money mustn't be kept.
+    async fixFinalThenQuit() {
+        const p = await open(Object.assign({ }, NOCON, { buzzWindowSeconds: 1, fjSeconds: 2 }), { html: fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'short.html'), 'utf8') });
+        await p.click('.jp-start'); const n = await pickNth(p); await answer(p, await right(p, n)); await p.waitForSelector('.jp-picking-now');
+        await G(p, () => { const done = jpLiveDebug.state.played; let left = { }; for (let i = 60; i > 0; i--) if (clues[i] && clues[i].id && !done[i]) { const r = i > 30; if (left[r]) done[i] = true; left[r] = 1; } window.__t = setInterval(() => { if (jpLiveDebug.state.round == 'FJ') return; const c = document.querySelector('.jp-pickable'); if (c) c.click(); const w = document.querySelector('.jp-ok'); if (w) w.click(); }, 60); });
+        await p.waitForFunction(() => jpLiveDebug.state.round == 'FJ' && document.querySelector('.jp-wager'), null, { timeout: 55000 }); await G(p, () => clearInterval(__t)); const kept = await unf(p);
+        const all = await G(p, () => jpLiveDebug.state.scores.You); await p.fill('.jp-wager', String(all)); await p.keyboard.press('Enter'); await p.waitForSelector('.jp-answer.jp-show', { timeout: 20000 }); await p.fill('.jp-input', 'banana'); await p.keyboard.press('Enter');
+        await p.waitForFunction(() => jpLiveDebug.state.results.some(r => r.kind == 'fj'), null, { timeout: 30000, polling: 10 }); await G(p, () => { window.__say = 1500; }); await p.keyboard.press('y'); await wait(60); const after = await unf(p); await p.click('.jp-pause-btn'); await p.click('.jp-quit'); const later = await unf(p);
+        say('y after the Final ruling, then out: the kept game has the money of the Final before the Final', JSON.stringify(kept.scores) != JSON.stringify((later || kept).scores), { kept, after, later }); await p.close();
+    },
     // y after a ruling (or Edit results), then Save and quit: is the money kept?
     async fixThenQuit() {
         const p = await open(NOCON); await p.click('.jp-start'); await p.waitForSelector('.jp-pickable'); await p.click('.jp-pickable'); await answer(p, 'banana');

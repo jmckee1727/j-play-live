@@ -96,7 +96,12 @@ const QUIET = { voiceEngine: 'system', earEngine: 'chrome', micMode: 'off', sfx:
         await p.waitForFunction(() => jpLiveDebug.state.phase == 'pick' && Object.keys(JSON.parse(localStorage.getItem('jpLiveUnfinished') || '{}')).length && jpLiveDebug.state.results.length, null, { timeout: 30000 });
         const kept = () => G(p, () => { const u = JSON.parse(localStorage.getItem('jpLiveUnfinished'))['9537'], g = jpLiveDebug.state; return { u: u.scores, g: g.scores, r: u.results[0] && u.results[0].outcome, n: u.results.length, c: u.stats.correct }; });
         const was = await kept(); await G(p, () => jpLiveDebug.setOutcome(jpLiveDebug.state.results[0], 'right')); const now = await kept();
-        ok('a corrected call is in the game kept for later', JSON.stringify(now.u) == JSON.stringify(now.g) && now.u.You > 0 && was.u.You < 0 && now.r == 'right' && now.c == 1, JSON.stringify([ was, now ])); await p.close();
+        ok('a corrected call is in the game kept for later', JSON.stringify(now.u) == JSON.stringify(now.g) && now.u.You > 0 && was.u.You < 0 && now.r == 'right' && now.c == 1, JSON.stringify([ was, now ]));
+        // On the next clue, corrected while it's still going: that clue isn't in the kept game, so its money isn't either.
+        await p.waitForSelector('.jp-picking-now'); await p.click('.jp-pickable'); await p.waitForSelector('.jp-clue.jp-lit', { timeout: 20000 }); const kept2 = await kept(); await p.keyboard.press('Space'); await p.waitForSelector('.jp-answer.jp-show'); await p.keyboard.type('banana bread');
+        await G(p, () => { speechSynthesis.speak = u => setTimeout(() => u.onend && u.onend(), 1500); }); await p.keyboard.press('Enter');
+        await p.waitForFunction(() => jpLiveDebug.state.results.length == 2 && jpLiveDebug.state.results[1].outcome == 'wrong'); await G(p, () => jpLiveDebug.setOutcome(jpLiveDebug.state.results[1], 'right')); const mid = await kept();
+        ok('a call corrected before its clue is over leaves the kept game as it was', JSON.stringify(mid.u) == JSON.stringify(kept2.u) && mid.n == kept2.n && mid.g.You > mid.u.You, JSON.stringify([ kept2, mid ])); await p.close();
     }
     async function mic() {
         const TALK = Object.assign({ }, QUIET, { micMode: 'always' });

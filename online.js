@@ -263,7 +263,7 @@ window.JPOnline = (function() {
                 mlog('channel ' + status + (err ? ': ' + err.message : ''));
                 if (status == 'SUBSCRIBED') {
                     clearTimeout(watchdog); watchdog = null;
-                    joined = true;
+                    joined = true; line(false);
                     ch.track({ user_id: user.id, name: profile ? profile.name : '?', at: Date.now() });
                     if (++joins > 1) {
                         mlog('rejoined; asking for what was missed');
@@ -275,11 +275,15 @@ window.JPOnline = (function() {
                     }
                     settle(true);
                 } else if (!joined) settle(status);
-                else if (status == 'CLOSED') reopen(id, mine, opts, ch);
+                else if (line(true), status == 'CLOSED') reopen(id, mine, opts, ch);
                 else if (!watchdog) watchdog = setTimeout(function() { watchdog = null; if (current()) reopen(id, mine, opts, ch); }, 8000);
             });
         });
     }
+    // Tells the game when this player's own line goes down in the middle of it, and when it's back.
+    let lineCb = null;
+    function line(down) { if (lineCb) { try { lineCb(down); } catch (e) { mlog('line: ' + e.message); } } }
+    function onLine(fn) { lineCb = fn || null; }
     // A channel lost in the middle of a game: open a new one, for as long as the game is still on.
     async function reopen(id, mine, opts, lost) {
         if (channel !== lost) return;
@@ -295,7 +299,7 @@ window.JPOnline = (function() {
         if (stopTrying) { let f = stopTrying; stopTrying = null; f('left'); }
         let old = channel; channel = null;
         if (old) { try { client.removeChannel(old); } catch (e) { } }
-        roomId = null; listeners = [ ]; reconnectCb = null;
+        roomId = null; listeners = [ ]; reconnectCb = null; lineCb = null;
     }
     // The realtime service goes cold when nobody has opened a channel for days, and the
     // first players then wait minutes at "Joining the game…" while it comes up. Opening a
@@ -442,7 +446,7 @@ window.JPOnline = (function() {
         savedHome: savedHome, findSaved: findSaved, getSaved: getSaved, offerGame: offerGame, finishSaved: finishSaved, withdrawGames: withdrawGames,
         onlineNow: onlineNow, matchHour: matchHour, setMatchHour: setMatchHour, matchHourGoogle: matchHourGoogle, matchHourIcs: matchHourIcs,
         enqueue: enqueue, matchMe: matchMe, dequeue: dequeue, dequeueNow: dequeueNow, reroll: reroll, noteMaxGame: noteMaxGame,
-        connect: connect, warmup: warmup, disconnect: disconnect, send: send, cleanMessage: clean, on: on, waitFor: waitFor, waitForAny: waitForAny, drain: drain, get log() { return log; }, isPresent: isPresent, presence: presence, syncClock: syncClock, hostNow: hostNow, onReconnect: onReconnect, get rtt() { return rtt; },
+        connect: connect, warmup: warmup, disconnect: disconnect, send: send, onLine: onLine, cleanMessage: clean, on: on, waitFor: waitFor, waitForAny: waitForAny, drain: drain, get log() { return log; }, isPresent: isPresent, presence: presence, syncClock: syncClock, hostNow: hostNow, onReconnect: onReconnect, get rtt() { return rtt; },
         get roomId() { return roomId; }, get hostId() { return hostId; }, log: log,
     };
 })();

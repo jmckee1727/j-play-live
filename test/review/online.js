@@ -45,6 +45,21 @@ const T = {
         const room = await sql("select settings->>'difficulty' from rooms r join room_players p on p.room_id = r.id join profiles f on f.id = p.user_id where f.name = 'Test " + h.nm + "' order by r.created_at desc limit 1");
         say('Lobby settings closes by itself when the guest gets ready, and the change is dropped', shut && room != 'champion', { closed: shut, chosen: 'champion', room }); await h.context().close(); await g.context().close();
     },
+    // The guest's own connection goes: a strip says so; it goes away when they're back; for good, the game ends for them alone.
+    async ownLine() {
+        const net = (n, mode) => fetch('http://127.0.0.1:8100/net', { method: 'POST', body: JSON.stringify({ player: n, mode }) });
+        const [ h, g ] = await two(); await started(h, g); await g.waitForSelector('.jp-board', { timeout: 20000 }); await wait(1500);
+        const strip = () => g.evaluate(() => (document.querySelector('.jp-line-note') || { }).textContent || ''), t0 = Date.now(), at = () => Math.round((Date.now() - t0) / 1000);
+        const until = async (f, ms) => { const e = Date.now() + ms; while (Date.now() < e) { if (await f()) return at(); await wait(250); } return null; };
+        try {
+            await net(g.nm, 'cut'); const said = await until(async () => /connection dropped/.test(await strip()), 45000); await net(g.nm, 'up');
+            const back = await until(async () => !(await strip()), 40000); say('a guest whose own connection drops isn\'t told', said == null || back == null, { said: said + ' s', back: back + ' s' });
+            await g.evaluate(() => { jpLiveDebug.state.online.ownGrace = 25000; }); await net(g.nm, 'cut');
+            const over = await until(async () => /Connection lost/.test(await h1(g)), 90000); say('and never hears that it\'s over', over == null, over + ' s');
+        } finally { await net(g.nm, 'up'); }
+        await wait(1500); const room = await sql("select status from rooms r join room_players p on p.room_id = r.id join profiles f on f.id = p.user_id where f.name = 'Test " + h.nm + "' order by r.created_at desc limit 1");
+        say('the room is closed under the others', /abandoned/.test(room), room); await h.context().close(); await g.context().close();
+    },
     // "Starting in 3... 2... 1..." on the guest's screen.
     async countdown() {
         const [ h, g ] = await two(); await lobby(h, g); await g.click('.jp-ready'); await h.waitForSelector('.jp-start-room:not([disabled])', { timeout: 15000 });

@@ -4,7 +4,7 @@
 --    and the rows already stored (the update at the end changes data: it can't be undone).
 -- 2. Results are read by their own player. Nothing in the extension reads anyone else's.
 -- 3. A profile is made only by the sign-up function; it always starts from the defaults.
--- 4. The newest game number moves up in small steps.
+-- 4. The newest game number moves up at most 100 at a time (so a few quiet weeks don't leave it stuck).
 
 -- The people at the keyboard come after the show's contestants in the list, and there are players - 1 of them.
 create or replace function public.plain_names(p_opponents jsonb, p_people integer) returns jsonb language sql immutable set search_path to 'public' as $$
@@ -31,7 +31,7 @@ create or replace function public.note_max_game(p_id integer) returns void langu
 declare cur integer;
 begin
   select (value #>> '{}')::integer into cur from meta where key = 'max_game_id';
-  if p_id > cur and p_id <= cur + 25 then update meta set value = to_jsonb(p_id) where key = 'max_game_id'; end if;
+  if p_id > cur and p_id <= cur + 100 then update meta set value = to_jsonb(p_id) where key = 'max_game_id'; end if;
 end $$;
 revoke execute on function public.plain_names(jsonb, integer), public.results_plain_names() from public, anon;
 

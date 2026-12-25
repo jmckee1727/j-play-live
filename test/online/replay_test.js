@@ -35,6 +35,7 @@ function makePlayer(id, name) {
                 member = {
                     dropped: false,
                     receive(p) { (handlers['broadcast'] || [ ]).forEach(f => f({ payload: p })); },
+                    lose() { this.dropped = true; subCb && subCb('CHANNEL_ERROR'); },
                     rejoin() { this.dropped = false; subCb && subCb('SUBSCRIBED'); },
                 };
                 hub.join(member);
@@ -63,14 +64,15 @@ function makePlayer(id, name) {
     assert.ok(await kathy.api.waitFor('scores', p => p.seq == 1, 100), 'Kathy gets messages while connected');
 
     // Kathy drops; the host moves on to Final Jeopardy and the third player wagers.
-    kathy.member.dropped = true;
+    const line = [ ]; kathy.api.onLine(down => line.push(down)); host.api.onLine(() => line.push('host'));
+    kathy.member.lose(); assert.deepEqual(line, [ true ], 'she is told that her own line is down, and nobody else is');
     host.api.send('startclue', { round: 'FJ' });
     third.api.send('fjwager', { amount: 500 });
     await new Promise(r => setTimeout(r, 10));
     assert.equal(await kathy.api.waitFor('startclue', null, 30), null, 'missed while dropped');
 
     // Kathy's channel comes back: she asks for what she missed, and gets it, once.
-    kathy.member.rejoin();
+    kathy.member.rejoin(); assert.deepEqual(line, [ true, false ], 'and that it is back');
     await new Promise(r => setTimeout(r, 300));
     const fj = await kathy.api.waitFor('startclue', null, 500);
     assert.ok(fj && fj.round == 'FJ', 'the host message she missed arrives after the rejoin');

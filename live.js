@@ -5819,7 +5819,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     }
     function dailyResult() {
         let recs = humanRecs().map(function(r) { return { round: r.kind == 'fj' ? 'FJ' : r.round, outcome: r.outcome }; }), d = DIFFICULTY[S.difficulty];
-        return { run: G.recorded.id, score: G.scores[YOU], place: G.recorded.place, of: allPlayers().length, level: realNames().length && d ? d.label.replace(/ \(.*$/, '') : '',
+        return { run: G.recorded.id, score: G.scores[YOU], place: G.recorded.place, of: allPlayers().length, level: realNames().length && d && S.difficulty != 'custom' ? d.label.replace(/ \(.*$/, '') : '',
             one: JPDaily.marks(recs, 'J'), two: JPDaily.marks(recs, 'DJ'), fin: JPDaily.marks(recs, 'FJ') };
     }
     // The end of a daily game: what goes to your friends, as they will see it, and the button that copies it.

@@ -26,7 +26,6 @@ Open a game page on j-archive.com, click ▶ Play Live, and the host reads each 
 • The host reads the categories at the start of each round, the way the show does.
 • Daily Doubles and Final Jeopardy! with wagering, including the game-theory-savvy wagers the contestants make against the live standings.
 • Responses judged leniently, like the show ("what is" optional, surnames accepted, typos, homophones and mis-hearings forgiven), with y/n to overrule.
-• The clue board and clue screens styled like the show, with the category shown on every clue.
 • Pause anything, anytime. Click or press Space to move on.
 • Original 30-second think music for Final Jeopardy!, a chime for running a category or getting a Daily Double or Final Jeopardy! right, a fanfare for winning, and built-in sound cues you can replace with your own files.
 • Pick clues the way contestants do: "Science for 600" (clicking works too).

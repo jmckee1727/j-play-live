@@ -99,7 +99,7 @@ The free plan covers it (two active projects per organization). What is there:
   project on Dec 24, 2026. `node test/online/local/stack.js up` runs a throwaway copy of the whole
   service from them in Docker, and `test/online/local_game.js` plays on it.
 - **Proposed changes** wait in `supabase/proposed/`, each file on its own, none applied. The
-  extension works with or without them. With `01-online-now.sql` the setup screen and the queue say
+  extension works with or without them. With `01-online-now.sql` the first screen and the queue say
   how many others are waiting; with `02-pair-when-quiet.sql` two unrated players start after 45
   seconds without a third (`meta` key `pair_after`); with `05-saved-games.sql` finished games can be
   offered to others to play against (off until the player says yes; the privacy policy has the wording). `PROPOSED=1 node test/online/local/stack.js up`

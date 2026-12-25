@@ -19,7 +19,8 @@ store, and it is where challenge links (`#challenge=game~name~score~coryat`) and
 4. If the original **j-play** extension is also installed, turn it off — both would otherwise
    run on the same pages.
 5. Open any game on J! Archive (for example `https://j-archive.com/showgame.php?game_id=9537`)
-   and click the **▶ Play Live** button that appears above the board.
+   and click the **Play Live** button that appears above the board. (Loading it for the first time also
+   opens `welcome.html`, whose button opens that game ready to start.)
 
 After editing any file here, click the reload icon on the extension's card in
 `chrome://extensions` and reload the J! Archive tab.
@@ -30,13 +31,14 @@ The host can speak with a natural neural voice that runs entirely on your comput
 (open source, Apache 2.0), executed in the browser with ONNX Runtime on the graphics processor
 (WebGPU) or the CPU (WebAssembly). It's a one-time download from Hugging Face (about 326 MB for
 the GPU build, 92 MB for the CPU build), cached by the browser; after that nothing leaves the
-machine. On the setup screen, **Get the studio host** downloads the voice and the studio ear together
-(the separate controls are under **All settings**). With WebGPU a clue is synthesized in well under its own length;
+machine. On the first screen, **Get a better host voice** downloads the voice and the studio ear together
+(the separate controls are in Settings, under **Sound** and **Answering**, where they are called the natural voice and
+"This computer"). With WebGPU a clue is synthesized in well under its own length;
 on the CPU the game synthesizes the round's clues ahead of time so play stays smooth. If the
 studio voice is off, not downloaded, or fails, the system voice is used automatically. The
 contestants get studio voices of their own (distinct from the host's, matched to a guess at
 their gender from the first name; each voice is a 0.5 MB file fetched once and cached) — or
-system voices, under **Contestants speak** in Settings.
+system voices, under **Advanced** in Settings.
 
 Pieces: `offscreen/tts.js` runs the model in a hidden extension page; `background.js` relays
 messages; `neural.js` (`JPNeural`) is the game page's client with the prefetch queue and
@@ -48,7 +50,7 @@ Speech recognition can run on your computer too: OpenAI's Whisper (the English-o
 about 210 MB for the GPU build or 80 MB for the CPU build; a "small" model is offered for better
 results on names), executed by ONNX Runtime in the same hidden extension page as the voice. It is
 the same every time, doesn't depend on Google's speech service, and nothing you say leaves the
-machine. Under **Recognition** in Settings, click **Download the studio ear**; it loads with each
+machine. In Settings, under **Answering**, choose **This computer** and download it; it loads with each
 game. Whichever recognizer is in use, the game only *listens* when it's your turn to speak: after
 you ring in (in Final Jeopardy! too), while you pick clues by voice on your own board, and while
 you wager on your Daily Double; never while someone else has the clue. The studio ear is told what
@@ -260,7 +262,7 @@ season lists (hover for the date and your score), and a note next to **Play Live
 page. A small **J-Play Live** panel in the corner of every archive page has one big button and a
 few links: the next game after the last one you played, the previous one, the most recent complete
 game in the archive (yesterday's, since today's may still be half-entered), and online play. Which
-is the big button depends on how you play: a newcomer gets yesterday's game; someone climbing
+is the big button depends on how you play: a newcomer gets the game on the page, or the most recent complete one; someone climbing
 through the games gets the next one; someone working back in time gets the previous one; someone
 who last played the newest game gets the newest; someone who last played online gets online. One
 click opens the game ready to start, with your settings. The list lives in the extension's own
@@ -286,11 +288,27 @@ now; sign-in and online play are on the list.
 
 ## The look
 
-The clue screen and the board follow the broadcast: the clue in a Korinna-like serif (Averia Serif Libre),
-white with a hard black shadow, in a narrow column of short lines sized to the screen; the board in
-a compressed grotesque (Anton), white categories and gold values on the show's blue with black
-gutters. Both fonts ship in `fonts/` (SIL Open Font License) and are declared at runtime from the
-extension's own URLs.
+J-Play Live has a look of its own, built from its icon: the ring-in button (yellow, white, red) is the mark beside
+the name, and a row of small lights runs round every clue, dim until you may ring in, yellow when you may, red for
+a moment when you were early. Categories are pale labels, clues are blue tiles, played ones sink into the page.
+There is one yellow button on a screen; everything else is quiet. The colors and type are variables at the top of
+`live.css`; the clue is set in Averia Serif Libre and the board in Anton, both in `fonts/` (SIL Open Font License)
+and declared at runtime from the extension's own URLs. It uses none of the show's logo, artwork or lettering; keep
+it that way.
+
+## Screens before a game
+
+- `welcome.html` (`welcome.js`, `tryit.js`, `site.css`) opens once after installing and from the toolbar button:
+  one button to a first game, or to the next one for someone who has played, and one made-up clue to try.
+  `index.html`, the install page, uses the same `site.css` and `tryit.js`.
+- The first screen (`showSetup` in `live.js`) has who you're playing, three pictures of how it goes (folded away
+  after a first finished game), three choices and Start. `#jp_live` has the class `jp-home` until a game starts,
+  which hides the scores, the clock and Pause.
+- Settings (`settingsForm`) is one window with four tabs, the same before a game, during one and in a lobby.
+  A row is a name, at most one line about it, and a control with `data-s="<setting>"`; every change goes through
+  `changeSetting`. Put anything technical under Advanced.
+- Never add a permission for any of this: Chrome switches an extension off for everyone who has it until they
+  accept a new one. `test/welcome_test.js` checks.
 
 ## Sounds
 

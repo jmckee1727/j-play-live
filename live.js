@@ -919,6 +919,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         U.podiums.querySelectorAll('.jp-podium').forEach(function(p) { p.classList.toggle('jp-control', p.dataset.who == who); });
     }
 
+    // Final Jeopardy! and the end: nobody picks a clue any more, so nobody is marked as picking.
+    function noPicker() { U.podiums.querySelectorAll('.jp-control').forEach(function(p) { p.classList.remove('jp-control'); }); }
+
     function showAnswerStrip(on, listening) {
         U.answer.classList.toggle('jp-show', !!on);
         // Over the foot of a clue (which keeps that room free), so the clue's text doesn't
@@ -3347,6 +3350,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let fj = fjInfo();
         G.round = 'FJ';
         G.phase = 'other';
+        noPicker();
         if (usingNeural()) {
             JPNeural.clearPrefetch();
             JPNeural.prefetch([ JPReader.forNeural(fjIntroLine(fj), 'line'),
@@ -5152,7 +5156,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         setHeader('Final results', '', '');
         clearTimer();
         showAnswerStrip(false);
-        lightPodium(winner); setControl(null);            // nobody picks any more
+        lightPodium(winner); noPicker();
         // The fanfare, once, for a win by someone at this keyboard (online: by you).
         if (!G.winCue && names.length > 1 && G.scores[winner] > 0 && (online() ? isMe(winner) : isHuman(winner))) { G.winCue = true; JPAudio.play('win'); }
         recordScore();

@@ -2068,13 +2068,16 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         clearPodiumLines();
         setHint('');
     }
+    let briefHost = null;
+    function shortIntros() { if (briefHost == null && JPNeural.ready) briefHost = JPNeural.pace > 0.95; return briefHost != null ? briefHost : JPNeural.pace > 0.95; }
     function introLines() {
         let real = realNames(), hs = humans(), lines = [ ];
         let champ = youChampion() ? YOU : (real.find(function(n) { return isChampion(n); }) || null);
         let challengers = real.filter(function(n) { return n != champ; });
         // Where the studio voice takes longer to make a line than to say it, the host keeps it to the
         // names, in one breath; the podiums still show who everyone is.
-        if (usingNeural() && !online() && JPNeural.pace > 0.9 && real.length && hs.length == 1 && champ != YOU) {
+        // Decided once a page: what the setup screen prepares is what gets said.
+        if (usingNeural() && !online() && real.length && hs.length == 1 && champ != YOU && shortIntros()) {
             let full = function(n) { return contestantBio(n).full; }, all = challengers.map(function(n) { return { who: n, show: contestantBio(n).what }; });
             if (champ) all.push({ who: champ, show: 'returning champion' });
             return [ { who: champ || challengers[0], show: '', podiums: all, all: real, text: joinNatural(challengers.map(full).concat(champ ? [ 'our returning champion, ' + full(champ) ] : [ ])) + '.' }

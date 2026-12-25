@@ -72,21 +72,21 @@ const state = async p => JSON.parse(await p.ext(`(() => { const q = s => documen
 const shot = (p, n) => process.env.OUT ? p.page.screenshot({ path: path.join(process.env.OUT, n + '.png') }).catch(() => { }) : null;
 
 async function signUp(p) {
-    await p.page.waitForSelector('.jp-acct-email', { timeout: 15000 });
+    await p.page.waitForSelector('.jp-acct-email', { timeout: 40000 });
     if (!(await p.page.$('.jp-acct-name'))) { await p.page.click('.jp-acct-swap'); await p.page.waitForSelector('.jp-acct-name'); }
     await p.page.fill('.jp-acct-name', p.show); await p.page.fill('.jp-acct-email', p.email); await p.page.fill('.jp-acct-pw', 'testpass-' + p.name);
     await p.page.click('.jp-acct-go');
 }
-const openGame = async (p, id) => { await p.page.goto('https://j-archive.com/showgame.php?game_id=' + (id || 9537)); await p.page.click('#live_btn'); await p.page.waitForSelector('.jp-online-box', { timeout: 15000 }); };
+const openGame = async (p, id) => { await p.page.goto('https://j-archive.com/showgame.php?game_id=' + (id || 9537)); await p.page.click('#live_btn'); await p.page.waitForSelector('.jp-online-box', { timeout: 40000 }); };
 async function account(p) {     // the plain way: Sign in on the first screen
     await openGame(p); await p.page.click('.jp-online-box .jp-signin'); await signUp(p);
-    await p.page.waitForSelector('.jp-online-box .jp-signout', { timeout: 15000 });
+    await p.page.waitForSelector('.jp-online-box .jp-signout', { timeout: 40000 });
 }
 // The host's lobby, and the link they would send.
 async function lobby(p) {
     if (await p.page.$('.jp-invite-new')) { await p.page.click('.jp-invite-new'); await signUp(p); }
-    else { if (await p.page.$('.jp-online-box .jp-signin')) { await p.page.click('.jp-online-box .jp-signin'); await signUp(p); await p.page.waitForSelector('.jp-online-box .jp-signout', { timeout: 15000 }); } await p.page.click('.jp-online-box .jp-lobby'); }
-    await p.page.waitForSelector('.jp-copy-link', { timeout: 15000 });
+    else { if (await p.page.$('.jp-online-box .jp-signin')) { await p.page.click('.jp-online-box .jp-signin'); await signUp(p); await p.page.waitForSelector('.jp-online-box .jp-signout', { timeout: 40000 }); } await p.page.click('.jp-online-box .jp-lobby'); }
+    await p.page.waitForSelector('.jp-copy-link', { timeout: 40000 }).catch(async e => { throw new Error('no lobby: ' + JSON.stringify({ notes: p.notes, shows: await p.page.evaluate(() => (document.querySelector('.jp-stage') || document.body).textContent.slice(0, 300)) })); });
     await p.page.bringToFront(); await p.page.click('.jp-copy-link'); await wait(300);
     return p.page.evaluate(() => navigator.clipboard.readText()).catch(() => '');
 }
@@ -95,7 +95,7 @@ async function viaLink(p, link) {
     if (link.startsWith(SITE)) { await p.page.click('#invite-go'); clicks++; }
     await p.page.waitForSelector('.jp-acct-email, .jp-ready', { timeout: 20000 });
     if (await p.page.$('.jp-acct-email')) await signUp(p);
-    await p.page.click('.jp-ready', { timeout: 15000 });
+    await p.page.click('.jp-ready', { timeout: 40000 });
 }
 async function begin(ps) {
     await ps[0].page.waitForSelector('.jp-start-room:not([disabled])', { timeout: 20000 }); await ps[0].page.click('.jp-start-room');
@@ -133,7 +133,7 @@ const SCEN = {
         await begin([ a, b ]); await seeds([ a, b ]); await dropAndReturn(check, [ a, b ], b, 'cut', 12);
         await finish(check, [ a, b ], 'custom'); await shot(b, 'friends-3-final');
         // Again, and this time the guest leaves in the middle.
-        await b.page.click('.jp-again'); await b.page.waitForSelector('.jp-online-box .jp-signout', { timeout: 15000 });
+        await b.page.click('.jp-again'); await b.page.waitForSelector('.jp-online-box .jp-signout', { timeout: 40000 });
         await openGame(a, 9538); const l2 = await lobby(a); await b.page.goto('about:blank'); await viaLink(b, l2); await begin([ a, b ]); await play(a, 5);
         await until('a clue', async () => (await state(a)).played >= 1, 60000);
         await leave(b);

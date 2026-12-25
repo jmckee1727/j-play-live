@@ -1,545 +1,422 @@
-/* live.css -- the full-screen live game overlay */
+/* live.css -- the full-screen live game overlay
+   Its own look: the ring-in button and the row of small lights from J-Play Live's icon. The lights run
+   round every clue, dim until you may ring in. One yellow button a screen; the rest stay quiet. */
 
 .pLaYliveBtn {
-    font-weight: bold;
-    background: #0000AF;
-    color: gold;
-    border: 2px solid gold;
-    padding: 2px 10px;
-    margin-right: 6px;
-    cursor: pointer;
+    font: 700 18px/1.2 system-ui, "Helvetica Neue", Helvetica, Arial, sans-serif;
+    display: inline-flex; align-items: center; gap: 9px; margin: 0 0 10px; padding: 11px 20px 11px 14px;
+    background: #fc3; color: #0a1145; border: 0; border-radius: 999px; cursor: pointer; vertical-align: middle;
 }
+.pLaYliveBtn:hover { background: #ffd95c; }
+.pLaYliveBtn:focus-visible { outline: 3px solid #1c2fb4; outline-offset: 2px; }
+.pLaYliveBtn svg { width: 24px; height: 24px; }
+.pLaYreview { display: block; margin: 0 auto 8px; font: 14px/1.4 system-ui, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+.pLaYreview > summary { cursor: pointer; padding: 4px; }
+.pLaYreview > div { padding: 6px 0; }
 
 #jp_live, #jp_live * { box-sizing: border-box; }
 html.jp-live-on, html.jp-live-on body { overflow: hidden !important; }
 
-/* The show's look: clue text in a Korinna-like serif (Averia Serif Libre), board and
-   values in a compressed grotesque (Anton); the fonts ship with the extension
-   and are declared by live.js (@font-face with extension URLs). */
+/* Clue text in a soft serif (Averia Serif Libre), board and money in a compressed grotesque (Anton);
+   both ship with the extension and are declared by live.js (@font-face with extension URLs). */
 #jp_live {
-    position: fixed;
-    inset: 0;
-    z-index: 2147483000;
-    background: #071277;
-    background: radial-gradient(ellipse at center, #0c1d9e 0%, #071277 65%, #04094d 100%);
-    color: #fff;
-    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    user-select: none;
+    --deep: #080d40;        /* wells: empty cells, score boxes, the unlit frame */
+    --field: #101a78;       /* the page */
+    --panel: #0c1461;       /* a window over it */
+    --tile: #2237c4;        /* a clue on the board */
+    --tile-up: #3650ea;
+    --yellow: #fc3;
+    --red: #e2231a;
+    --soft: #c3caf5;        /* second-rank words */
+    --line: rgba(195, 202, 245, 0.24);
+    --good: #7df0a0;
+    --bad: #ff9a94;
+    --board: "JP Board", Anton, Impact, "Arial Narrow", sans-serif;
+    --clue: "JP Clue", "Averia Serif Libre", Georgia, serif;
+    position: fixed; inset: 0; z-index: 2147483000;
+    display: flex; flex-direction: column; overflow: hidden; user-select: none;
+    background: var(--field); color: #fff;
+    font: 16px/1.4 system-ui, "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
+#jp_live button, #jp_live input, #jp_live select { font-family: inherit; }
+#jp_live [hidden] { display: none !important; }
+#jp_live button:focus-visible, #jp_live summary:focus-visible, #jp_live a:focus-visible, #jp_live input:focus-visible, #jp_live select:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 
 /* ---- top bar ---- */
-.jp-top {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 1.2em;
-    padding: 10px 18px 6px;
-    font-size: 1.1em;
-    min-height: 3.2em;
-}
-.jp-round { color: #fff; font-family: "JP Board", Anton, Impact, "Arial Narrow", sans-serif; font-weight: normal; font-size: 1.9em; line-height: 1; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; text-shadow: 0.06em 0.06em 0 #D69F4C, 0.1em 0.1em 0.04em #000; }
+.jp-top { position: relative; display: flex; align-items: center; gap: 14px; padding: 9px 18px; min-height: 56px; }
+.jp-brand { display: flex; align-items: center; gap: 9px; font-family: var(--clue); font-weight: bold; font-size: 23px; line-height: 1; white-space: nowrap; }
+.jp-buzzer { flex: none; }
+.jp-round { padding-left: 14px; border-left: 1px solid var(--line); color: var(--soft); font-size: 15px; line-height: 1.6; white-space: nowrap; }
+.jp-round:empty { display: none; }
 /* The game's air date: centred on the bar, small and dim so it never competes with the board. */
-.jp-date  { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -40%); max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none;
-            color: rgba(255, 255, 255, 0.62); font-size: 0.82em; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; text-shadow: 1px 1px 1px #000; }
-.jp-date[hidden] { display: none; }
-@media (max-width: 820px) { .jp-date { display: none; } }
-.jp-cat   { flex: 1; text-transform: uppercase; font-weight: bold; letter-spacing: 0.04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.jp-val   { color: gold; font-weight: bold; font-size: 1.3em; white-space: nowrap; }
-.jp-timer { position: relative; width: 220px; height: 14px; border: 2px solid #fff; border-radius: 3px; overflow: hidden; background: rgba(0,0,0,0.35); }
-.jp-fs-btn { flex: none; display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; margin-left: -0.4em; padding: 0; background: transparent; color: gold; border: 1px solid rgba(255, 215, 0, 0.55); border-radius: 4px; cursor: pointer; opacity: 0.85; }
-.jp-fs-btn:hover, .jp-fs-btn:focus-visible { opacity: 1; border-color: gold; background: rgba(255, 215, 0, 0.12); }
-.jp-timer-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: gold; }
-.jp-timer.jp-red .jp-timer-fill { background: #ff3b3b; }
-.jp-timer.jp-green .jp-timer-fill { background: #35e06a; }
+.jp-date { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 32%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; color: var(--soft); font-size: 14px; }
+@media (max-width: 900px) { .jp-date { display: none; } }
+.jp-cat { flex: 1; min-width: 0; color: var(--soft); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jp-val { color: var(--yellow); font-weight: bold; white-space: nowrap; }
+.jp-top-btn { flex: none; min-height: 36px; padding: 0 14px; background: rgba(255, 255, 255, 0.1); color: #fff; border: 0; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; }
+.jp-top-btn:hover { background: rgba(255, 255, 255, 0.2); }
+.jp-fs-btn { display: flex; align-items: center; justify-content: center; width: 38px; padding: 0; }
+/* the clock: a line across the whole screen, right above the clue; not there when nothing is timed */
+.jp-timer { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: rgba(255, 255, 255, 0.12); opacity: 0; }
+.jp-timer.jp-on { opacity: 1; }
+.jp-timer-fill { height: 100%; width: 0%; background: var(--yellow); }
+.jp-timer.jp-red .jp-timer-fill { background: #ff6a5e; }
+.jp-timer.jp-green .jp-timer-fill { background: var(--good); }
 
 /* ---- stage ---- */
-.jp-stage {
-    flex: 1;
-    display: flex;
-    align-items: stretch;
-    justify-content: center;
-    padding: 6px 18px;
-    min-height: 0;
-}
+.jp-stage { flex: 1; display: flex; align-items: stretch; justify-content: center; padding: 8px 18px; min-height: 0; }
 
-/* board */
-.jp-board {
-    display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    grid-template-rows: 1.6fr repeat(5, 1fr);
-    gap: 8px;
-    width: 100%;
-    height: 100%;
-    max-width: 1500px;
-    background: #000;
-    padding: 8px;
-    border: 0;
-}
-.jp-cell {
-    background: #071277;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    padding: 4px 6px;
-    overflow: hidden;
-}
-.jp-cell.jp-cathead {
-    color: #fff;
-    font-family: "JP Board", Anton, "Swiss 911", "Helvetica Inserat", Impact, "Arial Narrow", sans-serif;
-    font-weight: normal;
-    text-transform: uppercase;
-    font-size: clamp(1em, 3.3vh, 2.2em);
-    letter-spacing: 0.02em;
-    text-shadow: 0.09em 0.09em 0.05em #000;
-    line-height: 1.05;
-    flex-direction: column;
-}
-.jp-cell.jp-cathead.jp-reading { outline: 4px solid gold; outline-offset: -4px; filter: brightness(1.35); }
-.jp-cell.jp-cathead:has(small) { font-size: clamp(0.85em, 2.5vh, 1.6em); }
-.jp-cell.jp-cathead small { display: block; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 0.55em; letter-spacing: 0; font-weight: normal; text-transform: none; opacity: 0.9; margin-top: 3px; text-shadow: 1px 1px 1px #000; }
-.jp-cell.jp-value {
-    color: #D69F4C;
-    font-family: "JP Board", Anton, "Swiss 911", "Helvetica Inserat", Impact, "Arial Narrow", sans-serif;
-    font-weight: normal;
-    font-size: clamp(1.6em, 7.4vh, 5.2em);
-    letter-spacing: 0.01em;
-    text-shadow: 0.07em 0.07em 0.03em #000;
-}
+/* board: categories on paper labels, clues on tiles, played ones sunk into the page */
+.jp-board { display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: 1.45fr repeat(5, 1fr); gap: 8px; width: 100%; height: 100%; max-width: 1500px; }
+.jp-cell { display: flex; align-items: center; justify-content: center; text-align: center; min-width: 0; padding: 4px 8px; overflow: hidden; border-radius: 8px; background: var(--tile); }
+.jp-cell.jp-cathead { flex-direction: column; background: #eef0fc; color: #0a1145; font-family: var(--board); font-weight: normal; text-transform: uppercase; font-size: clamp(0.95em, 2.9vh, 1.95em); letter-spacing: 0.015em; line-height: 1.12; }
+.jp-cell.jp-cathead:has(small) { font-size: clamp(0.85em, 2.4vh, 1.55em); }
+.jp-cell.jp-cathead small { display: block; font-family: system-ui, "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: max(11px, 0.55em); line-height: 1.25; letter-spacing: 0; text-transform: none; margin-top: 3px; }
+.jp-cell.jp-cathead.jp-reading { background: var(--yellow); }
+.jp-cell.jp-value { color: #fff; font-family: var(--board); font-weight: normal; font-size: clamp(1.5em, 6.4vh, 4.4em); letter-spacing: 0.01em; line-height: 1; }
+.jp-cell.jp-value .jp-dollar { font-size: 0.62em; align-self: center; margin-right: 0.08em; color: var(--yellow); }
 .jp-cell.jp-value.jp-pickable { cursor: pointer; }
-.jp-cell.jp-value.jp-pickable:hover { filter: brightness(1.25); outline: 3px solid gold; outline-offset: -3px; }
-.jp-cell.jp-value.jp-picking { outline: 4px solid #fff; outline-offset: -4px; filter: brightness(1.3); }
-.jp-cell.jp-empty { color: transparent; text-shadow: none; }
-.jp-cell.jp-value .jp-dollar { font-size: 1em; margin-right: 0.02em; }
+.jp-cell.jp-value.jp-pickable:hover { background: var(--tile-up); }
+.jp-cell.jp-value.jp-picking { background: var(--yellow); color: #0a1145; }
+.jp-cell.jp-value.jp-picking .jp-dollar { color: inherit; }
+.jp-cell.jp-empty { background: var(--deep); opacity: 0.55; color: transparent; }
+.jp-cell.jp-kbd { outline: 4px solid #fff; outline-offset: -4px; z-index: 1; }
 
-/* clue screen */
+/* clue: a card in a frame of lights */
 .jp-clue {
-    width: 100%;
-    max-width: 1500px;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    border: 0;
-    box-shadow: none;
+    --bulb: rgba(195, 202, 245, 0.3); --frame: var(--deep);
+    position: relative; width: 100%; max-width: 1500px; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
     padding: clamp(78px, 10vh, 104px) 40px 70px;   /* the foot is where the answer box opens */
-    background: #05198a;
-    background: radial-gradient(ellipse at center, #0a2096 0%, #061a8c 60%, #05188a 100%);
-    position: relative;
+    border-radius: 16px; background: #1a2ba8;
+    box-shadow: inset 0 0 0 20px var(--frame);
 }
-.jp-clue-cat {
-    position: absolute;
-    top: 10px; left: 10px; right: 10px;
-    display: flex; align-items: baseline; justify-content: center; gap: 0.8em; flex-wrap: wrap;
-    padding: 5px 14px;
-    background: rgba(0,0,0,0.3);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    font-family: "JP Board", Anton, Impact, "Arial Narrow", sans-serif;
-    font-size: clamp(1.2em, 3.6vh, 2.4em);   /* a fitted clue sets this itself, just under the clue's own size */
-    text-shadow: 0.08em 0.08em 0.05em #000;
+.jp-clue::after {
+    content: ""; position: absolute; inset: 4px; pointer-events: none; border-radius: 12px;
+    --dot: radial-gradient(circle at center, var(--bulb) 0 4px, transparent 4.8px);
+    background: var(--dot) top / 32px 12px round no-repeat, var(--dot) bottom / 32px 12px round no-repeat, var(--dot) left / 12px 32px no-repeat round, var(--dot) right / 12px 32px no-repeat round;
+    background-repeat: round no-repeat, round no-repeat, no-repeat round, no-repeat round;
 }
-.jp-clue-cat-name { color: #fff; }
-.jp-clue-cat-val { color: #D69F4C; }
-.jp-clue-cat-note { flex-basis: 100%; text-align: center; text-transform: none; letter-spacing: 0; font-size: 0.5em; line-height: 1.2; opacity: 0.9; }
-.jp-clue-why { margin-top: 0.6em; font-size: clamp(0.9em, 1.6vw, 1.25em); font-style: italic; opacity: 0.9; text-shadow: 1px 1px 1px #000; }
-.jp-standings.jp-inline { font-size: 1em; }
-/* the broadcast's faint fabric texture behind the clue */
-.jp-clue::before {
-    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.22; mix-blend-mode: overlay;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-}
+.jp-clue.jp-lit { --bulb: #fff; --frame: var(--yellow); box-shadow: inset 0 0 0 20px var(--frame), 0 0 34px rgba(255, 204, 51, 0.75); }
+.jp-clue.jp-locked { --bulb: #ffd3cf; --frame: var(--red); }
 .jp-clue > *:not(.jp-clue-cat):not(.jp-clue-nomedia) { position: relative; }
-.jp-clue-cat { row-gap: 0.1em; }
-.jp-clue-cat { z-index: 1; }
-#jp_live .jp-clue-cat { width: auto; max-width: calc(100% - 20px); margin: 0; }   /* inside the lights whatever the page's own styles say */
-.jp-clue.jp-lit { outline: 10px solid #fff; outline-offset: -10px; box-shadow: 0 0 30px #fff; }
-.jp-clue.jp-locked { outline: 10px solid #ff3b3b; outline-offset: -10px; }
+.jp-clue-cat { position: absolute; top: 20px; left: 20px; right: 20px; z-index: 1; display: flex; align-items: baseline; justify-content: center; gap: 0.1em 0.7em; flex-wrap: wrap; padding: 7px 14px; background: rgba(8, 13, 64, 0.45); text-transform: uppercase; letter-spacing: 0.03em; font-family: var(--board); font-size: clamp(1.2em, 3.6vh, 2.4em); }   /* a fitted clue sets this itself, just under the clue's own size */
+#jp_live .jp-clue-cat { width: auto; max-width: calc(100% - 40px); margin: 0; }   /* inside the lights whatever the page's own styles say */
+.jp-clue-cat-name { color: #fff; }
+.jp-clue-cat-val { color: var(--yellow); }
+.jp-clue-cat-note { flex-basis: 100%; text-transform: none; letter-spacing: 0; font-family: system-ui, "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 0.45em; line-height: 1.3; color: var(--soft); }
+.jp-clue-why { margin-top: 0.6em; font-size: clamp(0.9em, 1.6vw, 1.25em); color: var(--soft); }
 .jp-clue-text {
-    font-family: "JP Clue", "ITC Korinna", Korinna, "Korinna BT", "Averia Serif Libre", Georgia, serif;
-    font-weight: bold;
+    font-family: var(--clue); font-weight: bold;
     font-size: clamp(1.4em, 3.4vw, 3em);   /* fallback; fitClueText() sets the real size */
-    line-height: 1.16;
-    letter-spacing: 0.01em;
-    -webkit-text-stroke: 0.008em #fff;          /* a touch of extra weight, as Korinna Bold has */
-    text-shadow: 0.075em 0.075em 0 #000, 0.075em 0.075em 0.08em #000;
-    max-width: 80%;
-    overflow-wrap: normal;
-    word-break: normal;
-    text-wrap: balance;                         /* even lines, no lone last word */
+    line-height: 1.18; max-width: 80%; overflow-wrap: normal; word-break: normal;
+    text-wrap: balance;                    /* even lines, no lone last word */
 }
 .jp-clue-text.jp-special { width: auto !important; max-width: 100% !important; font-size: 1em !important; }
-.jp-clue-text.jp-upper { text-transform: uppercase; }
+.jp-clue-text.jp-upper { text-transform: uppercase; letter-spacing: 0.01em; }
 .jp-clue-text img, .jp-clue-text video { max-height: 40vh; max-width: 80%; display: block; margin: 12px auto 0; }
-.jp-clue-media { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 14px; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; text-transform: none; text-shadow: none; }
-.jp-clue-media img, .jp-clue-media video { max-height: 38vh; max-width: 70%; display: block; border: 3px solid #000; }
+.jp-clue-media { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 14px; text-transform: none; }
+.jp-clue-media img, .jp-clue-media video { max-height: 38vh; max-width: 70%; display: block; border-radius: 6px; }
 .jp-clue-media audio { width: min(420px, 80%); }
-/* a media clue's warning: a gold band right under the category, before the clue is read */
-.jp-clue-nomedia {
-    flex-basis: 100%; margin: 0.25em -14px -5px; padding: 0.2em 16px; text-align: center; background: #D69F4C; color: #071277;
-    font-family: "JP Board", Anton, Impact, "Arial Narrow", sans-serif; font-weight: normal; letter-spacing: 0.04em; text-transform: uppercase;
-    font-size: 0.62em; line-height: 1.2; text-shadow: none;
-}
-.jp-clue > .jp-clue-nomedia { position: absolute; left: 10px; right: 10px; top: 10px; z-index: 1; margin: 0; font-size: clamp(1.1em, 3vh, 1.8em); }
+/* a media clue's warning: a band right under the category, before the clue is read */
+.jp-clue-nomedia { flex-basis: 100%; margin: 0.25em -14px -7px; padding: 0.25em 16px; text-align: center; background: #eef0fc; color: #0a1145; font-family: system-ui, "Helvetica Neue", Helvetica, Arial, sans-serif; font-weight: 600; letter-spacing: 0; text-transform: none; font-size: 0.45em; line-height: 1.3; }
+.jp-clue > .jp-clue-nomedia { position: absolute; left: 20px; right: 20px; top: 20px; z-index: 1; margin: 0; font-size: clamp(1em, 2.4vh, 1.3em); }
 .jp-clue-nomedia-head { margin-right: 0.45em; }
-.jp-clue-nomedia-head::before { content: "\26A0\FE0E"; margin-right: 0.4em; }
-.jp-clue-nomedia-what { }
-.jp-clue-sub {
-    margin-top: 0.8em;
-    font-size: clamp(1em, 2vw, 1.6em);
-    color: #fff;
-    text-shadow: 2px 2px 2px #000;
-    min-height: 1.4em;
-}
-.jp-clue-sub .jp-who { color: gold; font-weight: bold; }
-.jp-clue-sub .jp-correct { color: #6cff8f; font-weight: bold; }
-.jp-clue-sub .jp-incorrect { color: #ff7a7a; font-weight: bold; }
-.jp-clue-sub em.correct_response { color: #6cff8f; font-style: normal; }
-.jp-clue-sub .jp-sweep { display: inline-block; color: #071277; background: gold; font-weight: bold; padding: 0 0.45em; border-radius: 0.25em; text-shadow: none; margin-left: 0.3em; }
-.jp-podium .jp-pline .jp-correct { color: #6cff8f; }
-.jp-podium .jp-pline .jp-incorrect { color: #ff7a7a; }
+.jp-clue-sub { margin-top: 0.8em; font-size: clamp(1em, 2vw, 1.6em); min-height: 1.4em; }
+.jp-clue-sub .jp-who { color: var(--yellow); font-weight: bold; }
+.jp-correct { color: var(--good); }
+.jp-incorrect { color: var(--bad); }
+.jp-clue-sub .jp-correct, .jp-clue-sub .jp-incorrect { font-weight: bold; }
+em.correct_response { font-style: normal; }
+#jp_live em.correct_response { color: var(--good); }
+.jp-clue-sub .jp-sweep { display: inline-block; color: #0a1145; background: var(--yellow); font-weight: bold; padding: 0 0.45em; border-radius: 6px; margin-left: 0.3em; }
 .jp-podium .jp-pline .jp-pending { color: #fff; }       /* a response the host hasn't ruled on yet */
+.jp-clue-big { font-family: var(--board); font-size: clamp(2.2em, 6vw, 5.5em); font-weight: normal; letter-spacing: 0.02em; line-height: 1.1; color: var(--yellow); }
+.jp-clue-medium { font-size: clamp(1.2em, 2.6vw, 2.2em); margin-top: 0.6em; }
 
-/* ---- votes and pauses (online): a panel for everyone between clues ---- */
-.jp-panel.jp-vote-panel { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-.jp-vote-panel h1 { font-size: clamp(1.6em, 4vh, 2.6em); margin-bottom: 0.4em; }
-.jp-vote-panel h1 b { color: gold; }
-.jp-vote-panel p { font-size: clamp(1.05em, 2.4vh, 1.5em); max-width: 32em; line-height: 1.4; }
-.jp-vote-panel .jp-vote-q { font-weight: bold; font-size: clamp(1.2em, 2.8vh, 1.8em); margin-top: 0.4em; }
-.jp-vote-panel .jp-vote-result { font-weight: bold; font-size: clamp(1.2em, 2.8vh, 1.8em); }
-.jp-vote-panel .jp-vote-result.jp-correct { color: #6cff8f; }
-.jp-vote-panel .jp-vote-result.jp-incorrect { color: #ff7a7a; }
-.jp-vote-panel em.correct_response { color: #6cff8f; font-style: normal; }
-.jp-vote-panel .jp-lastcall-count { font-size: clamp(1.4em, 3.4vh, 2.2em); color: gold; }
-.jp-vote-panel .jp-btn { font-size: 1.05em; }
-.jp-hint .jp-offers { margin-left: 0.6em; }
-.jp-hint .jp-offers .jp-btn { margin: 0 2px; vertical-align: baseline; }
-.jp-hint .jp-key { font-size: 0.85em; }
-.jp-standings.jp-lobby-table td { padding: 3px 12px; vertical-align: middle; }
-.jp-standings.jp-lobby-table tr.jp-you td:first-child { color: gold; }
-.jp-code { cursor: pointer; }
-.jp-code:hover { text-decoration: underline; }
-.jp-clue-big {
-    color: #fff;
-    font-family: "JP Board", Anton, Impact, "Arial Narrow", sans-serif;
-    font-size: clamp(2.2em, 6vw, 5.5em);
-    font-weight: normal;
-    letter-spacing: 0.03em;
-    text-shadow: 0.07em 0.07em 0.03em #000;
-    line-height: 1.05;
-}
-.jp-clue-medium { font-size: clamp(1.2em, 2.6vw, 2.2em); text-shadow: 2px 2px 2px #000; margin-top: 0.6em; }
-
-/* message / setup panels */
-.jp-panel {
-    width: 100%;
-    max-width: 1100px;
-    height: 100%;
-    overflow: auto;
-    border: 3px solid gold;
-    background: rgba(0,0,0,0.35);
-    padding: 22px 34px;
-    font-size: 1.05em;
-    line-height: 1.45;
-}
-.jp-panel { scrollbar-width: thin; scrollbar-color: rgba(214, 159, 76, 0.55) transparent; }
-.jp-panel h1 { color: gold; margin: 0 0 0.4em; font-size: 2em; text-shadow: 3px 3px 2px #000; }
-/* The setup screen's buttons stay in view at the bottom while the settings scroll above them. */
-.jp-setup-actions { position: sticky; bottom: -22px; margin: 1em -34px -22px; padding: 12px 34px 16px; background: #06104f; border-top: 2px solid rgba(255, 215, 0, 0.55); box-shadow: 0 -8px 16px rgba(0,0,0,0.35); }
-.jp-panel h2 { color: gold; margin: 1em 0 0.4em; font-size: 1.3em; }
+/* ---- windows ---- */
+.jp-panel { width: 100%; max-width: 1100px; height: 100%; overflow: auto; padding: 24px 34px; font-size: 1.05em; line-height: 1.45; background: var(--panel); border-radius: 16px; scrollbar-width: thin; scrollbar-color: rgba(195, 202, 245, 0.45) transparent; }
+.jp-panel h1 { margin: 0 0 0.45em; color: #fff; font-family: var(--clue); font-weight: bold; font-size: 2em; line-height: 1.15; text-wrap: balance; }
+.jp-panel h2 { margin: 1em 0 0.35em; color: #fff; font-size: 1.15em; font-weight: 700; line-height: 1.25; }
 .jp-panel p { margin: 0.5em 0; }
-.jp-panel a { color: gold; }
-.jp-panel table.jp-form { border-collapse: collapse; width: 100%; }
-.jp-panel table.jp-form td { padding: 6px 8px; vertical-align: middle; }
-.jp-panel table.jp-form td:first-child { width: 34%; color: gold; font-weight: bold; text-align: right; }
-.jp-panel select, .jp-panel input[type=number], .jp-panel input[type=text] {
-    font-size: 1em; padding: 4px 6px; background: #fff; color: #000; border: 2px solid gold; border-radius: 3px; min-width: 12em;
-}
-.jp-panel input[type=range] { width: 14em; vertical-align: middle; }
-.jp-panel input[type=checkbox] { transform: scale(1.4); margin-right: 8px; }
-.jp-panel .jp-note { font-size: 0.85em; opacity: 0.85; }
-.jp-btn {
-    font-size: 1.05em; font-weight: bold; padding: 8px 18px; margin: 6px 8px 6px 0;
-    background: gold; color: #000; border: 0; border-radius: 4px; cursor: pointer;
-}
-.jp-btn:hover { filter: brightness(1.1); }
-.jp-btn.jp-secondary { background: transparent; color: gold; border: 2px solid gold; }
-.jp-key { display: inline-block; font-family: Menlo, Courier, monospace; background: #000; color: gold; border: 1px solid gold; border-radius: 3px; padding: 0 6px; margin: 0 2px; }
+#jp_live a, #jp_live a.jp-link { color: var(--yellow); }
+#jp_live .jp-note { font-size: 0.88em; color: var(--soft); }
+/* a window with little in it: a card in the middle */
+.jp-panel.jp-card { height: auto; width: fit-content; min-width: min(560px, 100%); max-width: min(820px, 100%); margin: auto; padding: 30px 40px 28px; font-size: 1.12em; }
+.jp-panel.jp-card > p:last-child { margin-bottom: 0; }
+.jp-panel select, .jp-panel input[type=number], .jp-panel input[type=text], .jp-panel input[type=email], .jp-panel input[type=password] { font-size: 1em; min-height: 38px; padding: 4px 10px; background: #fff; color: #0a1145; border: 1px solid var(--soft); border-radius: 8px; max-width: 100%; }
+.jp-panel input[type=number] { width: 5.2em; }
+.jp-panel input[type=range] { width: 14em; vertical-align: middle; accent-color: var(--yellow); }
+.jp-panel input[type=checkbox]:not(.jp-switch), .jp-panel input[type=radio] { width: 18px; height: 18px; margin: 0 8px 0 0; vertical-align: -3px; accent-color: var(--yellow); }
+.jp-btn { min-height: 42px; margin: 4px 8px 4px 0; padding: 8px 18px; font-size: 1em; font-weight: 700; background: var(--yellow); color: #0a1145; border: 0; border-radius: 10px; cursor: pointer; }
+.jp-btn:hover { background: #ffd95c; }
+.jp-btn.jp-secondary { background: rgba(255, 255, 255, 0.12); color: #fff; font-weight: 600; }
+.jp-btn.jp-secondary:hover { background: rgba(255, 255, 255, 0.22); }
+.jp-btn.jp-small { min-height: 32px; margin: 2px 4px 2px 0; padding: 3px 12px; font-size: 0.9em; border-radius: 8px; }
+.jp-btn.jp-on, .jp-btn.jp-key-btn.jp-on { background: var(--yellow); color: #0a1145; }
+.jp-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.jp-key { display: inline-block; min-width: 1.7em; padding: 0 7px; margin: 0 1px; text-align: center; font-size: 0.92em; font-weight: 600; line-height: 1.55; background: #fff; color: #0a1145; border-radius: 5px; box-shadow: 0 2px 0 #97a1dd; }
 .jp-standings { border-collapse: collapse; margin: 0.6em 0; font-size: 1.15em; }
-.jp-standings td { padding: 4px 14px; }
-.jp-standings td.jp-num { text-align: right; font-family: "Arial Narrow", Arial, sans-serif; font-weight: bold; color: gold; }
-.jp-standings tr.jp-you td { color: #6cff8f; }
+.jp-standings.jp-inline { font-size: 1em; }
+.jp-standings td { padding: 5px 16px 5px 0; }
+.jp-num { font-variant-numeric: tabular-nums; }
+.jp-standings td.jp-num { text-align: right; font-weight: bold; }
+.jp-standings tr.jp-you td:first-child { color: var(--yellow); }
 
-/* answer strip */
-.jp-answer {
-    display: none;
-    align-items: center;
-    gap: 14px;
-    padding: 6px 18px;
-    font-size: 1.15em;
-}
+/* votes and pauses (online): a window for everyone between clues */
+.jp-panel.jp-vote-panel { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.jp-vote-panel h1 { font-size: clamp(1.6em, 4vh, 2.6em); }
+.jp-vote-panel h1 b { color: var(--yellow); }
+.jp-vote-panel p { font-size: clamp(1.05em, 2.4vh, 1.5em); max-width: 32em; line-height: 1.4; }
+.jp-vote-panel .jp-vote-q, .jp-vote-panel .jp-vote-result { font-weight: bold; font-size: clamp(1.2em, 2.8vh, 1.8em); margin-top: 0.4em; }
+.jp-vote-panel .jp-lastcall-count { font-size: clamp(1.4em, 3.4vh, 2.2em); color: var(--yellow); }
+
+/* ---- answering ---- */
+.jp-answer { display: none; align-items: center; gap: 14px; padding: 6px 18px; font-size: 1.15em; }
 .jp-answer.jp-show { display: flex; }
 .jp-answer-dock { position: relative; z-index: 2; }   /* where .jp-over is anchored: the bottom edge of the stage */
-.jp-answer.jp-over { position: absolute; left: 18px; right: 18px; bottom: 6px; padding: 8px 22px 10px; background: rgba(4, 9, 77, 0.82); }
-.jp-answer input.jp-input {
-    flex: 1; font-size: 1.4em; padding: 8px 12px; border: 3px solid gold; border-radius: 4px; background: #fff; color: #000; min-width: 0;
-}
-.jp-mic { white-space: nowrap; color: gold; font-weight: bold; min-width: 9em; }
-.jp-mic.jp-listening::before { content: "\25CF "; color: #ff3b3b; animation: jp-blink 1s infinite; }
+.jp-answer.jp-over { position: absolute; left: 38px; right: 38px; bottom: 28px; max-width: 1460px; margin: 0 auto; padding: 8px 18px; background: rgba(8, 13, 64, 0.88); border-radius: 12px; }
+.jp-answer input.jp-input { flex: 1; min-width: 0; font-size: 1.3em; padding: 8px 14px; border: 0; border-radius: 8px; background: #fff; color: #0a1145; }
+#jp_live .jp-answer input.jp-input:focus-visible { outline: 4px solid var(--yellow); outline-offset: 0; }
+.jp-mic { white-space: nowrap; font-weight: bold; min-width: 7em; }
+.jp-mic.jp-listening::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 50%; background: #ff5a50; animation: jp-blink 1s infinite; }
 @keyframes jp-blink { 50% { opacity: 0.2; } }
-.jp-heard { flex: 1; font-style: italic; opacity: 0.9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jp-heard { flex: 1; font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jp-heard:empty { flex: 0; }
 
-/* podiums */
-.jp-podiums {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 14px;
-    padding: 8px 18px 6px;
-}
-.jp-podium {
-    border: 3px solid #000;
-    background: #071277;
-    background: linear-gradient(180deg, #0c1d9e 0%, #071277 100%);
-    text-align: center;
-    padding: 24px 8px 8px;            /* the top band holds the +/- change (left) and the control marker (right) */
-    position: relative;
-    transition: box-shadow 0.15s;
-}
-.jp-podium.jp-you { border-color: gold; }
-.jp-podium.jp-lit { box-shadow: 0 0 0 4px #fff, 0 0 26px #fff; }
-.jp-podium.jp-control::after { content: "\25B6 control"; position: absolute; top: 4px; right: 8px; font-size: 0.7em; color: gold; }
-.jp-podium.jp-out { opacity: 0.55; }
-.jp-podium .jp-pscore {
-    font-family: "Helvetica Narrow", "Arial Narrow", Arial, sans-serif; font-weight: bold; font-size: 2.1em; color: #fff;
-    background: #000; margin: 0 auto 4px; padding: 2px 10px; display: inline-block; min-width: 6em; border: 2px solid #444;
-}
-.jp-podium .jp-pscore.jp-neg { color: #ff5c5c; }
-.jp-podium .jp-pname { font-family: "JP Board", Anton, Impact, "Arial Narrow", sans-serif; font-size: 1.7em; font-weight: normal; letter-spacing: 0.03em; text-transform: uppercase; text-shadow: 0.08em 0.08em 0.04em #000; }
-.jp-podium .jp-pdelta { position: absolute; left: 8px; top: 3px; line-height: 1.25; font-weight: bold; font-size: 0.9em; padding: 0 6px; border-radius: 3px; }
-.jp-podium .jp-pdelta.jp-plus { background: #1c8f3c; }
-.jp-podium .jp-pdelta.jp-minus { background: #b02020; }
-.jp-podium .jp-pline { font-size: 0.9em; min-height: 1.2em; opacity: 0.95; text-shadow: 1px 1px 1px #000; }
+/* ---- the players ---- */
+.jp-podiums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: 100%; max-width: 1536px; margin: 0 auto; padding: 2px 18px 4px; }
+.jp-podium { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name score" "line line"; align-items: center; gap: 2px 10px; min-height: 92px; padding: 10px 14px 8px; background: var(--deep); border-radius: 12px; border-bottom: 6px solid var(--tile); }
+.jp-podium.jp-you { border-bottom-color: var(--yellow); }
+.jp-podium.jp-lit { background: #fff; color: #0a1145; }
+.jp-podium.jp-out { opacity: 0.5; }
+.jp-podium .jp-pname { grid-area: name; font-size: 1.15em; font-weight: 700; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jp-podium.jp-control .jp-pname::after { content: "picks"; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--yellow); color: #0a1145; font-size: 0.68em; font-weight: 700; vertical-align: 0.12em; }
+.jp-podium .jp-pscore { grid-area: score; font-family: var(--board); font-size: 2.2em; line-height: 1.15; letter-spacing: 0.01em; font-variant-numeric: tabular-nums; }
+.jp-podium .jp-pscore.jp-neg { color: var(--bad); }
+.jp-podium.jp-lit .jp-pscore.jp-neg { color: #b8140c; }
+.jp-podium .jp-pline { grid-area: line; min-height: 1.35em; font-size: 0.92em; line-height: 1.35; }
+.jp-podium.jp-lit .jp-correct, .jp-podium.jp-lit .jp-pline .jp-correct { color: #12733a; }
+.jp-podium.jp-lit .jp-incorrect, .jp-podium.jp-lit .jp-pline .jp-incorrect { color: #b8140c; }
+.jp-podium.jp-lit .jp-pline .jp-pending { color: #0a1145; }
+.jp-podium .jp-pdelta { position: absolute; right: 12px; top: -9px; z-index: 1; padding: 1px 9px; border-radius: 999px; font-weight: bold; font-size: 0.9em; line-height: 1.45; }
+.jp-podium .jp-pdelta.jp-plus { background: #17803f; color: #fff; }
+.jp-podium .jp-pdelta.jp-minus { background: #c21f16; color: #fff; }
+.jp-podium.jp-gone { opacity: 0.45; }
+.jp-podium.jp-gone .jp-pname::after { content: " (away)"; font-size: 0.75em; font-weight: normal; background: none; color: inherit; }
+.jp-podiums.jp-many .jp-podium { grid-template-columns: 1fr; grid-template-areas: "name" "score" "line"; gap: 0; padding: 8px 10px 5px; }
+.jp-podiums.jp-many .jp-podium .jp-pname { font-size: 1em; }
+.jp-podiums.jp-many .jp-podium .jp-pscore { font-size: 1.6em; }
 
-/* footer */
-.jp-foot {
-    display: flex; align-items: center; gap: 12px;
-    padding: 4px 18px 8px; font-size: 0.95em; opacity: 0.95;
-}
-.jp-hint { flex: 1; }
-.jp-foot button { font-size: 0.9em; padding: 4px 10px; background: transparent; color: gold; border: 1px solid gold; border-radius: 3px; cursor: pointer; }
+/* what to do now, in the middle where it's seen */
+.jp-foot { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 42px; padding: 4px 18px 8px; font-size: 1.05em; text-align: center; }
+.jp-hint .jp-offers { margin-left: 0.6em; }
+.jp-foot .jp-wait-chip { min-height: 32px; padding: 3px 14px; background: var(--yellow); color: #0a1145; border: 0; border-radius: 999px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
 
-/* pause dialog */
-.jp-dialog {
-    position: absolute; inset: 0; background: rgba(0,0,0,0.6);
-    display: flex; align-items: flex-start; justify-content: center; z-index: 5;
-    overflow-y: auto; padding: 20px 0;
-}
-/* margin:auto centers a short panel and lets a tall one (Settings) scroll from its top */
-.jp-dialog .jp-panel { height: auto; max-width: 560px; margin: auto; flex-shrink: 0; }
-.jp-dialog .jp-panel.jp-wide { max-width: 1100px; }
-/* the menu's buttons: one row, evenly spaced, wrapping only when the window is narrow */
-.jp-menu-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 12px 0 4px; }
-.jp-dialog .jp-panel.jp-pause-plain { max-width: 900px; text-align: center; }
-.jp-dialog .jp-panel.jp-pause-plain h1 { text-shadow: 3px 3px 2px #000; }
-.jp-menu-row .jp-btn { margin: 0; white-space: nowrap; padding: 8px 14px; font-size: 1em; }
+/* before a game: no scores, no clock, nothing to pause */
+.jp-home .jp-podiums, .jp-home .jp-pause-btn, .jp-home .jp-settings-btn, .jp-home .jp-timer { display: none; }
+.jp-home .jp-foot:not(:has(.jp-wait-chip)) .jp-hint:empty, .jp-home .jp-foot:not(:has(.jp-wait-chip)):has(.jp-hint:empty) { display: none; }
+.jp-home .jp-stage { padding-bottom: 18px; }
 
-/* studio voice settings */
-.jp-voice label { display: block; margin: 4px 0; cursor: pointer; }
-.jp-voice input[type=radio] { transform: scale(1.3); margin-right: 8px; }
-.jp-neural-bar { height: 10px; border: 1px solid gold; border-radius: 3px; background: rgba(0,0,0,0.35); margin: 6px 0; max-width: 420px; overflow: hidden; }
-.jp-neural-fill { height: 100%; width: 0%; background: gold; transition: width 0.2s; }
+/* ---- the pause menu and what opens from it ---- */
+.jp-dialog { position: absolute; inset: 0; z-index: 5; display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 20px 14px; background: rgba(4, 7, 40, 0.78); }
+/* margin:auto centers a short panel and lets a tall one scroll from its top */
+.jp-dialog .jp-panel { height: auto; max-width: min(560px, 100%); margin: auto; flex-shrink: 0; box-shadow: 0 18px 60px rgba(0, 0, 0, 0.5); }
+.jp-dialog .jp-panel.jp-wide { max-width: min(1100px, 100%); }
+.jp-dialog .jp-panel.jp-pause-plain { max-width: 640px; text-align: center; }
+.jp-menu-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0 0; }
+.jp-pause-plain .jp-menu-row { justify-content: center; }
+.jp-menu-row .jp-btn { margin: 0; white-space: nowrap; }
+.jp-keys-help { line-height: 2; }
 
-/* edit results */
+/* ---- settings ---- */
+.jp-dialog .jp-panel.jp-settings-win { display: flex; flex-direction: column; max-width: min(860px, 100%); height: min(700px, calc(100vh - 40px)); padding: 24px 32px 20px; overflow: hidden; }
+.jp-settings-win .jp-form { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.jp-settings-win .jp-tab-pages { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: rgba(195, 202, 245, 0.45) transparent; padding-right: 12px; margin-right: -12px; }
+.jp-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.jp-tabs button { min-height: 44px; padding: 0 18px; font-size: 1em; font-weight: 600; background: none; color: var(--soft); border: 0; border-bottom: 4px solid transparent; cursor: pointer; }
+.jp-tabs button:hover { color: #fff; }
+.jp-tabs button[aria-selected=true] { color: #fff; border-bottom-color: var(--yellow); }
+#jp_live .jp-tabs button:focus-visible { outline-offset: -3px; }
+.jp-row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 6px 28px; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.jp-row:last-child { border-bottom: 0; }
+.jp-row-what b { display: block; font-weight: 600; }
+.jp-row-what .jp-note { display: block; line-height: 1.4; }
+.jp-row.jp-wide-row { align-items: start; }
+.jp-custom-speed { margin-top: 8px; }
+.jp-custom-speed select { margin-top: 4px; }
+.jp-switch { appearance: none; -webkit-appearance: none; position: relative; width: 50px; height: 28px; margin: 0; border-radius: 999px; background: rgba(195, 202, 245, 0.35); cursor: pointer; vertical-align: middle; transition: background 0.15s; }
+.jp-switch::before { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+.jp-switch:checked { background: var(--yellow); }
+.jp-switch:checked::before { transform: translateX(22px); background: #0a1145; }
+.jp-choice > label { display: block; margin: 2px 0; cursor: pointer; }
+.jp-choice-more { margin: 4px 0 12px 26px; }
+.jp-choice-more select { max-width: 100%; margin-right: 4px; }
+.jp-neural-bar { height: 10px; margin: 6px 0; max-width: 420px; overflow: hidden; border-radius: 999px; background: var(--deep); }
+.jp-neural-fill { height: 100%; width: 0%; background: var(--yellow); transition: width 0.2s; }
+.jp-mic-log { white-space: pre-wrap; max-height: 14em; overflow: auto; margin: 8px 0 0; }
+.jp-player-row { margin: 6px 0; }
+.jp-player-row .jp-pname { width: 9em; margin-right: 6px; }
+.jp-player-row label { margin-left: 8px; }
+.jp-key-btn { min-width: 5em; }
+
+/* ---- edit results, rewind, high scores ---- */
 table.jp-results { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 0.95em; }
-table.jp-results th { text-align: left; color: gold; padding: 4px 8px; border-bottom: 2px solid gold; font-size: 0.9em; }
-table.jp-results td { padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,0.15); vertical-align: top; }
-.jp-result-where { color: gold; font-weight: bold; white-space: nowrap; }
-.jp-result-cat { font-size: 0.85em; opacity: 0.85; text-transform: uppercase; }
+table.jp-results th { text-align: left; color: var(--soft); padding: 4px 8px; border-bottom: 1px solid var(--soft); font-size: 0.9em; font-weight: 600; }
+table.jp-results td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.jp-result-where { font-weight: 600; white-space: nowrap; }
+.jp-result-cat { font-size: 0.85em; color: var(--soft); }
 .jp-result-said { font-style: italic; }
-.jp-result-correct { color: #6cff8f; }
+.jp-result-correct { color: var(--good); }
 .jp-result-choice { white-space: nowrap; }
 .jp-result-opt { display: inline-block; margin-right: 12px; cursor: pointer; }
-.jp-result-opt input[type=radio] { transform: scale(1.2); margin-right: 4px; }
-.jp-results .jp-plus { color: #6cff8f; } .jp-results .jp-minus { color: #ff7a7a; } .jp-results .jp-zero { opacity: 0.7; }
+.jp-plus { color: var(--good); } .jp-minus { color: var(--bad); }
+.jp-results .jp-zero { color: var(--soft); }
 .jp-result-total { font-size: 1.1em; }
-
-/* rewind */
-table.jp-rewind td.jp-rw-n { color: gold; font-weight: bold; text-align: right; width: 2.2em; }
+table.jp-rewind td.jp-rw-n { text-align: right; width: 2.2em; }
 table.jp-rewind td.jp-rw-info { min-width: 14em; }
-table.jp-rewind td.jp-rw-scores { font-size: 0.85em; }
-
-/* ---- game dynamics (final screen) ---- */
-.jp-dyn td:first-child { white-space: nowrap; }
-.jp-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 7px; vertical-align: 0; }
-.jp-dyn-wrap { position: relative; margin: 10px 0 4px; }
-.jp-dyn-chart { display: block; width: 100%; height: clamp(180px, 32vh, 320px); overflow: visible; }
-.jp-dyn-tick, .jp-dyn-round { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 12px; fill: rgba(255,255,255,0.75); }
-.jp-dyn-round { fill: #fff; font-weight: bold; letter-spacing: 0.04em; text-transform: uppercase; font-size: 11px; }
-.jp-dyn-label { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 13px; font-weight: bold; }
-.jp-dyn-tip { position: absolute; pointer-events: none; background: rgba(0, 0, 0, 0.85); border: 1px solid rgba(255,255,255,0.35); border-radius: 6px; padding: 6px 10px; font-size: 0.85em; line-height: 1.4; white-space: nowrap; z-index: 2; }
-.jp-dyn-tip b { display: block; margin-bottom: 2px; color: gold; }
-.jp-dyn-tip .jp-num { color: #fff; font-weight: bold; margin-left: 6px; }
+.jp-player-pick { margin: 0 0 8px; }
 .jp-stats { border-collapse: separate; border-spacing: 8px 4px; margin: 4px 0 8px -8px; }
-.jp-stats td { background: rgba(255,255,255,0.06); border-radius: 6px; padding: 8px 14px; min-width: 7em; }
-.jp-stats td b { display: block; font-size: 1.35em; color: gold; }
-.jp-stats td span { font-size: 0.8em; opacity: 0.85; }
+.jp-stats td { background: rgba(255, 255, 255, 0.07); border-radius: 10px; padding: 8px 14px; min-width: 7em; }
+.jp-stats td b { display: block; font-family: var(--board); font-weight: normal; font-size: 1.6em; line-height: 1.25; }
+.jp-stats td span { font-size: 0.8em; color: var(--soft); }
 .jp-stats td:empty { background: none; }
 
-/* players (settings) */
-.jp-player-row { margin: 4px 0; }
-.jp-player-row .jp-pname { width: 10em; margin-right: 6px; }
-.jp-btn.jp-key-btn.jp-on { background: gold; color: #071277; }
-.jp-btn.jp-on { background: gold; color: #071277; border-color: gold; }
-#jp_live a.jp-link { color: gold; }
-.jp-player-pick { margin: 0 0 8px; }
-.jp-podiums.jp-many .jp-podium .jp-pname { font-size: 1.25em; }
-.jp-podiums.jp-many .jp-podium .jp-pscore { font-size: 1.6em; min-width: 5em; padding: 2px 6px; }
-.jp-podiums.jp-many .jp-podium { padding: 22px 4px 6px; }
-.jp-podiums.jp-many { gap: 10px; }
-
-/* online play */
-.jp-online-box { background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(214, 159, 76, 0.5); border-radius: 8px; padding: 10px 14px; margin: 0 0 14px; }
-.jp-online-box .jp-online-row { margin: 8px 0 6px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.jp-online-box .jp-join-wrap { display: inline-flex; gap: 6px; align-items: center; }
-.jp-online-box .jp-note { margin-top: 4px; }
-.jp-form-col label { display: block; margin: 8px 0; }
-.jp-form-col label input { display: block; width: 22em; max-width: 100%; margin-top: 3px; font-size: 1.05em; padding: 4px 6px; }
-.jp-acct-err { min-height: 1.3em; margin: 4px 0; }
-.jp-podium.jp-gone { opacity: 0.45; }
-.jp-podium.jp-gone .jp-pname::after { content: " (away)"; font-size: 0.55em; letter-spacing: 0; text-transform: none; }
-.jp-online-status { font-size: 1.1em; }
-.jp-away-note { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 4; padding: 8px 18px; background: #D69F4C; color: #071277; font-weight: bold; border-radius: 6px; box-shadow: 0 4px 18px rgba(0,0,0,0.5); white-space: nowrap; }
-
-/* the final screen: everything in one view — title and buttons up top, standings and your game on the left, the chart on the right */
-.jp-panel.jp-final-panel { padding: 16px 28px 18px; max-width: 1500px; }
+/* ---- how the game went (final screen) ---- */
+.jp-dyn td:first-child { white-space: nowrap; }
+.jp-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 7px; }
+.jp-dyn-wrap { position: relative; margin: 10px 0 4px; }
+.jp-dyn-chart { display: block; width: 100%; height: clamp(180px, 32vh, 320px); overflow: visible; }
+.jp-dyn-tick, .jp-dyn-round, .jp-dyn-label { font-family: system-ui, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+.jp-dyn-tick { font-size: 12px; fill: var(--soft); }
+.jp-dyn-round { font-size: 12px; fill: #fff; font-weight: 600; }
+.jp-dyn-label { font-size: 13px; font-weight: bold; }
+.jp-dyn-tip { position: absolute; pointer-events: none; z-index: 2; padding: 6px 10px; border-radius: 8px; background: var(--deep); font-size: 0.85em; line-height: 1.4; white-space: nowrap; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5); }
+.jp-dyn-tip b { display: block; margin-bottom: 2px; }
+.jp-dyn-tip .jp-num { font-weight: bold; margin-left: 6px; }
+/* everything in one view: title and buttons up top, standings and your game on the left, the chart on the right */
+.jp-panel.jp-final-panel { padding: 18px 28px; max-width: 1500px; }
 .jp-final-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
-.jp-final-head h1 { margin: 0; line-height: 1.1; }
-.jp-final-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding-top: 6px; }
+.jp-final-head h1 { margin: 0; font-size: 2.3em; }
+.jp-final-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.jp-final-actions .jp-btn { margin: 0; }
 .jp-final-grid { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); gap: 10px 26px; align-items: start; }
 .jp-final-grid.jp-one { grid-template-columns: 1fr; }
-.jp-final-left h2 { margin: 12px 0 2px; font-size: 1.15em; }
+.jp-final-left h2 { margin: 14px 0 2px; }
 .jp-final-left p { margin: 4px 0; font-size: 0.98em; }
 .jp-final-left .jp-dyn { margin-top: 4px; }
-.jp-final-left .jp-dyn td, .jp-final-left .jp-dyn th { padding: 4px 8px; }
 .jp-final-right .jp-dyn-wrap { margin: 4px 0 0; }
 .jp-final-right .jp-dyn-chart { height: auto; max-height: none; }
-.jp-final-right .jp-note { margin-top: 4px; }
 @media (max-width: 1150px) { .jp-final-grid { grid-template-columns: 1fr; } .jp-final-right .jp-dyn-chart { max-width: 820px; } }
 
-/* the end of a round: the standings, big and centered, like a scoreboard */
+/* the end of a round: the standings, big and centered */
 .jp-panel.jp-roundend { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-.jp-roundend h1 { font-size: clamp(1.8em, 4.5vh, 3em); margin-bottom: 0.3em; }
-.jp-roundend .jp-standings { margin: 1vh auto 2vh; font-size: clamp(1.5em, 4.6vh, 3.2em); line-height: 1.25; }
-.jp-roundend .jp-standings td { padding: 0.12em 0.7em; }
-.jp-roundend .jp-standings td:first-child { font-family: "JP Board", Anton, Impact, "Arial Narrow", sans-serif; text-transform: uppercase; letter-spacing: 0.03em; text-align: right; text-shadow: 0.06em 0.06em 0.03em #000; }
-.jp-roundend .jp-standings td.jp-num { font-family: "Helvetica Narrow", "Arial Narrow", Arial, sans-serif; text-align: left; text-shadow: 0.06em 0.06em 0.03em #000; }
-.jp-roundend .jp-note { font-size: 1em; }
+.jp-roundend h1 { font-size: clamp(1.8em, 4.5vh, 3em); }
+.jp-roundend .jp-standings { margin: 1vh auto 2vh; font-size: clamp(1.5em, 4.4vh, 3em); line-height: 1.25; }
+.jp-roundend .jp-standings td { padding: 0.12em 0.6em; text-align: left; font-weight: 600; }
+.jp-roundend .jp-standings td.jp-num { font-family: var(--board); font-weight: normal; text-align: right; }
 
-/* ---- the setup screen: who you're playing and three choices; everything else is under All settings ---- */
-.jp-panel.jp-setup-panel { max-width: 1240px; border: 0; background: rgba(3, 7, 56, 0.55); padding: 26px 36px 22px; display: flex; flex-direction: column; }
-.jp-setup-grid { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 20px 40px; align-items: start; }
-.jp-setup-panel .jp-intro h1 { margin: 0 0 0.45em; color: #fff; font-family: "JP Board", Anton, Impact, "Arial Narrow", sans-serif; font-weight: normal; font-size: clamp(1.9em, 5.4vh, 3.1em); line-height: 1.08; letter-spacing: 0.02em; text-transform: uppercase; text-wrap: balance; text-shadow: 0.06em 0.06em 0 rgba(0, 0, 0, 0.75); }
-.jp-setup-panel .jp-vs { color: #D69F4C; font-size: 0.72em; }
-.jp-how { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 7px; line-height: 1.4; }
-.jp-how li b { color: #D69F4C; }
-.jp-quick { display: flex; flex-wrap: wrap; gap: 12px 22px; }
-.jp-q-label { font-size: 0.88em; margin-bottom: 5px; color: rgba(255, 255, 255, 0.8); }
-.jp-seg { display: inline-flex; border-radius: 6px; overflow: hidden; border: 1px solid rgba(214, 159, 76, 0.65); }
-.jp-seg button { font: inherit; font-weight: 600; min-height: 40px; padding: 0 13px; border: 0; border-left: 1px solid rgba(214, 159, 76, 0.4); background: rgba(12, 29, 158, 0.55); color: #fff; cursor: pointer; }
-.jp-seg button:first-child { border-left: 0; }
-.jp-seg button:hover { background: rgba(40, 62, 210, 0.75); }
-.jp-seg button[aria-pressed="true"] { background: #D69F4C; color: #071277; }
+/* ---- the first screen: who you're playing, how it goes, three choices, Start ---- */
+.jp-panel.jp-setup-panel { max-width: 1240px; padding: 0; background: none; }
+.jp-setup-grid { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.jp-setup-main { padding: 28px 34px 24px; background: var(--panel); border-radius: 16px; }
+.jp-setup-panel .jp-intro h1 { margin: 0 0 18px; font-size: clamp(1.8em, 4.6vh, 2.5em); }
+.jp-how { list-style: none; margin: 0 0 24px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.jp-how li { display: flex; flex-direction: column; gap: 8px; }
+.jp-how svg { width: 72px; height: 54px; }
+.jp-how b { display: block; margin-bottom: 2px; line-height: 1.3; }
+.jp-how span { line-height: 1.45; }
+.jp-how li > div > span { display: block; color: var(--soft); font-size: 0.93em; }
+.jp-how-again { margin: 0 0 18px; }
+.jp-how-again > summary { cursor: pointer; color: var(--yellow); font-weight: 600; }
+.jp-how-again[open] > summary { margin-bottom: 14px; }
+.jp-quick { display: flex; flex-wrap: wrap; gap: 14px 26px; }
+.jp-q-label { margin-bottom: 6px; font-size: 0.9em; color: var(--soft); }
+.jp-seg { display: inline-flex; gap: 3px; padding: 3px; border-radius: 10px; background: var(--deep); }
+.jp-seg button { min-height: 38px; min-width: 42px; padding: 0 14px; font-size: 1em; font-weight: 600; border: 0; border-radius: 8px; background: none; color: #fff; cursor: pointer; }
+.jp-seg button:hover { background: rgba(255, 255, 255, 0.12); }
+.jp-seg button[aria-pressed="true"] { background: #fff; color: #0a1145; }
 .jp-seg button:disabled { opacity: 0.45; cursor: not-allowed; }
-.jp-pace { margin: 9px 0 0; }
-.jp-setup-side { display: grid; gap: 14px; }
-.jp-setup-side > *, .jp-setup-side .jp-online-box { margin: 0; }
-.jp-kit { padding: 14px 18px 8px; border-radius: 8px; background: rgba(214, 159, 76, 0.16); border: 1px solid #D69F4C; }
-.jp-kit[hidden] { display: none; }
-.jp-kit h2, .jp-setup-side .jp-online-box h2 { margin: 0 0 0.25em; font-size: 1.15em; color: #f3c56f; }
-.jp-setup-side .jp-online-box { padding: 14px 18px; }
-.jp-setup-side .jp-btn { font-size: 0.98em; padding: 8px 14px; }
-.jp-more-settings { margin-top: 20px; border-top: 1px solid rgba(214, 159, 76, 0.35); }
-.jp-more-settings > summary { cursor: pointer; padding: 12px 0; font-weight: 600; color: #f3c56f; list-style-position: inside; }
-.jp-setup-panel .jp-setup-actions { margin: auto -36px -22px; padding: 14px 36px 16px; }
-.jp-setup-panel .jp-start { font-size: 1.3em; padding: 11px 32px; }
-#jp_live button:focus-visible, #jp_live summary:focus-visible, #jp_live a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-@media (max-width: 980px) { .jp-setup-grid { grid-template-columns: 1fr; } }
+.jp-setup-main .jp-players-wrap { margin-top: 14px; }
+#jp_live .jp-pace { margin: 10px 0 0; }
+.jp-setup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 22px; }
+.jp-setup-actions .jp-btn { margin: 0; }
+.jp-setup-panel .jp-start { min-height: 54px; margin-right: 8px; padding: 0 34px; font-size: 1.25em; }
+#jp_live .jp-mic-first { margin: 12px 0 0; }
+.jp-setup-side { display: grid; gap: 18px; }
+.jp-kit, .jp-online-box { padding: 18px 22px 16px; border-radius: 16px; background: var(--panel); }
+.jp-kit h2, .jp-online-box h2 { margin: 0 0 0.25em; }
+.jp-setup-side .jp-btn { min-height: 38px; padding: 6px 13px; font-size: 0.95em; margin: 0; }
+.jp-kit p, .jp-online-box p { margin: 6px 0; }
+.jp-kit .jp-btn { margin: 4px 6px 0 0; }
+@media (max-width: 860px) { .jp-setup-grid { grid-template-columns: 1fr; } }
 
 /* a friend's score to beat */
-.jp-challenge { margin: 0 0 14px; padding: 9px 16px; background: #D69F4C; color: #071277; border-radius: 6px; font-size: 1.1em; }
+.jp-challenge { margin: 0 0 14px; padding: 10px 16px; background: var(--yellow); color: #0a1145; border-radius: 10px; }
+#jp_live .jp-challenge a { color: #0a1145; text-decoration: underline; }
 .jp-chal-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 2px 0 8px; font-size: 0.95em; }
 .jp-chal-row .jp-btn { margin: 0; }
 .jp-chal-row input { margin-left: 6px; }
-.jp-rate-no { background: none; border: 0; color: rgba(255, 255, 255, 0.7); font-size: 1.2em; cursor: pointer; }
+.jp-rate-no { background: none; border: 0; color: var(--soft); font-size: 1.2em; cursor: pointer; }
 
-/* the lobby's invitation */
-.jp-invite { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 30px; margin: 12px 0 16px; padding: 14px 20px; border-radius: 8px; background: rgba(12, 29, 158, 0.5); }
-.jp-invite-code { font-family: "JP Board", Anton, Impact, "Arial Narrow", sans-serif; font-size: 2.6em; line-height: 1.15; letter-spacing: 0.12em; color: #fff; }
-.jp-open-seats { margin-left: 14px; }
-
-@media (prefers-reduced-motion: reduce) { #jp_live *, #jp_live *::before { animation: none !important; transition: none !important; } }
-
-/* the weekly match hour, who is waiting, and the sign that you're still in line */
-.jp-hour { margin: 10px 0 6px; padding: 8px 12px; border-left: 3px solid #D69F4C; background: rgba(214, 159, 76, 0.12); font-size: 0.92em; line-height: 1.45; }
-.jp-hour.jp-on { background: #D69F4C; color: #071277; border-radius: 6px; border: 0; }
-.jp-hour-add { white-space: normal; opacity: 0.9; }
-.jp-queue-now { margin: 6px 0; font-weight: 600; color: #f3c56f; }
-.jp-queue-now[hidden] { display: none; }
-.jp-queue-note { color: #f3c56f; }
+/* ---- online ---- */
+.jp-online-row { margin: 8px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.jp-join-wrap { display: inline-flex; gap: 6px; align-items: center; }
+.jp-panel .jp-join-code { width: 7em; text-transform: uppercase; }
+.jp-join-code::placeholder { text-transform: none; }
+.jp-online-box .jp-q-label { margin: 12px 0 0; }
+.jp-acct-line { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); line-height: 1.7; }
+.jp-acct-line a { margin-right: 10px; }
+.jp-form-col label { display: block; margin: 10px 0; }
+.jp-form-col label input { display: block; width: 22em; max-width: 100%; margin-top: 4px; }
+.jp-acct-err { min-height: 1.3em; margin: 4px 0; }
+.jp-lobby-table td { padding: 5px 16px 5px 0; vertical-align: middle; }
+.jp-invite { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 30px; margin: 12px 0 16px; padding: 16px 20px; border-radius: 12px; background: var(--deep); }
+.jp-invite-code { font-family: var(--board); font-size: 2.6em; line-height: 1.2; letter-spacing: 0.12em; }
+.jp-code { cursor: pointer; }
+.jp-code:hover { text-decoration: underline; }
+.jp-online-status { font-size: 1.1em; }
+.jp-away-note { position: absolute; left: 50%; top: 66px; transform: translateX(-50%); z-index: 4; padding: 8px 18px; background: var(--yellow); color: #0a1145; font-weight: bold; border-radius: 10px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5); white-space: nowrap; }
+/* the weekly match hour, who is waiting, and saved games */
+.jp-hour { margin: 12px 0; padding: 10px 14px; border-radius: 10px; background: rgba(255, 255, 255, 0.07); font-size: 0.95em; line-height: 1.45; }
+.jp-hour.jp-on { background: var(--yellow); color: #0a1145; }
+.jp-queue-now { font-weight: 600; color: var(--yellow); }
+.jp-queue-note { color: var(--yellow); }
 .jp-queue-time { font-variant-numeric: tabular-nums; }
-#jp_live .jp-foot .jp-wait-chip { background: #D69F4C; color: #071277; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .jp-match-offer .jp-panel { text-align: center; }
 .jp-match-offer .jp-menu-row { justify-content: center; }
-
-/* a panel with little in it: a card in the middle */
-.jp-panel.jp-card { height: auto; width: fit-content; min-width: min(560px, 100%); max-width: min(820px, 100%); margin: auto; padding: 28px 40px 26px; font-size: 1.15em; border-width: 2px; border-radius: 10px; background: rgba(3, 7, 56, 0.72); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45); }
-.jp-panel.jp-card h1 { font-size: 1.9em; line-height: 1.15; }
-.jp-panel.jp-card > p:last-child { margin-bottom: 0; }
-/* over a game, a dialog is solid: what's behind it must not show through its words */
-.jp-dialog { background: rgba(0, 2, 24, 0.72); }
-.jp-dialog .jp-panel { background: #070f4a; border-width: 2px; border-radius: 10px; box-shadow: 0 18px 60px rgba(0, 0, 0, 0.6); }
-.jp-panel table.jp-form td { vertical-align: top; }
-.jp-panel table.jp-form td:first-child { padding-top: 11px; }
-.jp-btn { font-family: inherit; }
-#jp_live button, #jp_live input, #jp_live select { font-family: inherit; }
-/* the clue the arrow keys are on */
-.jp-cell.jp-kbd { outline: 4px solid #fff; outline-offset: -4px; z-index: 1; }
-.jp-setup-side .jp-btn { font-size: 0.92em; padding: 8px 11px; margin-right: 4px; }
-.jp-setup-side .jp-online-box .jp-online-row { gap: 6px; }
-.jp-custom-speed[hidden] { display: none; }
-
-/* small windows: everybody's podium stays on the screen, and what you have to fill in stays in view */
-.jp-podium { min-width: 0; overflow-wrap: anywhere; }
-.jp-podium .jp-pscore { min-width: min(6em, 100%); max-width: 100%; }
-.jp-dialog { padding: 20px 14px; }
-.jp-dialog .jp-panel { max-width: min(560px, 100%); }
-.jp-dialog .jp-panel.jp-wide { max-width: min(1100px, 100%); }
-@media (max-width: 1040px), (max-height: 700px) {
-    .jp-podiums { gap: 8px; padding: 6px 12px 4px; }
-    .jp-podium { padding: 19px 6px 4px; border-width: 2px; }
-    .jp-podium .jp-pscore { font-size: 1.55em; padding: 1px 6px; }
-    .jp-podium .jp-pname { font-size: 1.25em; line-height: 1.25; }
-    .jp-podium .jp-pline { font-size: 0.8em; }
-    .jp-stage { padding: 4px 12px; }
-    .jp-panel, .jp-panel.jp-card { padding: 14px 22px; }
-    .jp-panel h1, .jp-panel.jp-card h1 { font-size: 1.5em; }
-    .jp-panel.jp-card { font-size: 1.05em; }
-    .jp-panel.jp-setup-panel { padding: 16px 22px 14px; }
-    .jp-setup-panel .jp-setup-actions { margin: auto -22px -14px; padding: 10px 22px 10px; }
-    .jp-setup-panel .jp-start { font-size: 1.1em; padding: 8px 20px; }
-    .jp-setup-actions .jp-btn { font-size: 0.95em; padding: 7px 12px; margin-right: 4px; }
-    .jp-results td, .jp-results th { padding-left: 4px; padding-right: 4px; }
-}
-@media (max-height: 700px) { .jp-standings-now { display: none; } }   /* the podiums say it already */
-@media (max-width: 1040px) { .jp-result-choice { white-space: normal; } .jp-mic { min-width: 0; } }
-@media (max-width: 1040px) { .jp-panel table.jp-form { table-layout: fixed; } .jp-panel table.jp-form td:first-child { width: 20%; } .jp-panel select, .jp-panel input { max-width: 100%; } }
 .jp-saved { margin: 8px 0; }
-.jp-saved .jp-note { line-height: 1.4; }
-.jp-offer { margin: 0 0 10px; padding: 9px 14px; border-left: 3px solid #D69F4C; background: rgba(214, 159, 76, 0.12); }
-.jp-offer .jp-btn { padding: 4px 14px; font-size: 0.95em; margin: 2px 4px 2px 0; }
-.jp-news a { color: #071277; text-decoration: underline; }
+.jp-offer { margin: 0 0 10px; padding: 10px 14px; border-radius: 10px; background: rgba(255, 255, 255, 0.07); }
+
+/* ---- smaller windows ---- */
+@media (max-width: 1040px), (max-height: 700px) {
+    .jp-top { min-height: 48px; padding: 6px 12px 8px; }
+    .jp-stage { padding: 6px 12px; }
+    .jp-podiums { gap: 8px; padding: 2px 12px 2px; }
+    .jp-podium { min-height: 70px; padding: 6px 10px 4px; border-bottom-width: 4px; }
+    .jp-podium .jp-pscore { font-size: 1.6em; }
+    .jp-podium .jp-pname { font-size: 1em; }
+    .jp-podium .jp-pline { font-size: 0.82em; }
+    .jp-foot { min-height: 34px; padding: 2px 12px 5px; font-size: 0.95em; }
+    .jp-panel, .jp-panel.jp-card { padding: 16px 22px; }
+    .jp-panel h1 { font-size: 1.6em; }
+    .jp-panel.jp-card { font-size: 1.05em; }
+    .jp-dialog .jp-panel.jp-settings-win { padding: 16px 22px 14px; }
+    .jp-panel.jp-setup-panel { padding: 0; font-size: 0.97em; }
+    .jp-setup-main { padding: 18px 22px 16px; }
+    .jp-setup-panel .jp-intro h1 { margin-bottom: 10px; }
+    .jp-how { gap: 14px; margin-bottom: 14px; }
+    .jp-how li { gap: 4px; }
+    .jp-how svg { width: 56px; height: 42px; }
+    .jp-setup-actions { margin-top: 14px; }
+    .jp-setup-panel .jp-start { min-height: 46px; padding: 0 24px; font-size: 1.12em; }
+    .jp-kit, .jp-online-box { padding: 14px 18px 12px; }
+    .jp-setup-grid, .jp-setup-side { gap: 12px; }
+    .jp-results td, .jp-results th { padding-left: 4px; padding-right: 4px; }
+    .jp-board { gap: 6px; }
+}
+@media (max-height: 700px) { .jp-standings-now { display: none; } }   /* the players' cards say it already */
+@media (max-width: 1040px) { .jp-result-choice { white-space: normal; } .jp-mic { min-width: 0; } }
+@media (max-width: 700px) { .jp-how { grid-template-columns: 1fr; } .jp-how li { flex-direction: row; } .jp-row { grid-template-columns: 1fr; } .jp-brand span { display: none; } }
+
+@media (prefers-reduced-motion: reduce) { #jp_live *, #jp_live *::before { animation: none !important; transition: none !important; } }

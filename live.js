@@ -188,6 +188,15 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         } catch (e) { }
         applyDevices();
     }
+    // Back to how it was on the first day. What isn't a preference stays: names, and answers to one-time questions.
+    function resetSettings() {
+        let keep = { }; for (let k of [ 'players', 'challengeName', 'ratingAsked', 'offerGames', 'onboardedVoice' ]) if (S[k] != null) keep[k] = S[k];
+        keep.players = clone(DEFAULTS.players).map(function(p, i) { return { name: (keep.players && keep.players[i] || p).name, key: p.key }; });
+        let room = online() && G.online.overlay ? clone(G.online.overlay) : null;
+        S = Object.assign({ }, DEFAULTS, keep); if (room) Object.assign(S, room);
+        S.answerMode = S.micMode == 'off' ? 'typed' : 'speech'; S.buzzKey = S.players[0].key;
+        saveSettings(); JPAudio.setEnabled(S.sfx); setupVoices(); applyMicHold();
+    }
     function applyDevices() {
         if (typeof JPEar !== 'undefined' && JPEar.setMicPreference) JPEar.setMicPreference(S.micDevice || 'auto');
         if (JPAudio.setOutput) JPAudio.setOutput(S.outDevice || 'default');
@@ -399,6 +408,18 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         (document.head || document.documentElement).appendChild(st);
     }
 
+    // J-Play Live's own mark, as on its icon: the ring-in button.
+    const BUZZER = '<svg class="jp-buzzer" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#fc3"/><circle cx="16" cy="16" r="10.5" fill="#fff"/><circle cx="16" cy="16" r="5.5" fill="#e2231a"/></svg>';
+    // The three moves of the game, drawn: the host's voice, the lights and the button, your answer.
+    const HOW_ART = {
+        listen: '<svg viewBox="0 0 64 48" aria-hidden="true"><rect x="5" y="9" width="30" height="30" rx="5" fill="#2f45d8"/><path d="M12 18h16M12 24h16M12 30h9" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M42 17q4 7 0 14M49 12q8 12 0 24" fill="none" stroke="#fc3" stroke-width="3.5" stroke-linecap="round"/></svg>',
+        ring: '<svg viewBox="0 0 64 48" aria-hidden="true"><path d="M32 3v7M14 9l4 6M50 9l-4 6M5 24h7M52 24h7" stroke="#fc3" stroke-width="3.5" stroke-linecap="round"/><circle cx="32" cy="29" r="15.5" fill="#fc3"/><circle cx="32" cy="29" r="11" fill="#fff"/><circle cx="32" cy="29" r="6" fill="#e2231a"/></svg>',
+        answer: '<svg viewBox="0 0 64 48" aria-hidden="true"><path d="M12 6h40a6 6 0 0 1 6 6v17a6 6 0 0 1-6 6H30L19 44v-9h-7a6 6 0 0 1-6-6V12a6 6 0 0 1 6-6z" fill="#fff"/><path d="M21 21l8 8 15-16" fill="none" stroke="#1f9d4d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    };
+    // Before a game there are no scores, no clock and nothing to pause: those parts step aside.
+    function atHome(on) { if (U) U.root.classList.toggle('jp-home', on); }
+    function isHome() { return !!U && U.root.classList.contains('jp-home'); }
+
     function buildOverlay() {
         if (U) return;
         installFonts();
@@ -406,14 +427,14 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         root.id = 'jp_live';
         root.style.display = 'none';
         root.innerHTML =
-            '<div class="jp-top"><div class="jp-round"></div><div class="jp-date" hidden></div><div class="jp-cat"></div><div class="jp-val"></div>' +
-            '<div class="jp-timer"><div class="jp-timer-fill"></div></div>' +
-            '<button class="jp-fs-btn" type="button" title="Full screen" aria-label="Full screen"></button></div>' +
+            '<div class="jp-top"><div class="jp-brand">' + BUZZER + '<span>J-Play Live</span></div><div class="jp-round"></div><div class="jp-date" hidden></div><div class="jp-cat"></div><div class="jp-val"></div>' +
+            '<button class="jp-top-btn jp-pause-btn" type="button">Pause</button><button class="jp-top-btn jp-settings-btn" type="button">Settings</button>' +
+            '<button class="jp-top-btn jp-fs-btn" type="button" title="Full screen" aria-label="Full screen"></button><div class="jp-timer"><div class="jp-timer-fill"></div></div></div>' +
             '<div class="jp-stage"></div><div class="jp-answer-dock">' +
             '<div class="jp-answer"><div class="jp-mic"></div><input class="jp-input" type="text" autocomplete="off" spellcheck="false" placeholder="Type your response and press Enter">' +
             '<div class="jp-heard"></div></div></div>' +
             '<div class="jp-podiums"></div>' +
-            '<div class="jp-foot"><div class="jp-hint"></div><button class="jp-pause-btn">&#10074;&#10074; Pause</button><button class="jp-settings-btn">Settings</button><button class="jp-quit-btn">Quit</button></div>';
+            '<div class="jp-foot"><div class="jp-hint"></div></div>';
         document.body.appendChild(root);
         U = {
             root: root,
@@ -432,9 +453,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             hint: root.querySelector('.jp-hint'),
         };
         watchClueSize();
-        root.querySelector('.jp-pause-btn').onclick = function() { showPauseMenu(); };
-        root.querySelector('.jp-quit-btn').onclick = function() { showPauseMenu(); };
-        root.querySelector('.jp-settings-btn').onclick = function() { showPauseMenu(true); };
+        root.querySelector('.jp-pause-btn').onclick = function() { this.blur(); showPauseMenu(); };
+        root.querySelector('.jp-settings-btn').onclick = function() { this.blur(); showPauseMenu(true); };
         setupFullScreen(root.querySelector('.jp-fs-btn'));
 
         // The mouse is a buzzer too. Mouse-down (not click) rings in, since it
@@ -443,7 +463,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         function clickable(target) {
             if (pauseEl) return false;
             if (!target || !target.closest) return false;
-            if (target.closest('a, button, input, select, textarea, label, option, .jp-foot, .jp-dialog, .jp-cell.jp-pickable')) return false;
+            if (target.closest('a, button, input, select, textarea, label, option, .jp-top, .jp-foot, .jp-dialog, .jp-cell.jp-pickable')) return false;
             let panel = target.closest('.jp-panel');
             if (panel && !panel.classList.contains('jp-clickthrough')) return false;
             return true;
@@ -530,7 +550,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     let timerState = null; // { totalMs, startedAt (game clock) }
     function setTimer(seconds, color) {
         let f = U.timerFill;
-        U.timer.className = 'jp-timer' + (color ? ' jp-' + color : '');
+        U.timer.className = 'jp-timer jp-on' + (color ? ' jp-' + color : '');
         f.style.transition = 'none';
         f.style.width = '100%';
         void f.offsetWidth; // reflow
@@ -542,6 +562,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let f = U.timerFill;
         f.style.transition = 'none';
         f.style.width = '0%';
+        U.timer.classList.remove('jp-on');
         timerState = null;
     }
     function freezeTimer() {
@@ -730,8 +751,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         // length. Long clues get a wider column first, then a smaller size;
         // pictures and other extras below the text take from the height.
         let target = Math.max(18, Math.min(H * 0.1, W * 0.055));   // measured off the broadcast (~9% of the height), plus a little for this face's smaller capitals
-        // The category strip: nearly the clue's size (a touch smaller), and the clue clears it (10px in, inside the lights).
-        let setStrip = function(px) { if (strip) { strip.style.fontSize = px + 'px'; clueEl.style.paddingTop = (strip.offsetHeight + 28) + 'px'; } };
+        // The category strip: nearly the clue's size (a touch smaller), and the clue clears it (20px in, inside the lights).
+        let setStrip = function(px) { if (strip) { strip.style.fontSize = px + 'px'; clueEl.style.paddingTop = (strip.offsetHeight + 40) + 'px'; } };
         setStrip(Math.round(target * 0.82));
         let avail, cs, padT, padB;
         let measure = function() {
@@ -1076,22 +1097,24 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     // (one of them may use the mouse too), and whether the broadcast's
     // contestants play as well.
     const RESERVED_KEYS = { 'Escape': 1, 'Enter': 1, 'Tab': 1, 'y': 1, 'n': 1, '+': 1, '-': 1, '=': 1, 'Meta': 1, 'Control': 1, 'Alt': 1, 'CapsLock': 1 };
-    function playersSection() {
+    function playersSection(brief) {
         let count = online() ? 1 : clamp(+S.playerCount || 1, 1, 3), rows = '';
         for (let i = 0; i < count; i++) {
             let p = S.players[i] || { };
             rows += '<div class="jp-player-row" data-i="' + i + '">' +
                 (count > 1 ? '<input class="jp-pname" maxlength="16" placeholder="' + (i == 0 ? 'You' : 'Player ' + (i + 1)) + '" value="' + esc(p.name || '') + '"> ' : '') +
-                (count > 1 ? 'rings in with ' : 'Ring in with ') + '<button class="jp-btn jp-secondary jp-key-btn" style="padding:2px 12px;font-size:0.9em;min-width:5em">' + esc(keyName(humanKey(i))) + '</button>' +
+                (count > 1 ? 'rings in with ' : 'Ring in with ') + '<button class="jp-btn jp-secondary jp-small jp-key-btn" title="Choose another key">' + esc(keyName(humanKey(i))) + '</button>' +
                 (count > 1 ? ' <label><input type="radio" name="jp-mouse" value="' + i + '"' + (+S.mousePlayer == i ? ' checked' : '') + '> and the mouse</label>' : ' <span class="jp-note">or the mouse</span>') +
                 '</div>';
         }
         if (count > 1) rows += '<div class="jp-player-row jp-note"><label><input type="radio" name="jp-mouse" value="-1"' + (!(+S.mousePlayer >= 0 && +S.mousePlayer < count) ? ' checked' : '') + '> nobody rings in with the mouse</label></div>';
         if (online()) return '<div class="jp-players">' + rows + '</div>';
-        return '<select data-s="playerCount">' + [[1, 'Just me'], [2, 'Two of us'], [3, 'Three of us']].map(function(o) { return '<option value="' + o[0] + '"' + (count == o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+        let show = '<div><label><input type="checkbox" data-s="contestantsOn"' + (S.contestantsOn !== false ? ' checked' : '') + '>The show\'s contestants play too</label></div>';
+        if (brief) return '<div class="jp-players">' + rows + '</div>' + show;
+        return '<select data-s="playerCount" aria-label="Players at this keyboard">' + [[1, 'Just me'], [2, 'Two of us'], [3, 'Three of us']].map(function(o) { return '<option value="' + o[0] + '"' + (count == o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
             '<div class="jp-players">' + rows + '</div>' +
-            '<div style="margin-top:4px"><label><input type="checkbox" data-s="contestantsOn"' + (S.contestantsOn !== false ? ' checked' : '') + '>Play against the archive\'s contestants too' + (count == 1 ? '' : ' <span class="jp-note">(off: just the ' + (count == 2 ? 'two' : 'three') + ' of you)</span>') + '</label></div>' +
-            (count > 1 ? '<div class="jp-note" style="margin-top:3px">Everyone shares this keyboard, screen and microphone. Ring in with your own key, then answer out loud (or type). Whoever answers right picks the next clue and plays the Daily Doubles they find; in Final Jeopardy! everyone wagers in turn and responds in turn. Each of you gets a saved game and stats under your name.</div>' : '');
+            show +
+            (count > 1 ? '<div class="jp-note">You share the screen, the keyboard and the microphone. Whoever is right picks the next clue. Everyone gets a saved game under their own name.</div>' : '');
     }
     let keyCapture = null;    // while a ring-in key button waits for a key press
     let onlineSynced = false; // your saved games have gone up to the account once this page load
@@ -1099,7 +1122,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let wrap = panel.querySelector('.jp-players-wrap');
         if (!wrap) return;
         let refresh = function() {
-            wrap.innerHTML = playersSection(); bindPlayers(panel);
+            wrap.innerHTML = playersSection(wrap.dataset.brief); bindPlayers(panel);
             let intro = panel.querySelector('.jp-intro'); if (intro) intro.innerHTML = setupIntro();
             // On the setup screen the podiums show who's playing; a running game keeps its players.
             if (G && !G.round && !G.recorded) { G.humans = humanNames(); G.scores = { }; for (let n of allPlayers()) G.scores[n] = 0; renderPodiums(); }
@@ -1137,23 +1160,26 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             };
         });
     }
-    // The setup screen's opening paragraph, for one player or several.
+    // Who's playing, in a line.
     function setupIntro() {
         let names = realNames().concat(ghostNames()), hs = humanNames();
-        let title = names.length ? (hs.length == 1 ? 'You' : hs.length == 2 ? 'The two of you' : 'The three of you') + ' <span class="jp-vs">vs.</span> ' + esc(joinNatural(names))
-                                 : hs.length == 1 ? 'Just you and the board' : esc(joinNatural(hs));
+        return '<h1>' + (names.length ? (hs.length == 1 ? 'You' : hs.length == 2 ? 'The two of you' : 'The three of you') + ' against ' + esc(joinNatural(names))
+                                      : hs.length == 1 ? 'Just you and the board' : esc(joinNatural(hs))) + '</h1>';
+    }
+    // How to play, in three pictures; after a first finished game it folds away.
+    function howToPlay() {
+        let hs = humanNames();
         let key = function(i) { return '<span class="jp-key">' + keyName(humanKey(i)) + '</span>'; };
-        let ring = hs.length == 1 ? 'press ' + key(0) + ' or click'
-                                  : joinNatural(hs.map(function(nm, i) { return esc(nm) + ' presses ' + key(i) + (+S.mousePlayer == i ? ' or clicks' : ''); }));
-        return '<h1>' + title + '</h1>' +
-            '<ol class="jp-how"><li><b>Listen.</b> The host reads the clue.</li>' +
-            '<li><b>Ring in</b> when the border lights up: ' + ring + '. Too early locks you out for a moment.</li>' +
-            '<li><b>Answer</b> ' + (S.micMode == 'off' ? 'by typing it' : 'out loud') + '. Right, and you pick the next clue.</li></ol>';
+        let ring = hs.length == 1 ? 'Press ' + key(0) + ' or click'
+                                  : joinNatural(hs.map(function(nm, i) { return esc(nm) + (i ? ': ' : ' presses ') + key(i) + (+S.mousePlayer == i ? ' or a click' : ''); }));
+        let step = function(art, name, text) { return '<li>' + HOW_ART[art] + '<div><b>' + name + '</b><span>' + text + '</span></div></li>'; };
+        return '<ol class="jp-how">' + step('listen', 'Listen', 'The host reads the clue.') +
+            step('ring', 'Wait for the lights, then ring in', ring + '. Too early locks you out for a moment.') +
+            step('answer', S.micMode == 'off' ? 'Type your answer' : 'Say your answer', 'Get it right and you pick the next clue.') + '</ol>';
     }
 
-    // The three choices most people make before a game, as buttons. Each one drives the
-    // matching control in the full settings below, so there is one place that saves them.
-    const PACE = { easy: 'about 1.5 seconds after the lights', medium: 'about half a second after the lights', hard: 'about 0.3 seconds after the lights', champion: 'about 0.2 seconds after the lights: tournament speed', custom: 'at your own custom speed (All settings)' };
+    // The three choices most people make before a game, as buttons.
+    const PACE = { easy: 'about 1.5 seconds after the lights', medium: 'about half a second after the lights', hard: 'about 0.3 seconds after the lights', champion: 'about 0.2 seconds after the lights: tournament speed', custom: 'at the speed you set in Settings' };
     function quickChoices() {
         let sr = JPAudio.recognitionSupported();
         let seg = function(key, label, opts) {
@@ -1161,10 +1187,10 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 opts.map(function(o) { return '<button type="button" data-v="' + o[0] + '"' + (o[2] ? ' disabled title="' + esc(o[2]) + '"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div></div>';
         };
         return '<div class="jp-quick">' +
-            seg('difficulty', 'Their speed', [ [ 'easy', 'Easy' ], [ 'medium', 'Medium' ], [ 'hard', 'Hard' ], [ 'champion', 'Champion' ] ]) +
+            seg('difficulty', 'Contestants', [ [ 'easy', 'Easy' ], [ 'medium', 'Medium' ], [ 'hard', 'Hard' ], [ 'champion', 'Champion' ] ]) +
             seg('micMode', 'You answer', [ [ 'speech', 'Out loud', sr ? '' : 'Speech recognition is not available in this browser' ], [ 'off', 'Typing' ] ]) +
-            seg('playerCount', 'At this keyboard', [ [ '1', 'Just me' ], [ '2', '2' ], [ '3', '3' ] ]) +
-            '</div><p class="jp-note jp-pace"></p>';
+            seg('playerCount', 'Players here', [ [ '1', '1' ], [ '2', '2' ], [ '3', '3' ] ]) +
+            '</div><div class="jp-players-wrap" data-brief="1" hidden></div><p class="jp-note jp-pace"></p>';
     }
     function refreshQuick(panel) {
         let now = { difficulty: S.difficulty, micMode: S.micMode == 'off' ? 'off' : 'speech', playerCount: String(clamp(+S.playerCount || 1, 1, 3)) };
@@ -1172,22 +1198,37 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             g.querySelectorAll('button').forEach(function(b) { b.setAttribute('aria-pressed', b.dataset.v == now[g.dataset.q] ? 'true' : 'false'); });
         });
         let pace = panel.querySelector('.jp-pace');
-        if (pace) pace.textContent = realNames().length ? 'They know what they knew on the show, and ring in ' + (PACE[S.difficulty] || PACE.easy) + '.' : 'No contestants: nobody else rings in.';
+        if (pace) pace.textContent = realNames().length ? 'They answer as they did on the show, and ring in ' + (PACE[S.difficulty] || PACE.easy) + '.' : 'No contestants: nobody else rings in.';
         let intro = panel.querySelector('.jp-intro'); if (intro) intro.innerHTML = setupIntro();
+        let how = panel.querySelector('.jp-how-slot'); if (how) how.innerHTML = howToPlay();
     }
     function bindQuick(panel) {
         panel.querySelectorAll('.jp-seg button').forEach(function(b) {
             b.onclick = function() {
                 let key = b.parentElement.dataset.q, v = b.dataset.v;
                 if (key == 'micMode' && v == 'speech') v = S.micMode != 'off' ? S.micMode : 'always';
-                let sel = panel.querySelector('.jp-form select[data-s="' + key + '"]');
-                if (!sel) return;
-                sel.value = v;
-                sel.dispatchEvent(new Event('change', { bubbles: true }));
+                if (key == 'playerCount') { v = +v; if (v == 1) S.mousePlayer = 0; }
+                changeSetting(key, v, panel);
+                refreshSetup(panel);
             };
         });
-        panel.addEventListener('change', function() { setTimeout(function() { if (panel.isConnected) refreshQuick(panel); }, 0); });
+        refreshSetup(panel);
+    }
+    // The first screen after any setting changed, there or in the Settings window.
+    function refreshSetup(panel) {
         refreshQuick(panel);
+        let wrap = panel.querySelector('.jp-players-wrap');
+        if (wrap) { wrap.hidden = clamp(+S.playerCount || 1, 1, 3) < 2; wrap.innerHTML = playersSection(true); bindPlayers(panel); }
+        if (G && !G.round && !G.recorded) { G.humans = humanNames(); G.scores = { }; for (let n of allPlayers()) G.scores[n] = 0; renderPodiums(); }
+        refreshKit(panel);
+        micPromptNote(panel);
+    }
+    // Chrome's own question about the microphone comes at Start: nobody should be surprised by it.
+    function micPromptNote(panel) {
+        let el = panel.querySelector('.jp-mic-first'); if (!el) return;
+        el.hidden = true;
+        if (S.micMode == 'off' || !navigator.permissions || !navigator.permissions.query) return;
+        try { navigator.permissions.query({ name: 'microphone' }).then(function(p) { if (!el.isConnected || S.micMode == 'off') return; el.hidden = p.state == 'granted'; el.textContent = p.state == 'denied' ? 'The microphone is blocked for this site. Allow it from the icon left of the address bar, or choose Typing.' : 'Chrome will ask to use the microphone. Choose Allow.'; }, function() { }); } catch (e) { }
     }
 
     // ---- the studio kit: the voice and the ear in one download, offered on the setup screen ----
@@ -1218,9 +1259,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (box.dataset.mode != want) {
             box.dataset.mode = want;
             box.hidden = !want;
-            if (want == 'offer') box.innerHTML = '<h2>Get the studio host</h2><p>A natural host voice, and a better ear for your answers. Both run on this computer: free, no account, and nothing you say leaves it.</p>' +
+            if (want == 'offer') box.innerHTML = '<h2>Get a better host voice</h2><p>A natural voice, and better hearing for your answers. Free, and it all stays on this computer.</p>' +
                 '<p><button class="jp-btn jp-kit-go">Download <span class="jp-kit-mb"></span></button> <button class="jp-btn jp-secondary jp-kit-no">Not now</button></p>';
-            else if (want == 'busy') box.innerHTML = '<h2>Getting the studio host</h2><p class="jp-kit-status"></p><div class="jp-neural-bar" style="max-width:none"><div class="jp-neural-fill jp-kit-fill"></div></div><p class="jp-note">You can start a game now. The studio host takes over when it\'s ready.</p>';
+            else if (want == 'busy') box.innerHTML = '<h2>Getting the better voice</h2><p class="jp-kit-status"></p><div class="jp-neural-bar" style="max-width:none"><div class="jp-neural-fill jp-kit-fill"></div></div><p class="jp-note">You can start a game now. The new voice takes over when it\'s ready.</p>';
             else box.innerHTML = '';
             let go = box.querySelector('.jp-kit-go'); if (go) go.onclick = function() { kitDownload(panel); };
             let no = box.querySelector('.jp-kit-no'); if (no) no.onclick = function() { S.kitDismissed = true; saveSettings(); refreshKit(panel); };
@@ -1245,59 +1286,63 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let box = panel.isConnected && panel.querySelector('.jp-kit');
         if (!box) return;
         box.hidden = false; box.dataset.mode = 'done';
-        box.innerHTML = JPNeural.ready ? '<h2>The studio host is ready</h2><p>Your next clue comes in the new voice. <button class="jp-btn jp-secondary jp-kit-hear" style="padding:3px 12px;font-size:0.9em">Hear it</button></p>'
-                                       : '<h2>The studio voice didn\'t load</h2><p>' + esc(JPNeural.state.error || 'The download stopped.') + ' The built-in voice still works; you can try again under All settings.</p>';
-        let hear = box.querySelector('.jp-kit-hear'); if (hear) hear.onclick = function() { let t = panel.querySelector('.jp-neural-test'); if (t) t.click(); };
+        box.innerHTML = JPNeural.ready ? '<h2>The better voice is ready</h2><p>Your next clue comes in it. <button class="jp-btn jp-secondary jp-small jp-kit-hear">Hear it</button></p>'
+                                       : '<h2>The voice didn\'t load</h2><p>' + esc(JPNeural.state.error || 'The download stopped.') + ' The built-in voice still works; you can try again in Settings, under Sound.</p>';
+        let hear = box.querySelector('.jp-kit-hear'); if (hear) hear.onclick = testNeuralVoice;
     }
 
+    // Settings, in four short groups. The same window opens before a game, during one and in a lobby.
+    // A row is a name, one line about it, and its control; what few people touch is under Advanced.
+    const SETTING_TABS = [ [ 'game', 'Game' ], [ 'sound', 'Sound' ], [ 'answer', 'Answering' ], [ 'more', 'Advanced' ] ];
+    let settingsTab = 'game';
     function settingsForm() {
         let voices = JPAudio.voices();
-        let vopts = '<option value="">(auto: ' + esc(JPAudio.defaultHostVoice() ? JPAudio.defaultHostVoice().name : 'none') + ')</option>';
+        let vopts = '<option value="">Automatic (' + esc(JPAudio.defaultHostVoice() ? JPAudio.defaultHostVoice().name : 'none') + ')</option>';
         for (let v of voices)
             vopts += '<option value="' + esc(v.name) + '"' + (S.hostVoice == v.name ? ' selected' : '') + '>' + esc(v.name) + ' (' + esc(v.lang) + (v.localService ? '' : ', network') + ')</option>';
-        let dopts = '';
-        for (let k in DIFFICULTY)
-            dopts += '<option value="' + k + '"' + (S.difficulty == k ? ' selected' : '') + '>' + esc(DIFFICULTY[k].label) + '</option>';
         let sr = JPAudio.recognitionSupported();
-        let roomRows = online() && G.online.overlay;   // timing and contestants are the room's; only your own device settings show
-        return '<table class="jp-form">' +
-            (roomRows ? '' : '<tr><td>Contestant speed</td><td><select data-s="difficulty">' + dopts + '</select>' +
-            ' <span class="jp-note jp-custom-speed"' + (S.difficulty == 'custom' ? '' : ' hidden') + '>custom: median <input type="number" data-s="customMedian" min="60" max="4000" step="10" value="' + (+S.customMedian) + '" style="min-width:5em;width:5em"> ms, spread <select data-s="customSpread" style="min-width:6em">' +
-              [[0.4, 'tight'], [0.65, 'normal'], [0.9, 'wide']].map(function(o) { return '<option value="' + o[0] + '"' + (Math.abs(+S.customSpread - o[0]) < 0.01 ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
-              '</select></span></td></tr>') +
-            (roomRows ? '' : '<tr><td>Media clues</td><td><select data-s="mediaCredit" style="max-width:100%">' +
-              '<option value="half"' + (S.mediaCredit != 'none' && S.mediaCredit != 'full' ? ' selected' : '') + '>Contestants get half credit when the media is missing</option>' +
-              '<option value="none"' + (S.mediaCredit == 'none' ? ' selected' : '') + '>Contestants get no credit when the media is missing</option>' +
-              '<option value="full"' + (S.mediaCredit == 'full' ? ' selected' : '') + '>Score everyone as on TV</option></select>' +
-              '<div class="jp-note" style="margin-top:3px">Clues built on a picture, audio or video file. When the archive has it, it\'s shown or played and everyone scores as on TV; when it\'s missing, the contestants (who saw it) get the credit above, right or wrong, and your own responses count in full either way.</div></td></tr>') +
-            (roomRows ? '<tr><td>Ring in with</td><td><div class="jp-players-wrap">' + playersSection() + '</div></td></tr>' : '<tr><td>Players</td><td><div class="jp-players-wrap">' + playersSection() + '</div></td></tr>') +
-            '<tr><td>Microphone</td><td><select data-s="micMode" style="max-width:100%">' +
-              '<option value="always"' + (S.micMode != 'toggle' && S.micMode != 'off' ? ' selected' : '') + (sr ? '' : ' disabled') + '>On for the whole game — answer out loud; steadiest sound' + (sr ? '' : ' (not supported here)') + '</option>' +
-              '<option value="toggle"' + (S.micMode == 'toggle' ? ' selected' : '') + (sr ? '' : ' disabled') + '>On only while the game listens — answer out loud; the mic light goes off between turns</option>' +
-              '<option value="off"' + (S.micMode == 'off' ? ' selected' : '') + '>Off — type your responses</option></select>' +
-              ' <button class="jp-btn jp-secondary jp-mic-test" style="padding:3px 10px;font-size:0.9em">Test microphone</button> <span class="jp-mic-result jp-note"></span>' +
-              '<div class="jp-note" style="margin-top:3px">The mic is only ever listened to when it\'s your turn to speak (after you ring in, on your own board, on your Daily Double); nothing is recorded or sent anywhere by the game. Held open, the input device never starts and stops mid-game, which is what makes headphones hiccup.</div>' +
-              '<div style="margin-top:4px"><label><input type="checkbox" data-s="voicePick"' + (S.voicePick ? ' checked' : '') + '>Pick clues by voice too, when you have the board ("Science for 600", "same category, 800"); clicking always works</label></div>' +
-              '<div style="margin-top:6px">Which microphone: <select class="jp-mic-device" style="max-width:100%"><option value="auto">Automatic</option></select>' +
-              '<div class="jp-mic-device-note jp-note" style="margin-top:3px">Automatic uses the system default, or the built-in microphone when a Bluetooth headset is the default — so your headphones don\'t drop to call quality every time the game listens. (Chrome\'s built-in recognizer always uses the system default microphone.)</div></div></td></tr>' +
-            '<tr><td>Recognition</td><td>' + earSection() + '</td></tr>' +
-            '<tr><td>Host voice</td><td>' + voiceSection(vopts) + '</td></tr>' +
-            '<tr><td>Reading speed</td><td><input type="range" class="jp-rate" min="0.6" max="1.4" step="0.05" value="' + (S.rate / BASE_RATE).toFixed(2) + '"> <span class="jp-rate-val">' + (S.rate / BASE_RATE).toFixed(2) + '×</span></td></tr>' +
-            '<tr><td>Contestants speak</td><td><label><input type="checkbox" data-s="contestantVoices"' + (S.contestantVoices ? ' checked' : '') + '>Read their responses aloud in their own voices</label> ' +
-              '<select data-s="contestantEngine" style="min-width:16em;margin-left:8px"><option value="neural"' + (S.contestantEngine != 'system' ? ' selected' : '') + '>studio voices (with the studio host)</option><option value="system"' + (S.contestantEngine == 'system' ? ' selected' : '') + '>system voices</option></select></td></tr>' +
-            '<tr><td>Read categories</td><td><label><input type="checkbox" data-s="readCategories"' + (S.readCategories ? ' checked' : '') + '>Host reads the categories at the start of each round</label></td></tr>' +
-            '<tr><td>Introductions</td><td><label><input type="checkbox" data-s="intro"' + (S.intro !== false ? ' checked' : '') + '>Host introduces the contestants before the first round</label><div class="jp-note" style="margin-top:3px">While you\'re on a win streak (your last games won, whichever games they were), you\'re the returning champion: you take the first podium and start the game, and the show\'s champion moves over one.</div></td></tr>' +
-            '<tr><td>Uppercase clues</td><td><label><input type="checkbox" data-s="upper"' + (S.upper ? ' checked' : '') + '>Show clue text in capitals, like the show</label></td></tr>' +
-            '<tr><td>Sound effects</td><td><label><input type="checkbox" data-s="sfx"' + (S.sfx ? ' checked' : '') + '>On (drop files into the extension\'s <code>sounds/</code> folder to replace the built-in tones)</label></td></tr>' +
-            '<tr><td>Final Jeopardy! music</td><td><select data-s="fjMusic" style="min-width:12em"><option value="calm"' + (S.fjMusic != 'off' ? ' selected' : '') + '>Calm think music</option><option value="off"' + (S.fjMusic == 'off' ? ' selected' : '') + '>Off (silent thinking time)</option></select></td></tr>' +
-            '<tr><td>Playback</td><td><select class="jp-out-device" style="max-width:100%"><option value="default">System default</option></select>' +
-              '<span class="jp-out-device-note jp-note" style="margin-left:8px">the studio voice, effects and music (a system voice always follows the system default)</span></td></tr>' +
-            (roomRows ? '' : '<tr><td>Time to answer</td><td><input type="number" data-s="answerSeconds" min="2" max="15" value="' + (+S.answerSeconds) + '" style="min-width:5em;width:5em"> s after buzzing &nbsp; ' +
-              'ring-in window <input type="number" data-s="buzzWindowSeconds" min="2" max="15" value="' + (+S.buzzWindowSeconds) + '" style="min-width:5em;width:5em"> s &nbsp; ' +
-              'lockout <input type="number" data-s="lockoutMs" min="0" max="2000" step="50" value="' + (+S.lockoutMs) + '" style="min-width:5em;width:5em"> ms</td></tr>' +
-            '<tr><td>After a clue</td><td>move on after <input type="number" data-s="autoAdvanceMs" min="0" max="10000" step="100" value="' + (+S.autoAdvanceMs) + '" style="min-width:6em;width:6em"> ms if you don\'t click or press <span class="jp-key">' + buzzKeyName() + '</span> first</td></tr>') +
-            '</table>';
+        let room = online() && G.online.overlay;   // timing and contestants are the room's; only your own device settings show
+        let row = function(name, note, control, cls) { return '<div class="jp-row' + (cls ? ' ' + cls : '') + '"><div class="jp-row-what"><b>' + name + '</b>' + (note ? '<span class="jp-note">' + note + '</span>' : '') + '</div><div class="jp-row-ctl">' + control + '</div></div>'; };
+        let pick = function(key, name, opts, now) { return '<select data-s="' + key + '" aria-label="' + esc(name) + '">' + opts.map(function(o) { return '<option value="' + o[0] + '"' + (String(now) == String(o[0]) ? ' selected' : '') + (o[2] ? ' disabled' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; };
+        let sw = function(key, name, on) { return '<input type="checkbox" class="jp-switch" role="switch" data-s="' + key + '" aria-label="' + esc(name) + '"' + (on ? ' checked' : '') + '>'; };
+        // seconds on screen; `scale` when the setting itself is kept in milliseconds
+        let secs = function(key, name, min, max, step, scale) { return '<input type="number" data-s="' + key + '"' + (scale ? ' data-scale="' + scale + '"' : '') + ' aria-label="' + esc(name) + ', in seconds" min="' + min + '" max="' + max + '" step="' + step + '" value="' + (+S[key] / (scale || 1)) + '"> seconds'; };
+        let tab = { };
+        tab.game = (room ? row('Ring in with', '', '<div class="jp-players-wrap">' + playersSection() + '</div>') :
+            row('Contestant speed', 'How soon after the lights they ring in.', pick('difficulty', 'Contestant speed', [ [ 'easy', 'Easy: 1.5 seconds' ], [ 'medium', 'Medium: half a second' ], [ 'hard', 'Hard: 0.3 seconds' ], [ 'champion', 'Champion: 0.2 seconds' ], [ 'custom', 'My own speed' ] ], S.difficulty) +
+                '<div class="jp-custom-speed"' + (S.difficulty == 'custom' ? '' : ' hidden') + '>' + secs('customMedian', 'Your own contestant speed', 0.06, 4, 0.01, 1000) + ', ' + pick('customSpread', 'How much it varies', [ [ 0.4, 'nearly the same each time' ], [ 0.65, 'varying as people do' ], [ 0.9, 'varying a lot' ] ], S.customSpread) + '</div>') +
+            row('Players at this keyboard', '', '<div class="jp-players-wrap">' + playersSection() + '</div>') +
+            row('Time to ring in', 'From when the lights come on.', secs('buzzWindowSeconds', 'Time to ring in', 2, 15, 1)) +
+            row('Time to answer', 'From when you ring in.', secs('answerSeconds', 'Time to answer', 2, 15, 1))) +
+            row('Introductions', 'The host introduces the contestants. On a winning streak, you\'re the champion.', sw('intro', 'Introductions', S.intro !== false)) +
+            row('Read the categories', 'The host reads them out at the start of each round.', sw('readCategories', 'Read the categories', S.readCategories)) +
+            row('Clues in capitals', '', sw('upper', 'Clues in capitals', S.upper));
+        tab.sound = row('Host voice', '', voiceSection(vopts), 'jp-wide-row') +
+            row('Reading speed', '', '<input type="range" class="jp-rate" aria-label="Reading speed" min="0.6" max="1.4" step="0.05" value="' + (S.rate / BASE_RATE).toFixed(2) + '"> <span class="jp-rate-val">' + (S.rate / BASE_RATE).toFixed(2) + '×</span>') +
+            row('Contestants answer out loud', '', sw('contestantVoices', 'Contestants answer out loud', S.contestantVoices)) +
+            row('Sound effects', '', sw('sfx', 'Sound effects', S.sfx)) +
+            row('Music in the final round', '', pick('fjMusic', 'Music in the final round', [ [ 'calm', 'On' ], [ 'off', 'Off' ] ], S.fjMusic == 'off' ? 'off' : 'calm')) +
+            row('Play sound through', '<span class="jp-out-device-note">A built-in voice always uses the computer\'s own choice.</span>', '<select class="jp-out-device" aria-label="Play sound through"><option value="default">The computer\'s choice</option></select>');
+        tab.answer = row('How you answer', 'The game only listens when it\'s your turn to speak. It records nothing.', pick('micMode', 'How you answer', [ [ 'always', 'Out loud', !sr ], [ 'toggle', 'Out loud, microphone off between turns', !sr ], [ 'off', 'By typing' ] ], S.micMode == 'toggle' || S.micMode == 'off' ? S.micMode : 'always')) +
+            row('Microphone', '<span class="jp-mic-device-note">' + MIC_AUTO + '</span>', '<select class="jp-mic-device" aria-label="Microphone"><option value="auto">Automatic</option></select> <button class="jp-btn jp-secondary jp-small jp-mic-test">Test it</button><div class="jp-mic-result jp-note" role="status"></div>') +
+            row('Pick clues by voice', 'Say “Science for 600”. Clicking always works.', sw('voicePick', 'Pick clues by voice', S.voicePick)) +
+            row('What listens to you', '', earSection(), 'jp-wide-row');
+        tab.more = (room ? '' :
+            row('Pictures the archive lacks', 'The contestants saw them on TV and you can\'t. This is what their answers earn on those clues; yours always count in full.', pick('mediaCredit', 'Pictures the archive lacks', [ [ 'half', 'Half the money' ], [ 'none', 'No money' ], [ 'full', 'All of it, as on TV' ] ], S.mediaCredit == 'none' || S.mediaCredit == 'full' ? S.mediaCredit : 'half')) +
+            row('Ringing in too early', 'How long it locks you out.', secs('lockoutMs', 'Ringing in too early', 0, 2, 0.05, 1000)) +
+            row('Pause after a clue', 'A click or the ring-in key moves on sooner.', secs('autoAdvanceMs', 'Pause after a clue', 0, 10, 0.1, 1000))) +
+            row('Contestant voices', '', pick('contestantEngine', 'Contestant voices', [ [ 'neural', 'Natural, when the host\'s is' ], [ 'system', 'The computer\'s own' ] ], S.contestantEngine == 'system' ? 'system' : 'neural')) +
+            row('Natural voice runs on', 'If it ever sounds garbled or underwater, choose Processor.', pick('neuralDevice', 'Natural voice runs on', [ [ 'auto', 'Automatic' ], [ 'webgpu', 'Graphics card' ], [ 'wasm', 'Processor' ] ], S.neuralDevice || 'auto') +
+                ' <button class="jp-btn jp-secondary jp-small jp-neural-check">Check this computer</button><div class="jp-neural-checked jp-note" role="status" hidden></div>') +
+            row('Listening model', 'The larger one is better with names, and slower.', pick('earSize', 'Listening model', [ [ 'base', 'Standard (about 210 MB)' ], [ 'small', 'Larger (about 590 MB)' ] ], S.earSize || 'base')) +
+            row('Microphone log', 'What the game heard, for when something goes wrong.', '<button class="jp-btn jp-secondary jp-small jp-ear-log">Show it</button><pre class="jp-mic-log jp-note" hidden></pre>') +
+            row('Start over', 'Puts every setting back as it was when you installed J-Play Live. Your games and scores stay.', '<button class="jp-btn jp-secondary jp-small jp-reset">Reset all settings</button>');
+        return '<div class="jp-form"><div class="jp-tabs" role="tablist" aria-label="Settings">' +
+            SETTING_TABS.map(function(t) { let on = t[0] == settingsTab; return '<button type="button" role="tab" id="jp-tab-' + t[0] + '" aria-controls="jp-tabp-' + t[0] + '" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+            '<div class="jp-tab-pages">' + SETTING_TABS.map(function(t) { return '<div role="tabpanel" id="jp-tabp-' + t[0] + '" aria-labelledby="jp-tab-' + t[0] + '"' + (t[0] == settingsTab ? '' : ' hidden') + '>' + tab[t[0]] + '</div>'; }).join('') + '</div></div>';
     }
+    const MIC_AUTO = 'Automatic keeps a Bluetooth headset in good sound by using the built-in microphone.';
+    const KEYS_HELP = '<p class="jp-note jp-keys-help"><span class="jp-key">Esc</span> pauses, <span class="jp-key">F</span> fills the screen, <span class="jp-key">Enter</span> sends a typed answer. After a ruling, <span class="jp-key">y</span> says you were right and <span class="jp-key">n</span> says you were wrong.</p>';
 
     // ---- the studio voice (on-device neural model) -------------------------
 
@@ -1308,33 +1353,17 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let nv = S.neuralVoice || 'am_michael';
         let neuralOpts = (neuralVoiceList || [ ]).map(function(v) { return '<option value="' + esc(v.id) + '"' + (nv == v.id ? ' selected' : '') + '>' + esc(v.label) + '</option>'; }).join('');
         if (!neuralOpts) neuralOpts = '<option value="' + esc(nv) + '" selected>' + esc(nv) + '</option>';
-        return '<div class="jp-voice">' +
-            '<label><input type="radio" name="jp-engine" value="neural"' + (S.voiceEngine == 'neural' ? ' checked' : '') + (neuralAvailableHere() ? '' : ' disabled') + '> <b>Studio voice</b> <span class="jp-note">— a natural voice that runs on this computer (free; one-time download)</span></label>' +
-            '<div class="jp-voice-neural" style="margin:4px 0 8px 24px">' +
-              '<div class="jp-neural-status jp-note">…</div>' +
-              '<div class="jp-neural-checked jp-note" style="display:none;color:#6cff8f"></div>' +
+        return '<div class="jp-voice jp-choice"><label><input type="radio" name="jp-engine" value="neural"' + (S.voiceEngine == 'neural' ? ' checked' : '') + (neuralAvailableHere() ? '' : ' disabled') + '> <b>Natural</b> <span class="jp-note">Runs on this computer. Free, one download.</span></label>' +
+            '<div class="jp-choice-more jp-voice-neural">' +
+              '<div class="jp-neural-status jp-note" role="status">…</div>' +
               '<div class="jp-neural-bar" style="display:none"><div class="jp-neural-fill"></div></div>' +
-              '<div style="margin-top:4px"><button class="jp-btn jp-secondary jp-neural-check" style="padding:3px 10px;font-size:0.9em">Check my computer</button> ' +
-              '<button class="jp-btn jp-neural-download" style="padding:3px 10px;font-size:0.9em;display:none">Download the studio voice</button> ' +
-              '<select data-s="neuralVoice" style="min-width:14em">' + neuralOpts + '</select> ' +
-              '<button class="jp-btn jp-secondary jp-neural-test" style="padding:3px 10px;font-size:0.9em">Test</button></div>' +
-              '<div style="margin-top:4px">Run on <select data-s="neuralDevice" style="min-width:12em">' +
-                [['auto', 'Automatic'], ['webgpu', 'Graphics processor'], ['wasm', 'CPU']].map(function(o) { return '<option value="' + o[0] + '"' + ((S.neuralDevice || 'auto') == o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
-              '</select> <span class="jp-note">If the voice ever sounds garbled, muffled or underwater, choose CPU.</span></div>' +
-            '</div>' +
-            '<label><input type="radio" name="jp-engine" value="system"' + (S.voiceEngine != 'neural' ? ' checked' : '') + '> <b>System voice</b> <span class="jp-note">— the voices built into this computer</span></label>' +
-            '<div style="margin:4px 0 0 24px"><select data-s="hostVoice">' + vopts + '</select> <button class="jp-btn jp-secondary jp-voice-test" style="padding:3px 10px;font-size:0.9em">Test</button>' +
-              (JPAudio.hasEnhancedVoice() ? '' : '<div class="jp-note" style="margin-top:4px">macOS tip: better free system voices can be downloaded in <b>System Settings → Accessibility → Spoken Content → System Voice → Manage Voices…</b> (Tom, Evan, Nathan "Enhanced", or Alex).</div>') +
+              '<button class="jp-btn jp-small jp-neural-download" style="display:none">Download</button> ' +
+              '<select data-s="neuralVoice" aria-label="Natural voice">' + neuralOpts + '</select> ' +
+              '<button class="jp-btn jp-secondary jp-small jp-neural-test">Hear it</button></div>' +
+            '<label><input type="radio" name="jp-engine" value="system"' + (S.voiceEngine != 'neural' ? ' checked' : '') + '> <b>Built in</b> <span class="jp-note">The voices this computer came with.</span></label>' +
+            '<div class="jp-choice-more"><select data-s="hostVoice" aria-label="Built-in voice">' + vopts + '</select> <button class="jp-btn jp-secondary jp-small jp-voice-test">Hear it</button>' +
+              (JPAudio.hasEnhancedVoice() || !/Mac/.test(navigator.platform || '') ? '' : '<div class="jp-note">Better free ones are in System Settings, Accessibility, Spoken Content, System Voice, Manage Voices.</div>') +
             '</div></div>';
-    }
-
-    // The Host voice row, with the studio voice's status and download, into view.
-    function scrollToVoice(panel) {
-        let more = panel.querySelector('.jp-more-settings'); if (more) more.open = true;
-        let sec = panel.querySelector('.jp-voice:not(.jp-ear)');
-        if (!sec) return;
-        let row = sec.closest('tr') || sec;
-        try { row.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { row.scrollIntoView(); }
     }
     function fmtMB(bytes) { return (bytes / 1048576).toFixed(0) + ' MB'; }
 
@@ -1342,20 +1371,12 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     let earCaps = null;
     function earAvailableHere() { return typeof JPEar !== 'undefined' && JPEar.available(); }
     function earSection() {
-        let sizes = { base: 'Base — quick and good (about 210 MB)', small: 'Small — better with names (about 590 MB)' };
-        let sopts = Object.keys(sizes).map(function(k) { return '<option value="' + k + '"' + ((S.earSize || 'base') == k ? ' selected' : '') + '>' + esc(sizes[k]) + '</option>'; }).join('');
-        return '<div class="jp-voice jp-ear">' +
-            '<label><input type="radio" name="jp-ear" value="studio"' + (S.earEngine != 'chrome' ? ' checked' : '') + (earAvailableHere() ? '' : ' disabled') + '> <b>Studio ear</b> <span class="jp-note">— speech recognition that runs on this computer, the same every time (free; one-time download)</span></label>' +
-            '<div class="jp-ear-studio" style="margin:4px 0 8px 24px">' +
-              '<div class="jp-ear-status jp-note">…</div>' +
+        return '<div class="jp-voice jp-ear jp-choice"><label><input type="radio" name="jp-ear" value="studio"' + (S.earEngine != 'chrome' ? ' checked' : '') + (earAvailableHere() ? '' : ' disabled') + '> <b>This computer</b> <span class="jp-note">Private and steady. Free, one download.</span></label>' +
+            '<div class="jp-choice-more jp-ear-studio">' +
+              '<div class="jp-ear-status jp-note" role="status">…</div>' +
               '<div class="jp-neural-bar jp-ear-bar" style="display:none"><div class="jp-neural-fill jp-ear-fill"></div></div>' +
-              '<div style="margin-top:4px"><select data-s="earSize" style="min-width:14em">' + sopts + '</select> ' +
-              '<button class="jp-btn jp-ear-download" style="padding:3px 10px;font-size:0.9em;display:none">Download the studio ear</button> ' +
-              '<button class="jp-btn jp-secondary jp-ear-log" style="padding:3px 10px;font-size:0.9em">Mic log</button></div>' +
-              '<pre class="jp-mic-log jp-note" style="display:none;white-space:pre-wrap;max-height:14em;overflow:auto;margin:6px 0 0;font-size:0.8em"></pre>' +
-            '</div>' +
-            '<label><input type="radio" name="jp-ear" value="chrome"' + (S.earEngine == 'chrome' ? ' checked' : '') + '> <b>Chrome\'s built-in</b> <span class="jp-note">— Google\'s speech service (audio leaves the computer while the game listens)</span></label>' +
-            '</div>';
+              '<button class="jp-btn jp-small jp-ear-download" style="display:none">Download</button></div>' +
+            '<label><input type="radio" name="jp-ear" value="chrome"' + (S.earEngine == 'chrome' ? ' checked' : '') + '> <b>Chrome</b> <span class="jp-note">Google\'s service: your answers go to Google while the game listens.</span></label></div>';
     }
     function earStatusText() {
         if (!earAvailableHere()) return 'Not available in this browser.';
@@ -1363,18 +1384,18 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (st.loading) {
             let p = st.progress, c = earCaps, sz = S.earSize || 'base';
             let fromDisk = c && c.cached && c.cached[sz] && (c.cached[sz].webgpu || c.cached[sz].wasm);
-            if (p && p.status == 'checking') return 'Checking that the graphics processor\'s voice sounds right (once per computer)…';
+            if (p && p.status == 'checking') return 'Checking how it sounds on this computer (once)…';
             if (p && p.total) return (fromDisk ? 'Loading… ' : 'Downloading… ') + fmtMB(p.loaded) + ' of ' + fmtMB(p.total);
-            return 'Preparing the studio ear…';
+            return 'Getting ready…';
         }
-        if (st.loaded) return 'Ready — ' + (st.size || 'base') + ' model on ' + (st.device == 'webgpu' ? 'the graphics processor (WebGPU)' : 'the CPU (WebAssembly)') + (st.micError ? ' · microphone: ' + st.micError : '') + '.';
+        if (st.loaded) return 'Ready.' + (st.micError ? ' Microphone: ' + st.micError + '.' : '');
         if (st.error) return 'Problem: ' + st.error;
         let c = earCaps;
         if (!c) return 'Not set up yet.';
         let sz = S.earSize || 'base';
         let has = c.cached && c.cached[sz] && (c.cached[sz].webgpu || c.cached[sz].wasm);
         if (has) return 'Downloaded. It loads when a game starts.';
-        return (c.webgpu ? 'This computer can run it well (WebGPU). ' : 'It would run on the CPU here (a bit slower to answer). ') + 'One-time download of about ' + (c.webgpu ? c.sizesMB[sz].webgpu : c.sizesMB[sz].wasm) + ' MB.';
+        return c.webgpu ? 'This computer runs it well.' : 'It works here, and answers a little slower than on a computer with a graphics card.';
     }
     function earPreferredDevice() {
         if (S.earDevice == 'webgpu' || S.earDevice == 'wasm') return S.earDevice;
@@ -1394,7 +1415,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 let has = c && c.cached && c.cached[sz] && (c.cached[sz].webgpu || c.cached[sz].wasm);
                 let wrongSize = st.loaded && st.size != sz;
                 dl.style.display = (c && (!st.loaded || wrongSize) && !st.loading) ? 'inline-block' : 'none';
-                dl.textContent = has ? 'Load the studio ear' : 'Download the studio ear (' + (c ? (c.webgpu ? c.sizesMB[sz].webgpu : c.sizesMB[sz].wasm) : '?') + ' MB)';
+                dl.textContent = has ? 'Load it' : 'Download (' + (c ? (c.webgpu ? c.sizesMB[sz].webgpu : c.sizesMB[sz].wasm) : '?') + ' MB)';
             }
         });
     }
@@ -1446,20 +1467,18 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (st.loading) {
             let p = st.progress;
             let c = neuralCaps, fromDisk = c && c.cached && (c.cached.fp32 || c.cached.q8 || c.cached.fp16);
-            if (p && p.status == 'checking') return 'Checking that the graphics processor\'s voice sounds right (once per computer)…';
+            if (p && p.status == 'checking') return 'Checking how it sounds on this computer (once)…';
             if (p && p.total) return (fromDisk ? 'Loading… ' : 'Downloading… ') + fmtMB(p.loaded) + ' of ' + fmtMB(p.total) + (p.file ? ' (' + p.file.replace(/^.*\//, '') + ')' : '');
-            return 'Preparing the studio voice…';
+            return 'Getting ready…';
         }
-        if (st.loaded) return 'Ready — running on ' + (st.device == 'webgpu' ? 'the graphics processor (WebGPU' + (gpuName(neuralCaps) ? ', ' + gpuName(neuralCaps) : '') + ')' : 'the CPU (WebAssembly)') + '.' + (st.note ? ' ' + st.note : '');
+        if (st.loaded) return 'Ready.' + (st.note ? ' ' + st.note : '');
         if (st.error) return 'Problem: ' + st.error;
         let c = neuralCaps;
-        if (!c) return 'Not set up yet. Click "Check my computer" to see if it can run the studio voice.';
-        let has = c.cached && (c.cached.fp32 || c.cached.q8 || c.cached.fp16);
-        let hw = (c.webgpu ? 'graphics processor available (WebGPU)' : 'no WebGPU — would use the CPU') + (c.cores ? ', ' + c.cores + ' cores' : '') + (c.deviceMemory ? ', ' + c.deviceMemory + '+ GB memory' : '');
-        if (has) return 'Downloaded (' + hw + '). It loads when a game starts.';
-        if (c.webgpu) return 'Recommended: this computer can run it well (' + hw + '). One-time download of about ' + c.sizesMB.fp32 + ' MB.';
-        if ((c.cores || 4) >= 4 && (c.deviceMemory == null || c.deviceMemory >= 4)) return 'Should work (' + hw + '). Clues are prepared ahead of time so play stays smooth. One-time download of about ' + voiceMb(c) + ' MB.';
-        return 'Not recommended on this computer (' + hw + '); the system voice will sound fine.';
+        if (!c) return 'Not set up yet.';
+        if (c.cached && (c.cached.fp32 || c.cached.q8 || c.cached.fp16)) return 'Downloaded. It loads when a game starts.';
+        if (c.webgpu) return 'This computer runs it well.';
+        if ((c.cores || 4) >= 4 && (c.deviceMemory == null || c.deviceMemory >= 4)) return 'It should work here.';
+        return 'This computer is likely too slow for it. The built-in voice will sound better.';
     }
 
     function refreshNeuralUI(panel) {
@@ -1479,7 +1498,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 let c = neuralCaps;
                 let has = c && c.cached && (c.cached.fp32 || c.cached.q8 || c.cached.fp16);
                 dl.style.display = (c && !st.loaded && !st.loading) ? 'inline-block' : 'none';
-                dl.textContent = has ? 'Load the studio voice' : 'Download the studio voice (' + (c ? voiceMb(c) : '?') + ' MB)';
+                dl.textContent = has ? 'Load it' : 'Download (' + (c ? voiceMb(c) : '?') + ' MB)';
             }
             let test = sec.querySelector('.jp-neural-test');
             if (test) test.disabled = !st.loaded;
@@ -1496,24 +1515,19 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     function neuralCheckSummary() {
         let c = neuralCaps;
         if (!c) return 'Checked: the speech engine did not answer' + (JPNeural.state.error ? ' (' + JPNeural.state.error + ')' : '') + '.';
-        let parts = [ ];
-        parts.push(c.webgpu ? 'graphics processor: yes (WebGPU)' : 'graphics processor: no (would use the CPU)');
-        if (c.cores) parts.push(c.cores + ' CPU cores');
-        if (c.deviceMemory) parts.push(c.deviceMemory + (c.deviceMemory >= 8 ? '+' : '') + ' GB memory');
-        let cached = c.cached || { };
-        if (cached.fp32 && cached.q8) parts.push('both voice builds downloaded');
-        else if (cached.fp32) parts.push('full-size voice downloaded (' + c.sizesMB.fp32 + ' MB)');
-        else if (cached.q8) parts.push('small voice downloaded (' + c.sizesMB.q8 + ' MB)');
-        else parts.push('voice not downloaded yet');
-        let st = JPNeural.state;
-        if (st.loaded) parts.push('loaded and ready on ' + (st.device == 'webgpu' ? 'WebGPU' : 'the CPU'));
-        return 'Checked just now: ' + parts.join(' · ') + '.';
+        let parts = [ c.webgpu ? 'It has a graphics card the voice can use' + (gpuName(c) ? ' (' + gpuName(c) + ')' : '') : 'No graphics card the voice can use, so it runs on the processor' ];
+        let hw = [ c.cores ? c.cores + ' cores' : '', c.deviceMemory ? c.deviceMemory + (c.deviceMemory >= 8 ? ' GB or more' : ' GB') + ' of memory' : '' ].filter(Boolean).join(' and ');
+        if (hw) parts.push('It has ' + hw);
+        let cached = c.cached || { }, st = JPNeural.state;
+        parts.push(cached.fp32 && cached.q8 ? 'Both sizes of the voice are downloaded' : cached.fp32 ? 'The full-size voice is downloaded (' + c.sizesMB.fp32 + ' MB)' : cached.q8 ? 'The small voice is downloaded (' + c.sizesMB.q8 + ' MB)' : 'The voice isn\'t downloaded yet');
+        if (st.loaded) parts.push('It is running on the ' + (st.device == 'webgpu' ? 'graphics card' : 'processor'));
+        return parts.join('. ') + '.';
     }
 
     async function neuralCheck(panel) {
         let btn = panel.querySelector('.jp-neural-check'), line = panel.querySelector('.jp-neural-checked');
         if (btn) { btn.disabled = true; btn.textContent = 'Checking…'; }
-        if (line) { line.style.display = 'none'; line.textContent = ''; }
+        if (line) { line.hidden = true; line.textContent = ''; }
         let t0 = Date.now();
         try {
             neuralCaps = await JPNeural.caps();
@@ -1524,9 +1538,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         }
         // Long enough to be seen as a check even when the answer is instant.
         await new Promise(function(r) { setTimeout(r, Math.max(0, 500 - (Date.now() - t0))); });
-        if (btn) { btn.disabled = false; btn.textContent = 'Check my computer'; }
+        if (btn) { btn.disabled = false; btn.textContent = 'Check this computer'; }
         refreshNeuralUI(panel);
-        if (line) { line.textContent = neuralCheckSummary(); line.style.display = 'block'; }
+        if (line) { line.textContent = neuralCheckSummary(); line.hidden = false; }
     }
 
     function preferredDevice() {
@@ -1660,16 +1674,16 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             let opt = function(v, label, cur) { return '<option value="' + esc(v) + '"' + (cur == v ? ' selected' : '') + '>' + esc(label) + '</option>'; };
             if (ms) {
                 let cur = S.micDevice || 'auto';
-                let html = opt('auto', 'Automatic', cur) + opt('default', 'System default microphone', cur);
+                let html = opt('auto', 'Automatic', cur) + opt('default', 'The computer\'s choice', cur);
                 for (let d of dv.inputs) if (!d.isDefault && d.label) html += opt(d.id, d.label, cur);
-                if (!dv.labeled) html += '<option value="" disabled>(allow the microphone — Test microphone — to list them)</option>';
+                if (!dv.labeled) html += '<option value="" disabled>(press Test it and allow the microphone to list them)</option>';
                 if (cur != 'auto' && cur != 'default' && !dv.inputs.some(function(d) { return d.id == cur; })) html += opt(cur, '(chosen microphone, not connected)', cur);
                 ms.innerHTML = html;
                 describeMicChoice(panel);
             }
             if (os) {
                 let cur = S.outDevice || 'default';
-                let html = opt('default', 'System default', cur);
+                let html = opt('default', 'The computer\'s choice', cur);
                 if (JPAudio.outputRoutable()) for (let d of dv.outputs) if (!d.isDefault && d.label) html += opt(d.id, d.label, cur);
                 if (cur != 'default' && !dv.outputs.some(function(d) { return d.id == cur; })) html += opt(cur, '(chosen output, not connected)', cur);
                 os.innerHTML = html;
@@ -1682,18 +1696,65 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (!note || !JPAudio.micChoice) return;
         JPAudio.micChoice(S.micDevice || 'auto').then(function(c) {
             if (!panel.isConnected || !c) return;
-            let base = 'Automatic uses the system default, or the built-in microphone when a Bluetooth headset is the default — so your headphones don\'t drop to call quality every time the game listens. (Chrome\'s built-in recognizer always uses the system default microphone.)';
-            note.textContent = (c.label ? 'The studio ear will open ' + c.label + ' (' + c.why + ')' + (c.outLabel ? '; sound plays through ' + c.outLabel : '') + '. ' : '') + base;
+            note.textContent = (c.label ? 'Now: ' + c.label + '. ' : '') + MIC_AUTO;
+        });
+    }
+
+    // One place that takes a changed setting, whichever control it came from.
+    function changeSetting(key, value, panel) {
+        S[key] = value;
+        if (key == 'sfx') JPAudio.setEnabled(S.sfx);
+        if (key == 'fjMusic' && S.fjMusic == 'off') JPAudio.stopLoop();
+        if (key == 'hostVoice' || key == 'neuralVoice') setupVoices();
+        if (key == 'neuralDevice' && neuralAvailableHere() && JPNeural.state.loaded) neuralReload(panel);
+        if (key == 'earSize') refreshEarUI(panel);
+        if (key == 'micMode') { S.answerMode = S.micMode == 'off' ? 'typed' : 'speech'; applyMicHold(); }
+        saveSettings();
+    }
+    function testNeuralVoice() {
+        if (!JPNeural.ready) return;
+        JPAudio.speak(JPReader.forNeural('Here\'s the clue. This planet, the largest in our solar system, has a storm that has raged for centuries.', 'clue'),
+                      { engine: 'neural', neuralVoice: S.neuralVoice, rate: S.rate });
+    }
+    // What this computer can do and what's downloaded: for the offer on the first screen, and the
+    // status lines in Settings. Listens for as long as the panel is up.
+    function watchEngines(panel) {
+        if (earAvailableHere()) {
+            if (!earCaps) earCheck(panel); else refreshEarUI(panel);
+            let offE = JPEar.onStatus(function() { if (panel.isConnected) refreshEarUI(panel); else offE(); });
+        }
+        if (neuralAvailableHere()) {
+            refreshNeuralUI(panel);
+            if (!neuralCaps && S.voiceEngine == 'neural') neuralCheck(panel);
+            let off = JPNeural.onStatus(function() { if (panel.isConnected) refreshNeuralUI(panel); else off(); });
+        }
+    }
+    function bindTabs(panel) {
+        let tabs = [ ...panel.querySelectorAll('.jp-tabs [role=tab]') ];
+        let show = function(b, focus) {
+            settingsTab = b.dataset.tab;
+            tabs.forEach(function(t) { let on = t === b; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; panel.querySelector('#jp-tabp-' + t.dataset.tab).hidden = !on; });
+            let pages = panel.querySelector('.jp-tab-pages'); if (pages) pages.scrollTop = 0;
+            if (focus) b.focus();
+        };
+        tabs.forEach(function(b, i) {
+            b.onclick = function() { show(b); };
+            b.addEventListener('keydown', function(e) {
+                let to = e.key == 'ArrowRight' || e.key == 'ArrowDown' ? i + 1 : e.key == 'ArrowLeft' || e.key == 'ArrowUp' ? i - 1 : e.key == 'Home' ? 0 : e.key == 'End' ? tabs.length - 1 : null;
+                if (to == null) return;
+                e.preventDefault(); e.stopPropagation(); show(tabs[(to + tabs.length) % tabs.length], true);
+            });
         });
     }
 
     function bindSettingsForm(panel) {
+        bindTabs(panel);
         // Voice engine radios + studio voice controls
         panel.querySelectorAll('input[name="jp-engine"]').forEach(function(r) {
             r.addEventListener('change', function() {
                 if (!r.checked) return;
                 S.voiceEngine = r.value; saveSettings();
-                if (r.value == 'neural' && !JPNeural.ready) { neuralCheck(panel); scrollToVoice(panel); }
+                if (r.value == 'neural' && !JPNeural.ready) neuralCheck(panel);
             });
         });
         panel.querySelectorAll('input[name="jp-ear"]').forEach(function(r) {
@@ -1706,11 +1767,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let edl = panel.querySelector('.jp-ear-download');
         if (edl) edl.onclick = function() { earDownload(panel); };
         let elog = panel.querySelector('.jp-ear-log');
-        if (elog) elog.onclick = function() { let pre = panel.querySelector('.jp-mic-log'); pre.textContent = micLogText(); pre.style.display = pre.style.display == 'none' ? 'block' : 'none'; };
-        if (earAvailableHere()) {
-            if (!earCaps) earCheck(panel); else refreshEarUI(panel);
-            let offE = JPEar.onStatus(function() { if (panel.isConnected) refreshEarUI(panel); else offE(); });
-        }
+        if (elog) elog.onclick = function() { let pre = panel.querySelector('.jp-mic-log'); pre.textContent = micLogText(); pre.hidden = !pre.hidden; elog.textContent = pre.hidden ? 'Show it' : 'Hide it'; };
         fillDeviceSelects(panel);
         let onDev = function() { if (panel.isConnected) fillDeviceSelects(panel); else if (navigator.mediaDevices) navigator.mediaDevices.removeEventListener('devicechange', onDev); };
         if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', onDev);
@@ -1723,16 +1780,16 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let dl = panel.querySelector('.jp-neural-download');
         if (dl) dl.onclick = function() { neuralDownload(panel); };
         let nt = panel.querySelector('.jp-neural-test');
-        if (nt) nt.onclick = function() {
-            if (!JPNeural.ready) return;
-            JPAudio.speak(JPReader.forNeural('Here\'s the clue. This planet, the largest in our solar system, has a storm that has raged for centuries.', 'clue'),
-                          { engine: 'neural', neuralVoice: S.neuralVoice, rate: S.rate });
+        if (nt) nt.onclick = testNeuralVoice;
+        watchEngines(panel);
+        let rs = panel.querySelector('.jp-reset');
+        if (rs) rs.onclick = function() {
+            if (!rs.dataset.sure) { rs.dataset.sure = '1'; rs.textContent = 'Press again to reset'; setTimeout(function() { if (rs.isConnected) { delete rs.dataset.sure; rs.textContent = 'Reset all settings'; } }, 4000); return; }
+            resetSettings();
+            let form = panel.querySelector('.jp-form');
+            form.outerHTML = settingsForm(); bindSettingsForm(panel);
+            let b = panel.querySelector('.jp-reset'); if (b) { b.textContent = 'Done'; b.disabled = true; }
         };
-        if (neuralAvailableHere()) {
-            refreshNeuralUI(panel);
-            if (!neuralCaps && S.voiceEngine == 'neural') neuralCheck(panel);
-            let off = JPNeural.onStatus(function() { if (panel.isConnected) refreshNeuralUI(panel); else off(); });
-        }
 
         bindPlayers(panel);
         let speed = panel.querySelector('select[data-s="difficulty"]'), own = panel.querySelector('.jp-custom-speed');
@@ -1741,17 +1798,13 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             let key = inp.dataset.s;
             if (inp.closest('.jp-players-wrap')) return;
             inp.addEventListener('change', function() {
-                if (inp.type == 'checkbox') S[key] = inp.checked;
-                else if (inp.type == 'number' || inp.type == 'range') S[key] = +inp.value;
-                else S[key] = inp.value;
-
-                if (key == 'sfx') JPAudio.setEnabled(S.sfx);
-                if (key == 'fjMusic' && S.fjMusic == 'off') JPAudio.stopLoop();
-                if (key == 'hostVoice' || key == 'neuralVoice') setupVoices();
-                if (key == 'neuralDevice' && neuralAvailableHere() && JPNeural.state.loaded) neuralReload(panel);
-                if (key == 'earSize') refreshEarUI(panel);
-                if (key == 'micMode') { S.answerMode = S.micMode == 'off' ? 'typed' : 'speech'; applyMicHold(); }
-                saveSettings();
+                let v = inp.type == 'checkbox' ? inp.checked : inp.value;
+                if (inp.type == 'number') {
+                    v = parseFloat(v); if (!isFinite(v)) v = +S[key] / (+inp.dataset.scale || 1);
+                    v = clamp(v, +inp.min, +inp.max); inp.value = v;
+                    if (inp.dataset.scale) v = Math.round(v * inp.dataset.scale);
+                }
+                changeSetting(key, v, panel);
             });
         });
         let rateEl = panel.querySelector('.jp-rate');
@@ -1791,20 +1844,22 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     function showSetup() {
         if (G) { G.round = ''; G.ghost = online() ? null : ghostForGame(); for (let n of ghostNames()) G.scores[n] = 0; if (G.ghost) setupVoices(); }
         applyMicHold();                                   // no game running: the mic is let go
-        setHeader('Play Live', document.title.replace(/^J! Archive - /, ''), '');
+        atHome(true);
+        setHeader('', gameTitle(), '');
         clearTimer();
         showAnswerStrip(false);
+        let played = loadScores().length > 0;
         let panel = showPanel(
-            '<div class="jp-setup-grid"><div class="jp-setup-main">' + challengeBanner() + '<div class="jp-intro">' + setupIntro() + '</div>' + quickChoices() + '</div>' +
-            '<div class="jp-setup-side"><div class="jp-kit" hidden></div><div class="jp-online-slot"></div></div></div>' +
-            '<details class="jp-more-settings"><summary>All settings</summary>' + settingsForm() +
-            '<p class="jp-note"><span class="jp-key">Enter</span> submits a typed response or wager · <span class="jp-key">y</span>/<span class="jp-key">n</span> overrules a judgment (or say “I was wrong” to take back a response ruled right) · <span class="jp-key">Esc</span> pauses · <span class="jp-key">F</span> full screen on and off</p></details>' +
-            '<div class="jp-setup-actions"><button class="jp-btn jp-start">Start the game</button> <button class="jp-btn jp-secondary jp-all-settings">All settings</button> <button class="jp-btn jp-secondary jp-scores">High scores</button> <button class="jp-btn jp-secondary jp-cancel">Back to the page</button></div>'
+            '<div class="jp-setup-grid"><div class="jp-setup-main">' + challengeBanner() + '<div class="jp-intro">' + setupIntro() + '</div>' +
+            (played ? '<details class="jp-how-again"><summary>How to play</summary><div class="jp-how-slot">' + howToPlay() + '</div></details>' : '<div class="jp-how-slot">' + howToPlay() + '</div>') +
+            quickChoices() +
+            '<div class="jp-setup-actions"><button class="jp-btn jp-start">Start the game</button> <button class="jp-btn jp-secondary jp-all-settings">Settings</button> <button class="jp-btn jp-secondary jp-scores">High scores</button> <button class="jp-btn jp-secondary jp-cancel" data-esc>Back to the page</button></div>' +
+            '<p class="jp-note jp-mic-first" hidden></p></div>' +
+            '<div class="jp-setup-side"><div class="jp-kit" hidden></div><div class="jp-online-slot"></div></div></div>'
         );
         panel.classList.add('jp-setup-panel');
-        bindSettingsForm(panel);
         bindQuick(panel);
-        refreshKit(panel);
+        watchEngines(panel);
         let slot = panel.querySelector('.jp-online-slot');
         if (slot && onlineAvailable()) JPOnline.init().then(function() {
             if (!slot.isConnected) return;
@@ -1819,16 +1874,12 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (typeof JPPlayed != 'undefined') JPPlayed.get(gameId(), function(rec) {
             if (!rec || !panel.isConnected || panel.querySelector('.jp-played-before')) return;
             let d = rec.d ? new Date(rec.d) : null, p = h('p', 'jp-note jp-played-before');
-            p.innerHTML = '\u2713 ' + (d && !isNaN(d) ? 'You played this game on ' + esc(d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })) + (typeof rec.s == 'number' ? ' — ' + money(rec.s) + (rec.w ? ', and won' : '') : '') + (rec.n > 1 ? ' (' + rec.n + ' times in all)' : '') : 'You\'ve played this game before (so says your account)') + '. ' +
+            p.innerHTML = '\u2713 ' + (d && !isNaN(d) ? 'You played this game on ' + esc(d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })) + (typeof rec.s == 'number' ? ', for ' + money(rec.s) + (rec.w ? ', and won' : '') : '') + (rec.n > 1 ? ' (' + rec.n + ' times in all)' : '') : 'You\'ve played this game before (so says your account)') + '. ' +
                           (nextGameLink() ? 'The <a href="' + esc(nextGameLink().href.replace(/#.*$/, '')) + '#jplive-next" class="jp-link">next game</a> is a click away.' : '');
             panel.querySelector('.jp-intro').insertAdjacentElement('afterend', p);
         });
         panel.querySelector('.jp-start').onclick = function() { startGame(); };
-        panel.querySelector('.jp-all-settings').onclick = function() {
-            let more = panel.querySelector('.jp-more-settings');
-            more.open = !more.open;
-            if (more.open) more.scrollIntoView({ block: 'start', behavior: 'smooth' }); else panel.scrollTop = 0;
-        };
+        panel.querySelector('.jp-all-settings').onclick = function() { showPauseMenu(true); };
         panel.querySelector('.jp-scores').onclick = function() { showScores(showSetup); };
         panel.querySelector('.jp-cancel').onclick = function() { quitLive(); };
         prefetchOpening();
@@ -1842,6 +1893,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     // again on Resume. Opening Settings pauses the same way.
     let pauseEl = null;
     function showPauseMenu(withSettings) {
+        if (isHome() && !withSettings && !pauseEl) { let b = U.stage.querySelector('[data-esc]'); if (b) b.click(); return; }
         if (pauseEl) {
             if (withSettings && !pauseEl.querySelector('.jp-form')) { swapPauseContents('settings'); return; }
             closePauseMenu();
@@ -1855,20 +1907,22 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     // mode: 'pause' | 'settings' | 'results' | 'rewind'
     function swapPauseContents(mode) {
         if (mode === true) mode = 'settings';
-        let inner = h('div', 'jp-panel jp-wide' + (mode == 'pause' ? ' jp-pause-plain' : ''));
-        let title = mode == 'settings' ? 'Settings' : mode == 'results' ? 'Edit results' : mode == 'rewind' ? 'Rewind' : 'Paused';
-        let body = mode == 'settings' ? settingsForm() + '<p class="jp-note">' + (online() ? 'The game goes on meanwhile. Changes apply from the next clue.' : 'The game is paused. Changes apply from the next clue.') + '</p>'
+        let home = isHome();
+        let inner = h('div', 'jp-panel jp-wide' + (mode == 'pause' ? ' jp-pause-plain' : mode == 'settings' ? ' jp-settings-win' : ''));
+        let title = mode == 'settings' ? 'Settings' : mode == 'results' ? 'Edit results' : mode == 'rewind' ? 'Rewind' : online() ? 'Menu' : 'Paused';
+        let body = mode == 'settings' ? settingsForm()
                  : mode == 'results' ? resultsForm()
                  : mode == 'rewind' ? rewindForm()
-                 : online() ? '<p class="jp-note">An online game can\'t be paused — it goes on while this is open.</p>'
-                 : '<p class="jp-note">The game is frozen where it is.</p>';
-        inner.innerHTML = '<h1>' + (online() && mode == 'pause' ? 'Menu' : title) + '</h1>' + body +
-            '<div class="jp-menu-row"><button class="jp-btn jp-resume">' + (online() ? 'Back to the game' : 'Resume') + '</button>' +
-            (mode == 'settings' ? '' : '<button class="jp-btn jp-secondary jp-show-settings">Settings</button>') +
-            (mode == 'results' || online() ? '' : '<button class="jp-btn jp-secondary jp-show-results">Edit results</button>') +
-            (mode == 'rewind' || online() ? '' : '<button class="jp-btn jp-secondary jp-show-rewind">Rewind</button>') +
-            (online() ? '' : '<button class="jp-btn jp-secondary jp-restart">Restart game</button>') +
-            '<button class="jp-btn jp-secondary jp-quit">' + (online() ? 'Leave the game' : 'Quit to page') + '</button></div>';
+                 : (online() ? '<p class="jp-note">An online game can\'t be paused. It goes on while this is open.</p>' : '') + KEYS_HELP;
+        let btn = function(cls, text, main) { return '<button class="jp-btn' + (main ? '' : ' jp-secondary') + ' ' + cls + '">' + text + '</button>'; };
+        let foot = home ? btn('jp-resume', 'Done', true)
+                 : mode == 'settings' ? btn('jp-resume', 'Back to the game', true)
+                 : btn('jp-resume', online() ? 'Back to the game' : 'Resume', true) + btn('jp-show-settings', 'Settings') +
+                   (mode == 'results' || online() ? '' : btn('jp-show-results', 'Edit results')) +
+                   (mode == 'rewind' || online() ? '' : btn('jp-show-rewind', 'Rewind')) +
+                   (online() ? '' : btn('jp-restart', 'Restart game')) + btn('jp-quit', online() ? 'Leave the game' : 'Quit to page');
+        inner.innerHTML = '<h1>' + title + '</h1>' + body + '<div class="jp-menu-row">' + foot +
+            (mode == 'settings' ? '<span class="jp-note">' + (home ? 'Changes are saved as you make them.' : online() ? 'The game goes on meanwhile. Changes start with the next clue.' : 'Changes start with the next clue.') + '</span>' : '') + '</div>';
         pauseEl.innerHTML = '';
         pauseEl.appendChild(inner);
         pauseEl.scrollTop = 0;
@@ -1884,9 +1938,10 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (sw) sw.onclick = function() { swapPauseContents('rewind'); };
         let rs = inner.querySelector('.jp-restart');
         if (rs) rs.onclick = function() { closePauseMenu(); runToken++; JPAudio.stopSpeaking(); JPAudio.stopLoop(); showSetup(); };
-        inner.querySelector('.jp-quit').onclick = function() { closePauseMenu(); quitLive(); };
+        let qt = inner.querySelector('.jp-quit');
+        if (qt) qt.onclick = function() { closePauseMenu(); quitLive(); };
         // Focus Resume for the keyboard, without scrolling a tall panel (Settings) down to it.
-        setTimeout(function() { let b = inner.querySelector('.jp-resume'); if (b) b.focus({ preventScroll: true }); if (pauseEl) pauseEl.scrollTop = 0; }, 0);
+        setTimeout(function() { let b = inner.querySelector(mode == 'settings' ? '.jp-tabs [aria-selected=true]' : '.jp-resume'); if (b) b.focus({ preventScroll: true }); if (pauseEl) pauseEl.scrollTop = 0; }, 0);
     }
 
     // Your responses so far, each with a three-way choice. Changing one
@@ -1930,7 +1985,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 '<td><div class="jp-result-where">' + esc(where) + '</div><div class="jp-result-cat">' + esc(snap.category) + '</div></td>' +
                 '<td class="jp-rw-info"><div>' + esc(picker) + '</div><div class="jp-note">' + yours + '</div></td>' +
                 '<td class="jp-rw-scores jp-note">' + esc(total) + '</td>' +
-                '<td><button class="jp-btn jp-secondary jp-rw-go" style="padding:3px 10px;font-size:0.9em">Rewind to here</button></td></tr>';
+                '<td><button class="jp-btn jp-secondary jp-small jp-rw-go">Rewind to here</button></td></tr>';
         }).join('');
         return '<p class="jp-note">Go back to the moment before any clue. That clue and everything after it are played again; the board, the money and who has it are as they were then (the scores shown are from just before each clue), and your responses from that point on are cleared.</p>' +
             '<table class="jp-results jp-rewind"><tr><th>#</th><th>Clue</th><th>What happened</th><th>Scores before</th><th></th></tr>' + rows + '</table>';
@@ -1957,6 +2012,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     function closePauseMenu() {
         if (pauseEl) { pauseEl.remove(); pauseEl = null; }
         JPClock.resume();
+        if (isHome()) { let p = U.stage.querySelector('.jp-setup-panel'); if (p) { refreshSetup(p); let b = p.querySelector('.jp-all-settings'); if (b) b.focus({ preventScroll: true }); } }
         if (G.recorded && U && U.stage.querySelector('.jp-again')) showFinalStandings();   // the final screen follows edits
     }
 
@@ -1971,6 +2027,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         liveActive = true;
         runToken++;
         JPClock.resume();
+        atHome(true);
         G = { round: '', scores: { }, played: { }, control: null, results: [ ], cresults: [ ], trajectory: [ ], history: [ ], recorded: null, humans: humanNames(), hstats: { }, stats: { buzzWins: 0, buzzLost: 0, lockouts: 0, answered: 0, correct: 0, wrong: 0, clues: 0 } };
         for (let n of allPlayers()) G.scores[n] = 0;
         document.addEventListener('keydown', onKey, true);
@@ -2050,7 +2107,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     async function introduceContestants(tok) {
         let lines = introLines();
         if (!lines.length) return;
-        setHeader('Jeopardy!', 'Meet today\'s contestants', '');
+        setHeader('', 'Meet today\'s contestants', '');
         setHint('Click or press ' + anyKeyHtml() + ' to skip.');
         let r = await hostSaySkippable(INTRO_FIRST, tok);
         if (!alive(tok)) return;
@@ -2103,8 +2160,6 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         }
         return lines;
     }
-    function heShe(who) { return who == YOU ? 'you' : isHuman(who) ? who : (guessGender(who) == 'f' ? 'she' : 'he'); }
-    function himHer(who) { return who == YOU ? 'you' : isHuman(who) ? who : (guessGender(who) == 'f' ? 'her' : 'him'); }
     function ordinalPlace(i) { return [ 'first', 'second', 'third', 'fourth' ][i] || (i + 1) + 'th'; }
     function joinNatural(items) {
         if (items.length <= 1) return items.join('');
@@ -2196,6 +2251,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         for (let n of allPlayers()) G.scores[n] = 0;
         renderPodiums();
         G.round = 'J';
+        atHome(false);
         applyMicHold();                                   // "on for the whole game": open now, close at the end
         if (S.intro !== false && !online()) { await introduceContestants(tok); if (!alive(tok)) return; }
         await runGame(tok, 'J', false);
@@ -2614,7 +2670,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let o = handlers.override, rec = o && o.rec;
         if (online() || !rec || rec.outcome == 'none') return '';
         let who = rec.who || YOU, me = who == YOU, right = rec.outcome == 'right';
-        return ' <span class="jp-offers jp-solo-offer"><button class="jp-btn jp-secondary jp-call" data-call="override" data-right="' + (right ? '0' : '1') + '" style="padding:1px 9px;font-size:0.9em">' +
+        return ' <span class="jp-offers jp-solo-offer"><button class="jp-btn jp-secondary jp-small jp-call" data-call="override" data-right="' + (right ? '0' : '1') + '">' +
             (right ? (me ? 'Mark me wrong' : 'Mark ' + esc(who) + ' wrong') + ' <span class="jp-key">n</span>'
                    : (me ? 'I was right' : esc(who) + ' was right') + ' <span class="jp-key">y</span>') + '</button></span>';
     }
@@ -3441,7 +3497,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             if (!alive(tok)) return;
             setSub('<span class="jp-who">' + esc(who) + ' wrote:</span> ' + (resp ? esc(resp) : '<i>(nothing)</i>'));
             podiumLine(who, '<span class="jp-pending">' + (resp ? esc(resp) : '(nothing)') + '</span>');     // white until "Correct!" / "Sorry, no."
-            await say((who == YOU ? 'You wrote: ' : heShe(who).charAt(0).toUpperCase() + heShe(who).slice(1) + ' wrote: ') + (resp ? JPReader.responseToSpeech(resp) : 'nothing.'), tok);
+            await say((who == YOU ? 'You wrote: ' : 'The response: ') + (resp ? JPReader.responseToSpeech(resp) : 'nothing.'), tok);
             if (!alive(tok)) return;
             await pause(600, tok);
             if (!alive(tok)) return;
@@ -3464,7 +3520,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 };
             }
             else adjustScore(who, right ? wager : -wager);
-            let takes = (who == YOU ? 'That takes you ' : 'That takes ' + himHer(who) + ' ') + (right ? 'to ' : 'down to ') + money(G.scores[who]) + '.';
+            let takes = (who == YOU ? 'That takes you ' : 'That takes ' + who + ' ') + (right ? 'to ' : 'down to ') + money(G.scores[who]) + '.';
             await say((wager ? 'And the wager: ' + money(wager) + '. ' : 'No wager. ') + takes, tok);
             if (!alive(tok)) return;
             await pause(why ? 1600 : 900, tok);
@@ -3916,8 +3972,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     function callOffersHtml() {
         if (!online() || G.online.dead || G.recorded) return '';
         let o = voteCallable(), html = '';
-        for (let x of o) html += ' <button class="jp-btn jp-secondary jp-call" data-call="vote" data-vid="' + esc(voteId(x.rec)) + '" style="padding:1px 9px;font-size:0.9em">' + offerLabel(x, false) + '</button>';
-        if (!G.online.pausePending) html += ' <button class="jp-btn jp-secondary jp-call" data-call="pause" style="padding:1px 9px;font-size:0.9em">Ask for a pause <span class="jp-key">p</span></button>';
+        for (let x of o) html += ' <button class="jp-btn jp-secondary jp-small jp-call" data-call="vote" data-vid="' + esc(voteId(x.rec)) + '">' + offerLabel(x, false) + '</button>';
+        if (!G.online.pausePending) html += ' <button class="jp-btn jp-secondary jp-small jp-call" data-call="pause">Ask for a pause <span class="jp-key">p</span></button>';
         return html ? '<span class="jp-offers">' + html + '</span>' : '';
     }
     function bindCallOffers() {
@@ -4440,43 +4496,49 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     function accountBox() {
         if (!onlineAvailable()) return '';
         if (!JPOnline.signedIn) {
-            return '<div class="jp-online-box"><h2>Play online</h2><p>Real people on this same board: send a friend a link, or join a match.</p><p><button class="jp-btn jp-secondary jp-signup">Create a free account</button> <button class="jp-btn jp-secondary jp-signin">Sign in</button></p><div class="jp-hour-slot jp-brief"></div></div>';
+            return '<div class="jp-online-box"><h2>Play with people</h2><p>On this same board, each from your own computer.</p>' +
+                '<div class="jp-online-row"><button class="jp-btn jp-secondary jp-invite-new">Invite a friend</button> <button class="jp-btn jp-secondary jp-match-new">Find a match</button></div>' +
+                '<p class="jp-note">Free, with an account. <a href="#" class="jp-link jp-signin">Sign in</a></p><div class="jp-hour-slot jp-brief"></div></div>';
         }
         let p = JPOnline.profile || { name: '?' };
-        let rated = p.ranked_games ? ' · rating <b>' + p.elo + '</b> · average Coryat ' + money(Math.round(p.ranked_coryat_sum / p.ranked_games)) + ' over ' + p.ranked_games + ' ranked game' + (p.ranked_games == 1 ? '' : 's') : '';
-        let small = ' style="padding:2px 8px;font-size:0.8em"';
-        return '<div class="jp-online-box"><h2>Play online</h2>' +
-            '<div class="jp-online-row"><button class="jp-btn jp-lobby">Play with friends</button> <span class="jp-join-wrap"><input type="text" class="jp-join-code" placeholder="lobby code" aria-label="Lobby code" maxlength="6" style="width:7em;min-width:7em;text-transform:uppercase"> <button class="jp-btn jp-secondary jp-join">Join</button></span></div>' +
-            '<div class="jp-online-row"><button class="jp-btn jp-secondary jp-ranked">Ranked match</button> <button class="jp-btn jp-secondary jp-unrated">Unrated match</button> <button class="jp-btn jp-secondary jp-leaderboard">Leaderboard</button></div>' +
-            '<p class="jp-queue-now" hidden></p><div class="jp-saved" hidden></div><div class="jp-hour-slot"></div>' +
-            '<div class="jp-note">Friends play this page\'s game with your settings. Matches pick a game new to everyone: ' + ONLINE_MATCH_SETTINGS.buzzWindowSeconds + ' s to ring in, ' + ONLINE_MATCH_SETTINGS.answerSeconds + ' s to respond.</div>' +
-            '<div class="jp-note jp-acct-line">Signed in as <b>' + esc(p.name) + '</b>' + rated + ' <button class="jp-btn jp-secondary jp-signout"' + small + '>Sign out</button> <button class="jp-btn jp-secondary jp-delete-acct"' + small + ' title="Remove the account and everything kept with it">Delete account</button></div></div>';
+        let rated = p.ranked_games ? ', rating <b>' + p.elo + '</b> after ' + p.ranked_games + ' ranked game' + (p.ranked_games == 1 ? '' : 's') : '';
+        return '<div class="jp-online-box"><h2>Play with people</h2>' +
+            '<div class="jp-online-row"><button class="jp-btn jp-secondary jp-lobby">Invite a friend</button> <span class="jp-join-wrap"><input type="text" class="jp-join-code" placeholder="or a code" aria-label="Lobby code" maxlength="6"> <button class="jp-btn jp-secondary jp-join">Join</button></span></div>' +
+            '<div class="jp-q-label">Find a match</div><div class="jp-online-row"><button class="jp-btn jp-secondary jp-unrated" title="Nothing counts">Just for fun</button> <button class="jp-btn jp-secondary jp-ranked" title="Three players; your rating moves">Ranked</button></div>' +
+            '<p class="jp-queue-now" hidden></p><div class="jp-saved" hidden></div><div class="jp-hour-slot jp-brief"></div>' +
+            '<div class="jp-note jp-acct-line"><b>' + esc(p.name) + '</b>' + rated + '<br><a href="#" class="jp-link jp-leaderboard">Leaderboard</a> <a href="#" class="jp-link jp-signout">Sign out</a> <a href="#" class="jp-link jp-delete-acct" title="Remove the account and everything kept with it">Delete account</a></div></div>';
     }
     function bindAccountBox(panel, back) {
         let q = function(sel) { return panel.querySelector(sel); };
         let b;
+        panel.querySelectorAll('.jp-online-box a[href="#"]').forEach(function(a) { a.addEventListener('click', function(e) { e.preventDefault(); }); });
         if ((b = q('.jp-signin'))) b.onclick = function() { showOnlineSignIn(back, null, 'in'); };
-        if ((b = q('.jp-signup'))) b.onclick = function() { showOnlineSignIn(back, null, 'up'); };
+        // Someone new says what they want first; the account comes on the way there, not before.
+        if ((b = q('.jp-invite-new'))) b.onclick = function() { showOnlineSignIn(back, 'Then you get a link to send your friend.', 'up', openLobby); };
+        if ((b = q('.jp-match-new'))) b.onclick = function() { showOnlineSignIn(back, 'Then we look for other players.', 'up', function() { showQueue('unrated'); }); };
         if ((b = q('.jp-signout'))) b.onclick = async function() { await JPOnline.signOut(); back(); };
         if ((b = q('.jp-delete-acct'))) b.onclick = async function() { if (!confirm('Delete your account? Your name, results and ratings on the service are removed for good. (The games saved on this computer stay.)')) return; try { await JPOnline.deleteAccount(); } catch (e) { alert(e.message); } back(); };
         if ((b = q('.jp-ranked'))) b.onclick = function() { showQueue('ranked'); };
         if ((b = q('.jp-unrated'))) b.onclick = function() { showQueue('unrated'); };
-        if ((b = q('.jp-lobby'))) b.onclick = async function() { try { let st = await JPOnline.createRoom(+gameId(), roomSettingsFromS()); showLobby(st); } catch (e) { alert('Could not create the lobby: ' + e.message); } };
+        if ((b = q('.jp-lobby'))) b.onclick = openLobby;
         if ((b = q('.jp-join'))) b.onclick = async function() { let code = (q('.jp-join-code').value || '').trim().toUpperCase(); if (code.length < 4) { q('.jp-join-code').focus(); return; } try { let st = await JPOnline.joinRoom(code); showLobby(st); } catch (e) { alert(e.message); } };
         let jc = q('.jp-join-code');
         if (jc) jc.addEventListener('keydown', function(e) { if (e.key == 'Enter') { e.preventDefault(); q('.jp-join').click(); } e.stopPropagation(); });
         if ((b = q('.jp-leaderboard'))) b.onclick = function() { showLeaderboard(back); };
     }
-    // mode: 'in' | 'up'
-    function showOnlineSignIn(back, note, mode) {
+    async function openLobby() {
+        try { showLobby(await JPOnline.createRoom(+gameId(), roomSettingsFromS())); } catch (e) { alert('Could not create the lobby: ' + e.message); showSetup(); }
+    }
+    // mode: 'in' | 'up'. back: the Back button; then: where to go once signed in, if that's elsewhere.
+    function showOnlineSignIn(back, note, mode, then) {
         mode = mode || 'in';
-        let panel = showPanel('<h1>' + (mode == 'up' ? 'Create an account' : 'Sign in') + '</h1>' + (note ? '<p>' + esc(note) + '</p>' : '') +
+        let panel = showPanel('<h1>' + (mode == 'up' ? 'Create a free account' : 'Sign in') + '</h1>' + (note ? '<p>' + esc(note) + '</p>' : '') +
             '<div class="jp-form-col">' +
             (mode == 'up' ? '<label>Display name <input class="jp-acct-name" maxlength="20" placeholder="what the others see"></label>' : '') +
             '<label>Email <input class="jp-acct-email" type="email" autocomplete="email"></label>' +
             '<label>Password <input class="jp-acct-pw" type="password" autocomplete="' + (mode == 'up' ? 'new-password' : 'current-password') + '"></label>' +
             '<div class="jp-acct-err jp-minus"></div>' +
-            '<p><button class="jp-btn jp-acct-go">' + (mode == 'up' ? 'Create the account' : 'Sign in') + '</button> <button class="jp-btn jp-secondary jp-acct-swap">' + (mode == 'up' ? 'I have an account' : 'Create an account instead') + '</button> <button class="jp-btn jp-secondary jp-cancel">Back</button></p>' +
+            '<p><button class="jp-btn jp-acct-go">' + (mode == 'up' ? 'Create the account' : 'Sign in') + '</button> <button class="jp-btn jp-secondary jp-acct-swap">' + (mode == 'up' ? 'I have one: sign in' : 'I\'m new: create one') + '</button> <button class="jp-btn jp-secondary jp-cancel" data-esc>Back</button></p>' +
             '<p class="jp-note">' + (mode == 'up' ? 'Your name shows to other players and on the leaderboard. Your email is only for signing in; nothing is sent to it.' : '') + ' Your results (scores, Coryat, which games you\'ve played) are kept with the account so matchmaking never hands you a game you\'ve played.</p></div>');
         let q = function(sel) { return panel.querySelector(sel); };
         let go = async function() {
@@ -4487,12 +4549,12 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 if (mode == 'up') await JPOnline.signUp(email, pw, q('.jp-acct-name').value.trim());
                 else await JPOnline.signIn(email, pw);
                 await syncOnline();
-                back();
+                (then || back)();
             } catch (e) { err.textContent = e.message; q('.jp-acct-go').disabled = false; }
         };
         q('.jp-acct-go').onclick = go;
         panel.querySelectorAll('input').forEach(function(inp) { inp.addEventListener('keydown', function(e) { if (e.key == 'Enter') { e.preventDefault(); go(); } e.stopPropagation(); }); });
-        q('.jp-acct-swap').onclick = function() { showOnlineSignIn(back, note, mode == 'up' ? 'in' : 'up'); };
+        q('.jp-acct-swap').onclick = function() { showOnlineSignIn(back, note, mode == 'up' ? 'in' : 'up', then); };
         q('.jp-cancel').onclick = back;
         setTimeout(function() { let f = q(mode == 'up' ? '.jp-acct-name' : '.jp-acct-email'); if (f) f.focus(); }, 0);
         setHint('');
@@ -4594,8 +4656,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         q('.jp-cancel').onclick = async function() { await stopWaiting(); showSetup(); };
         q('.jp-queue-play').onclick = function() { startGame(); waitChip(); };
         q('.jp-queue-lobby').onclick = async function() {
-            await stopWaiting();
-            try { showLobby(await JPOnline.createRoom(+gameId(), roomSettingsFromS())); } catch (e) { alert('Could not create the lobby: ' + e.message); showSetup(); }
+            await stopWaiting(); openLobby();
         };
         setHint('');
     }
@@ -4604,7 +4665,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (!U) return;
         let el = U.root.querySelector('.jp-wait-chip');
         if (!waiter || U.stage.querySelector('.jp-queue-ways')) { if (el) el.remove(); return; }
-        if (!el) { el = h('button', 'jp-wait-chip'); el.type = 'button'; U.root.querySelector('.jp-foot').insertBefore(el, U.root.querySelector('.jp-pause-btn')); el.title = 'Still looking for a match. Click to stop looking.'; el.onclick = function() { stopWaiting(); el.blur(); }; }
+        if (!el) { el = h('button', 'jp-wait-chip'); el.type = 'button'; U.root.querySelector('.jp-foot').appendChild(el); el.title = 'Still looking for a match. Click to stop looking.'; el.onclick = function() { stopWaiting(); el.blur(); }; }
         el.innerHTML = 'Looking for a match · ' + waited(waiter) + (waiter.others ? ' · ' + waiter.others + ' waiting' : '') + ' <span aria-hidden="true">✕</span>';
     }
     // A match turned up in the middle of another game: that game stops where it is, and the match
@@ -4734,9 +4795,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 let isMe = p.user_id == me;
                 return '<tr' + (isMe ? ' class="jp-you"' : '') + '><td>' + esc(p.name) + (p.user_id == st.room.host ? ' <span class="jp-note">(host)</span>' : '') + (isMe ? ' <span class="jp-note">(you)</span>' : '') + '</td>' +
                     '<td class="jp-note">' + (p.ranked_games ? 'rating ' + p.elo : 'unrated') + '</td>' +
-                    '<td>' + micLabel(p.mic) + (isMe ? ' <button class="jp-btn jp-secondary jp-mic-test" style="padding:1px 8px;font-size:0.85em">Test my mic</button>' : '') + '</td>' +
+                    '<td>' + micLabel(p.mic) + (isMe ? ' <button class="jp-btn jp-secondary jp-small jp-mic-test">Test my mic</button>' : '') + '</td>' +
                     '<td>' + (p.user_id == st.room.host ? '<span class="jp-note">starts the game</span>' : p.ready ? '<span class="jp-plus">ready</span>' : '<span class="jp-note">not ready</span>') +
-                    (isMe && p.user_id != st.room.host ? ' <button class="jp-btn ' + (p.ready ? 'jp-secondary' : '') + ' jp-ready" style="padding:1px 10px;font-size:0.85em">' + (p.ready ? 'Unready' : 'Ready') + '</button>' : '') + '</td></tr>';
+                    (isMe && p.user_id != st.room.host ? ' <button class="jp-btn ' + (p.ready ? 'jp-secondary' : '') + ' jp-small jp-ready">' + (p.ready ? 'Unready' : 'Ready') + '</button>' : '') + '</td></tr>';
             }).join('');
             let s = st.room.settings || { };
             let summary = (s.contestantsOn === false ? 'no archive contestants' : 'with the archive contestants (' + (DIFFICULTY[s.difficulty] ? DIFFICULTY[s.difficulty].label.replace(/ \(.*$/, '') : s.difficulty) + ')') + ' · ' + s.buzzWindowSeconds + ' s to ring in · ' + s.answerSeconds + ' s to respond';
@@ -4805,7 +4866,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         setHint('');
     }
     async function showLeaderboard(back) {
-        let panel = showPanel('<h1>Leaderboard</h1><p class="jp-note">Loading…</p><p><button class="jp-btn jp-back">Back</button></p>');
+        let panel = showPanel('<h1>Leaderboard</h1><p class="jp-note">Loading…</p><p><button class="jp-btn jp-back" data-esc>Back</button></p>');
         panel.querySelector('.jp-back').onclick = back;
         let rows = [ ];
         try { rows = await JPOnline.leaderboard(); } catch (e) { }
@@ -4814,7 +4875,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let html = rows.length ? '<table class="jp-results jp-scores"><tr><th>#</th><th>Player</th><th>Rating</th><th>Ranked games</th><th>1st / 2nd / 3rd</th><th>Average Coryat</th><th>Best Coryat</th></tr>' +
             rows.map(function(r, i) { return '<tr' + (r.id == me ? ' class="jp-you"' : '') + '><td class="jp-num">' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td class="jp-num">' + r.elo + '</td><td class="jp-num">' + r.ranked_games + '</td><td class="jp-num">' + r.ranked_firsts + ' / ' + r.ranked_seconds + ' / ' + r.ranked_thirds + '</td><td class="jp-num">' + (r.avg_coryat == null ? '—' : money(r.avg_coryat)) + '</td><td class="jp-num">' + (r.best_coryat == null ? '—' : money(r.best_coryat)) + '</td></tr>'; }).join('') + '</table>'
             : '<p class="jp-note">Nobody has finished a ranked match yet.</p>';
-        panel.innerHTML = '<h1>Leaderboard</h1>' + html + '<p class="jp-note">Rating: Elo by finishing place in ranked matches (everyone starts at 1200). Average Coryat: regular-clue money per ranked game.</p><p><button class="jp-btn jp-back">Back</button></p>';
+        panel.innerHTML = '<h1>Leaderboard</h1>' + html + '<p class="jp-note">Rating: Elo by finishing place in ranked matches (everyone starts at 1200). Average Coryat: regular-clue money per ranked game.</p><p><button class="jp-btn jp-back" data-esc>Back</button></p>';
         panel.querySelector('.jp-back').onclick = back;
     }
 
@@ -5058,7 +5119,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     function scoresPanelHtml(currentId, player) {
         player = player || YOU;
         let everyone = savedPlayers();
-        let pick = everyone.length > 1 ? '<p class="jp-player-pick">' + everyone.map(function(p) { return '<button class="jp-btn jp-secondary' + (p == player ? ' jp-on' : '') + '" data-player="' + esc(p) + '" style="padding:3px 10px;font-size:0.9em">' + esc(p) + '</button>'; }).join(' ') + '</p>' : '';
+        let pick = everyone.length > 1 ? '<p class="jp-player-pick">' + everyone.map(function(p) { return '<button class="jp-btn jp-secondary jp-small' + (p == player ? ' jp-on' : '') + '" data-player="' + esc(p) + '">' + esc(p) + '</button>'; }).join(' ') + '</p>' : '';
         let list = loadScores().filter(function(e) { return entryPlayer(e) == player; }).sort(function(a, b) { return b.score - a.score || (a.date < b.date ? 1 : -1); });
         if (!list.length) return pick + '<p class="jp-note">No games finished yet. Finish one and it lands here.</p>';
         let best = list[0], games = list.length, t = statsSummary(list);
@@ -5075,7 +5136,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     }
     function showScores(backTo, player) {
         let panel = showPanel('<h1>High scores</h1>' + scoresPanelHtml(G.recorded && G.recorded.id, player) +
-            '<p><button class="jp-btn jp-back">Back</button> ' + (loadScores().length ? '<button class="jp-btn jp-secondary jp-clear-scores">Clear all</button>' : '') + '</p>');
+            '<p><button class="jp-btn jp-back" data-esc>Back</button> ' + (loadScores().length ? '<button class="jp-btn jp-secondary jp-clear-scores">Clear all</button>' : '') + '</p>');
         panel.querySelector('.jp-back').onclick = backTo;
         let clear = panel.querySelector('.jp-clear-scores');
         if (clear) clear.onclick = function() { if (confirm('Clear all high scores?')) { saveScores([ ]); showScores(backTo); } };
@@ -5108,8 +5169,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             return '<h2>' + (hm == YOU || (online() && isMe(hm)) ? 'Your game' : esc(hm) + '\'s game') + '</h2>' + (online() ? ratingLine() : '') +
                 '<p>Responses: <b>' + entry.correct + '</b> right, <b>' + (entry.answered - entry.correct) + '</b> wrong of ' + entry.answered + ' (' + acc + '%) · Coryat <b>' + money(entry.coryat) + '</b>' + (t.avgCoryat != null && all.length > 1 ? ' <span class="jp-note">(' + (hm == YOU ? 'your' : 'the') + ' average ' + money(t.avgCoryat) + ')</span>' : '') +
                 ' · buzzer races won ' + (h.buzzWins || 0) + (multi ? '' : ', lost ' + st.buzzLost) + ' · early buzzes ' + (h.lockouts || 0) + (h.sweeps ? ' · <b>' + (h.sweeps == 1 ? 'ran a category' : 'ran ' + h.sweeps + ' categories') + '</b>' : '') + '</p>' +
-                '<p>' + (rank == 1 && all.length > 1 ? '<b>A new high score!</b> ' : '') + streak + 'Ranks #' + rank + ' of ' + all.length + ' on this computer' + (all.length > 1 ? ' · win rate ' + t.winRate + '%' : '') + '. <button class="jp-btn jp-secondary jp-scores" data-player="' + esc(entryPlayer(entry)) + '" style="padding:2px 10px;font-size:0.88em">High scores</button> ' +
-                (hm == entryPlayer(G.recorded) && !online() ? '<button class="jp-btn jp-secondary jp-edit-results" style="padding:2px 10px;font-size:0.88em" title="A call the judge got wrong — Final Jeopardy! included — changes the standings and the saved game">Edit results</button>' : '') + '</p>';
+                '<p>' + (rank == 1 && all.length > 1 ? '<b>A new high score!</b> ' : '') + streak + 'Ranks #' + rank + ' of ' + all.length + ' on this computer' + (all.length > 1 ? ' · win rate ' + t.winRate + '%' : '') + '. <button class="jp-btn jp-secondary jp-small jp-scores" data-player="' + esc(entryPlayer(entry)) + '">High scores</button> ' +
+                (hm == entryPlayer(G.recorded) && !online() ? '<button class="jp-btn jp-secondary jp-small jp-edit-results" title="A call the judge got wrong — Final Jeopardy! included — changes the standings and the saved game">Edit results</button>' : '') + '</p>';
         }).join('');
         let title = winner == YOU || (online() && isMe(winner)) ? 'You win!' : esc(winner) + ' wins' + (isHuman(winner) ? '!' : '');
         let actions = online()
@@ -5229,20 +5290,12 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         location.href = a.href.replace(/#.*$/, '') + '#jplive-next';
     }
     function goToNextGame() { goToGame(nextGameLink()); }
-    // On a page opened by "Play the next game": open the overlay ready to start.
+    // On a page opened by "Play the next game", or from the welcome page: open the overlay ready to start.
     function autoOpenIfRequested() {
-        if (location.hash != '#jplive-next') return;
+        if (location.hash != '#jplive-next' && location.hash != '#jplive-play') return;
         try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
         if (!document.getElementById('live_btn')) return;
         startLiveGame();
-        let names = realNames();
-        let panel = showPanel('<h1>' + esc(document.title.replace(/^J! Archive - /, '')) + '</h1>' +
-            '<p>Next game, same settings. Today\'s contestants: ' + esc(names.join(', ')) + '.</p>' +
-            '<p style="margin-top:1em"><button class="jp-btn jp-start">Start the game</button> <button class="jp-btn jp-secondary jp-setup">Settings first</button> <button class="jp-btn jp-secondary jp-cancel">Back to the page</button></p>');
-        panel.querySelector('.jp-start').onclick = function() { startGame(); };
-        panel.querySelector('.jp-setup').onclick = function() { showSetup(); };
-        panel.querySelector('.jp-cancel').onclick = function() { quitLive(); };
-        setHint('');
     }
     // "Play the game after it" from the archive's pages, for a game that had
     // no next game when it was played: forward to the next game if the archive
@@ -5300,14 +5353,14 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             startLiveGame();
             let code = mjoin[1].toUpperCase();
             let join = function() { JPOnline.joinRoom(code).then(showLobby).catch(function(e) { let p = showPanel('<h1>Could not join</h1><p>' + esc(e.message) + '</p><p><button class="jp-btn jp-cancel">Back</button></p>'); p.querySelector('.jp-cancel').onclick = function() { showSetup(); }; }); };
-            JPOnline.init().then(function() { if (JPOnline.signedIn) join(); else showOnlineSignIn(join, 'You\'ve been invited to lobby ' + code + '. Sign in to join it.'); });
+            JPOnline.init().then(function() { if (JPOnline.signedIn) join(); else showOnlineSignIn(showSetup, 'A friend is waiting for you in lobby ' + code + '. Pick a name and you\'re in.', 'up', join); });
         } else if (location.hash == '#jplive-online') {
             try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
             startLiveGame();
         }
     }
     // archive.js builds the page (and the Play Live button) at load; look after it.
-    if (/^#jplive-(next|continue|prev|online|room=|join=|challenge=|saved=)/.test(location.hash)) {
+    if (/^#jplive-(next|play|continue|prev|online|room=|join=|challenge=|saved=)/.test(location.hash)) {
         let tries = 0;
         let t = setInterval(function() { if (document.getElementById('live_btn') || ++tries > 50) { clearInterval(t); autoOpenIfRequested(); continueIfRequested(); onlineIfRequested(); } }, 100);
     }

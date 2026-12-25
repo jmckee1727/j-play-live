@@ -219,8 +219,9 @@ em.correct_response { font-style: normal; }
 @keyframes jp-badge { 0%, 82% { opacity: 1; } 100% { opacity: 0; } }
 .jp-podium .jp-pdelta.jp-plus { background: #17803f; color: #fff; }
 .jp-podium .jp-pdelta.jp-minus { background: #c21f16; color: #fff; }
-.jp-podium.jp-gone { opacity: 0.45; }
+.jp-podium.jp-gone, .jp-podium.jp-left { opacity: 0.45; }
 .jp-podium.jp-gone .jp-pname::after { content: " (away)"; font-size: 0.75em; font-weight: normal; background: none; color: inherit; }
+.jp-podium.jp-left .jp-pname::after { content: " (left)"; font-size: 0.75em; font-weight: normal; background: none; color: inherit; }
 .jp-podiums.jp-many .jp-podium { grid-template-columns: 1fr; grid-template-areas: "name" "score" "line"; gap: 0; padding: 8px 10px 5px; }
 .jp-podiums.jp-many .jp-podium .jp-pname { font-size: 1em; }
 .jp-podiums.jp-many .jp-podium .jp-pscore { font-size: 1.6em; }

@@ -829,7 +829,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         U.podiums.classList.toggle('jp-many', names.length > 4);
         U.podiums.style.gridTemplateColumns = 'repeat(' + Math.max(1, names.length) + ', 1fr)';
         for (let n of names) {
-            let p = h('div', 'jp-podium' + (isHuman(n) ? ' jp-you' : '') + (G.control == n ? ' jp-control' : ''));
+            let p = h('div', 'jp-podium' + (isHuman(n) ? ' jp-you' : '') + (G.control == n ? ' jp-control' : '') + (online() && G.online.left && G.online.left[n] ? ' jp-left' : online() && G.online.gone[n] ? ' jp-gone' : ''));
             p.dataset.who = n;
             let sc = G.scores[n] || 0;
             p.innerHTML = '<div class="jp-pdelta"></div><div class="jp-pscore' + (sc < 0 ? ' jp-neg' : '') + '">' + money(sc) + '</div>' +
@@ -2113,7 +2113,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         runToken++;
         if (waiter) stopWaiting();
         if (online()) {
-            if (!G.recorded && !G.online.dead) { try { if (hostHere()) JPOnline.abandonRoom(G.online.room.id); } catch (e) { } }
+            if (!G.recorded && !G.online.dead) { try { if (G.round) JPOnline.send('left', { }); if (hostHere()) JPOnline.abandonRoom(G.online.room.id); } catch (e) { } }
+            playerNote('');
             if (typeof JPOnline !== 'undefined') JPOnline.disconnect();
             G.online = null;
         }
@@ -2307,6 +2308,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     function roundEndLine(round) {
         return round == 'J' ? 'And that\'s the end of the Jeopardy round.' : 'That\'s the end of Double Jeopardy. Coming up: Final Jeopardy.';
     }
+    // Online the same money is the same place, so a tie costs nobody rating points over who sits where.
+    function placeOnline(who, names) { return online() ? 1 + names.filter(function(n) { return G.scores[n] > G.scores[who]; }).length : names.indexOf(who) + 1; }
     function placeOf(who, scores) { return ranked(scores).indexOf(who); }
 
     // Chrome's question about the microphone comes up here, with nothing running, and a no has a way on:
@@ -2981,6 +2984,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (!online()) { setLit(true); JPAudio.play('lights'); hintNow('<b>Now!</b> ' + capital(ringInHint()) + ' to ring in.'); }
         let out = { };                                    // humans who've missed this clue
         let userOut = function() { return humans().every(function(hm) { return out[hm]; }); };
+        let meOut = function() { return online() ? !!out[G.online.me] : userOut(); };     // nobody at this keyboard can still ring in
         let seqIdx = 0;
         let resolved = false;
         let responded = { };
@@ -3028,7 +3032,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                     } else {
                         if (!online()) { setLit(true); JPAudio.play('lights'); }
                         lightPodium(null);
-                        if (userOut()) setHint('The others can ring in now.'); else hintNow('<b>' + esc(who) + ' missed.</b> ' + capital(ringInHint(out)) + ' to ring in.');
+                        if (meOut()) setHint('The others can ring in now.'); else hintNow('<b>' + esc(who) + ' missed.</b> ' + capital(ringInHint(out)) + ' to ring in.');
                     }
                 }
             } else if (ev.type == 'contestant') {
@@ -3073,7 +3077,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                     } else {
                         if (!online()) { setLit(true); JPAudio.play('lights'); }
                         lightPodium(null);
-                        if (userOut()) setHint(more ? 'The others can ring in now.' : ''); else hintNow('<b>' + esc(ev.who) + ' missed. Now!</b> ' + capital(ringInHint(out)) + ' to ring in.');
+                        if (meOut()) setHint(more || !userOut() ? 'The others can ring in now.' : ''); else hintNow('<b>' + esc(ev.who) + ' missed. Now!</b> ' + capital(ringInHint(out)) + ' to ring in.');
                     }
                 }
             } else { // timeout
@@ -3872,6 +3876,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         // decides for them; it used to be a second and a half, which cost a player on a
         // brief Wi-Fi blip their Final Jeopardy! wager.
         let goneFor = G.online.goneAt && G.online.goneAt[who] ? Date.now() - G.online.goneAt[who] : 0;
+        if (G.online.left && G.online.left[who]) goneFor = 30000;   // left for good: nothing to wait for
         let wait = hostHere() ? (JPOnline.isPresent(id) ? timeoutMs : Math.min(timeoutMs, Math.max(1500, 30000 - goneFor))) : timeoutMs + HOST_GRACE_MS;
         if (hostHere() && !JPOnline.isPresent(id) && wait > 1500) setHint('Waiting for <b>' + esc(who) + '</b> to reconnect…');
         let ev = await JPOnline.waitFor(type, match, wait);
@@ -3880,7 +3885,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         return null;
     }
     // The host's connection is gone (or ours): the game can't go on.
-    function onlineLost(why) {
+    function onlineLost(why, title) {
         if (!online() || G.online.dead) return;
         G.online.dead = true;
         hostAwayNote(0);
@@ -3888,7 +3893,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         JPAudio.stopSpeaking(); JPAudio.stopLoop();
         if (!G.recorded) { try { JPOnline.abandonRoom(G.online.room.id); } catch (e) { } }
         clearTimer(); showAnswerStrip(false);
-        let panel = showPanel('<h1>Connection lost</h1><p>' + esc(why || 'The host of this game dropped off (or the connection did), so the game is over. Nothing is scored.') + '</p>' +
+        let panel = showPanel('<h1>' + esc(title || 'Connection lost') + '</h1><p>' + esc(why || 'The host of this game dropped off (or the connection did), so the game is over. Nothing is scored.') + '</p>' +
             '<p><button class="jp-btn jp-online-again">Play online again</button> <button class="jp-btn jp-secondary jp-cancel">Back to the page</button></p>');
         panel.querySelector('.jp-online-again').onclick = function() { JPOnline.disconnect(); G.online = null; loadSettings(); G.humans = humanNames(); G.scores = { }; for (let n of allPlayers()) G.scores[n] = 0; renderPodiums(); showSetup(); };
         panel.querySelector('.jp-cancel').onclick = function() { quitLive(); };
@@ -3896,9 +3901,10 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     }
     // A strip across the top while the host is away: the game waits, and everyone can see why.
     function hostAwayNote(since) {
-        let el = U && U.root.querySelector('.jp-away-note');
+        let el = U && U.root.querySelector('.jp-away-note:not(.jp-brief-note)');
         if (!since) { if (el) el.remove(); return; }
         if (!el) { el = h('div', 'jp-away-note'); U.root.appendChild(el); }
+        playerNote('');
         let tick = function() {
             if (!el.isConnected || !online() || G.online.hostGoneAt != since) { el.remove(); return; }
             let left = Math.max(0, Math.ceil((since + HOST_GRACE_MS - Date.now()) / 1000));
@@ -3907,8 +3913,45 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         };
         tick();
     }
+    // The same strip, for a few seconds: another player dropped off, came back or left. The game goes on without them.
+    let noteTimer = null;
+    function playerNote(html) {
+        let el = U && U.root.querySelector('.jp-brief-note');
+        clearTimeout(noteTimer);
+        if (el) el.remove();
+        if (!html || !U || U.root.querySelector('.jp-away-note')) return;
+        el = h('div', 'jp-away-note jp-brief-note'); el.setAttribute('role', 'status'); el.innerHTML = html; U.root.appendChild(el);
+        noteTimer = setTimeout(function() { el.remove(); }, 7000);
+    }
+    // Someone else in the game, not the host, is there or isn't. A blip of a second or two goes unmentioned.
+    function playerAway(nm, gone) {
+        let o = G.online, uid = o.byName[nm];
+        if (!G.round || G.recorded || uid == o.myId || uid == o.hostId || (o.left && o.left[nm])) return;
+        let told = o.awayTold || (o.awayTold = { });
+        if (!gone) { if (told[nm]) { told[nm] = false; playerNote('<b>' + esc(nm) + '</b> is back.'); } return; }
+        let since = o.goneAt[nm];
+        setTimeout(function() {
+            if (!online() || G.online !== o || o.goneAt[nm] != since || G.recorded || (o.left && o.left[nm]) || !JPOnline.isPresent(o.myId)) return;
+            told[nm] = true;
+            playerNote('<b>' + esc(nm) + '</b> dropped off. The game goes on, and they can still come back.');
+        }, 2500);
+    }
+    // Word from a player who pressed Leave, so nobody waits for them.
+    function onlineLeaving() {
+        return JPOnline.on('left', function(p) {
+            let nm = online() && G.online.byId[p.from];
+            if (!nm || G.recorded) return;
+            if (p.from == G.online.hostId) { if (G.round) onlineLost('The game was running on their computer, so it\'s over. Nothing is scored.', nm + ' left the game'); return; }
+            (G.online.left || (G.online.left = { }))[nm] = true;
+            let el = podium(nm); if (el) el.classList.add('jp-left');
+            let others = G.online.players.some(function(q) { return q.user_id != G.online.myId && !G.online.left[G.online.byId[q.user_id]]; });
+            if (G.round) playerNote('<b>' + esc(nm) + '</b> left the game. ' + (others ? 'The rest of you play on.' : 'You can play on, or leave from the Pause menu.'));
+        });
+    }
+    // Closing or reloading the tab in the middle of an online game ends it for you, so the browser asks first.
+    window.addEventListener('beforeunload', function(e) { if (online() && G.round && !G.recorded && !G.online.dead) { e.preventDefault(); e.returnValue = ''; } });
     function onlinePresence(present) {
-        if (!online()) return;
+        if (!online() || G.online.dead) return;
         let hostId = G.online.hostId;
         if (!hostHere() && !present[hostId] && G.round && !G.recorded) {
             if (!G.online.hostGoneAt) {
@@ -3923,6 +3966,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             if (gone != !!G.online.gone[nm]) {
                 G.online.gone[nm] = gone; let el = podium(nm); if (el) el.classList.toggle('jp-gone', gone);
                 (G.online.goneAt || (G.online.goneAt = { }))[nm] = gone ? Date.now() : 0;
+                playerAway(nm, gone);
             }
         }
     }
@@ -4646,7 +4690,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         panel.querySelector('.jp-online-status').innerHTML = hostHere() ? 'Waiting for everyone to arrive. The game starts on its own when they have.' : 'Waiting for the host to start the game…';
         panel.querySelector('.jp-online-players').innerHTML = players(JPOnline.presence());
         let unsub = onlineScoresSync(), unsubVotes = onlineVoteSync();
-        G.online.unsub = function() { unsub(); unsubVotes(); };
+        let unsubLeft = onlineLeaving();
+        G.online.unsub = function() { unsub(); unsubVotes(); unsubLeft(); };
         await JPOnline.syncClock();
         let all = st.players.map(function(p) { return p.user_id; });
         if (hostHere()) {
@@ -5117,7 +5162,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let dds = recs.filter(function(r) { return r.kind == 'dd'; }), fj = recs.find(function(r) { return r.kind == 'fj'; });
         let others = humans().filter(function(hm) { return hm != who; });
         return Object.assign(base || { }, {
-            player: who, score: G.scores[who], place: names.indexOf(who) + 1, won: names.length > 1 && names[0] == who && G.scores[who] > 0, coryat: coryatScore(who),
+            player: who, score: G.scores[who], place: placeOnline(who, names), won: names.length > 1 && (online() ? placeOnline(who, names) == 1 : names[0] == who) && G.scores[who] > 0, coryat: coryatScore(who),
             dd: { n: dds.length, right: dds.filter(function(r) { return r.outcome == 'right'; }).length, wagers: dds.reduce(function(a, r) { return a + (r.amount || 0); }, 0) },
             fj: fj ? { played: 1, right: fj.outcome == 'right' ? 1 : 0, wager: fj.amount || 0 } : { played: 0, right: 0, wager: 0 },
             answered: recs.length, correct: recs.filter(function(r) { return r.outcome == 'right'; }).length, clues: st.clues, buzzWins: h.buzzWins || 0,
@@ -5358,7 +5403,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 '<p>' + (rank == 1 && all.length > 1 ? '<b>A new high score!</b> ' : '') + streak + 'Ranks #' + rank + ' of ' + all.length + ' on this computer' + (all.length > 1 ? ' · win rate ' + t.winRate + '%' : '') + '. <button class="jp-btn jp-secondary jp-small jp-scores" data-player="' + esc(entryPlayer(entry)) + '">High scores</button> ' +
                 (hm == entryPlayer(G.recorded) && !online() ? '<button class="jp-btn jp-secondary jp-small jp-edit-results" title="A call the judge got wrong — Final Jeopardy! included — changes the standings and the saved game">Edit results</button>' : '') + '</p>';
         }).join('');
-        let title = winner == YOU || (online() && isMe(winner)) ? 'You win!' : esc(winner) + ' wins' + (isHuman(winner) ? '!' : '');
+        let title = online() && names.length > 1 && G.scores[names[1]] == G.scores[winner] && isHuman(names[1]) ? 'It\'s a tie!' : winner == YOU || (online() && isMe(winner)) ? 'You win!' : esc(winner) + ' wins' + (isHuman(winner) ? '!' : '');
         let actions = online()
             ? '<button class="jp-btn jp-again">Play online again</button> <button class="jp-btn jp-secondary jp-close">Back to the page</button>'
             : (nextGameLink() ? '<button class="jp-btn jp-next" title="The next game in the archive opens ready to start, with these settings">Play the next game &rarr;</button> ' : '') +

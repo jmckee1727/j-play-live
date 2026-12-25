@@ -54,6 +54,28 @@ async function up() {
 
 // ---- the gateway: one port per player, all to the same service ----
 const link = { };
+// Stand-ins for the service's two functions (their source is in the live project, not here): an
+// account that is confirmed at once, with its name; and the caller's account, gone.
+function fn(q, s, cors) {
+    let b = ''; q.on('data', d => b += d); q.on('end', async () => {
+        const say = (code, o) => { s.writeHead(code, Object.assign({ 'content-type': 'application/json' }, cors)); s.end(JSON.stringify(o)); };
+        const admin = (m, p, o) => fetch('http://127.0.0.1:9999/admin/users' + p, { method: m, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + SERVICE }, body: o && JSON.stringify(o) }).then(r => r.json());
+        try {
+            if (/signup$/.test(q.url)) {
+                const o = JSON.parse(b), name = String(o.name || '').trim(), lit = name.replace(/'/g, "''");
+                if (!/^[A-Za-z0-9][A-Za-z0-9 _.'-]{0,18}[A-Za-z0-9.]$/.test(name)) return say(400, { error: 'Names are 2 to 20 letters, numbers and spaces.' });
+                if (sql(`select count(*) from public.profiles where name = '${lit}'`) != '0') return say(409, { error: 'That name is taken.' });
+                const u = await admin('POST', '', { email: o.email, password: o.password, email_confirm: true });
+                if (!u.id) return say(400, { error: u.msg || 'sign-up failed' });
+                sql(`insert into public.profiles (id, name) values ('${u.id}', '${lit}')`); say(200, { ok: true });
+            } else {
+                const id = JSON.parse(Buffer.from(String(q.headers.authorization).split('.')[1], 'base64url')).sub;
+                if (!/^[0-9a-f-]{36}$/.test(id)) return say(401, { error: 'not signed in' });
+                await admin('DELETE', '/' + id).catch(() => { }); say(200, { ok: true });
+            }
+        } catch (e) { say(500, { error: e.message }); }
+    });
+}
 function gateway(name, port) {
     const me = link[name] = { mode: 'up', socks: new Set() };
     const target = url => { let m; if ((m = url.match(/^\/auth\/v1(\/.*)/))) return [ 9999, m[1] ]; if ((m = url.match(/^\/rest\/v1(\/.*)/))) return [ 9998, m[1] ]; if ((m = url.match(/^\/realtime\/v1\/api(\/.*)/))) return [ 9997, '/api' + m[1] ]; if ((m = url.match(/^\/realtime\/v1\/websocket(.*)/))) return [ 9997, '/socket/websocket' + m[1].replace(/apikey=[^&]*/, 'apikey=' + ANON) ]; return null; };
@@ -63,6 +85,7 @@ function gateway(name, port) {
         if (me.mode == 'cut') { q.socket.destroy(); return; }
         if (me.mode == 'hole') return;                       // never answers
         if (q.method == 'OPTIONS') { s.writeHead(204, cors); s.end(); return; }
+        if (/^\/functions\/v1\/(signup|delete_account)$/.test(q.url)) { fn(q, s, cors); return; }
         const t = target(q.url); if (!t) { s.writeHead(404, cors); s.end(); return; }
         const p = http.request({ host: '127.0.0.1', port: t[0], path: t[1], method: q.method, headers: heads(q.headers) }, r => { const h = Object.assign({ }, r.headers); for (const k in h) if (/^access-control/.test(k)) delete h[k]; s.writeHead(r.statusCode, Object.assign(h, cors)); r.pipe(s); });
         p.on('error', () => { s.destroy(); }); q.pipe(p);

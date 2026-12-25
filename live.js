@@ -4523,7 +4523,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     }
     // "Yes" ballots needed from them: a majority of all the players for a reversal or a
     // pause (the caller's own counts), every one of them for a challenge.
-    function stillHere() { let left = G.online.left || { }; return G.online.players.map(function(p) { return p.user_id; }).filter(function(id) { return !left[G.online.byId[id]]; }); }
+    function stillHere() { let left = G.online.left || { }; return G.online.players.map(function(p) { return p.user_id; }).filter(function(id) { return !(G.online.byId && left[G.online.byId[id]]); }); }
     function voteNeeds(v) { let n = stillHere().length; return isSelfConcede(v) ? 0 : v.want == 'wrong' ? Math.max(1, n - 2) : Math.floor(n / 2); }
     // A player ruling their own response wrong: granted at once, nobody votes.
     function isSelfConcede(v) { return !!v && v.want == 'wrong' && v.callerId != null && onlineIdOf(v.who) == v.callerId; }

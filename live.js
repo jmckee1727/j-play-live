@@ -2813,7 +2813,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
 
         // Lights on (online, the race lights them, once everyone has heard the clue).
         armed = true;
-        if (!online()) { setLit(true); JPAudio.play('lights'); }
+        if (!online()) { setLit(true); JPAudio.play('lights'); setHint('<b>Now!</b> ' + ringInHint().replace(/^c/, 'C') + ' to ring in.'); }
         let out = { };                                    // humans who've missed this clue
         let userOut = function() { return humans().every(function(hm) { return out[hm]; }); };
         let seqIdx = 0;

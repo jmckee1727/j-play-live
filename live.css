@@ -121,6 +121,8 @@ html.jp-live-on, html.jp-live-on body { overflow: hidden !important; }
 .jp-clue.jp-opening { animation: jp-open 0.2s ease-out; }
 @keyframes jp-open { from { transform: scale(0.35); opacity: 0.4; } }
 .jp-clue.jp-dd { --bulb: #ffd95c; }
+.jp-clue.jp-dd .jp-clue-big { font-size: clamp(56px, 19vh, 190px); }
+.jp-clue[data-fit="0"] { padding-bottom: 40px; }
 .jp-clue.jp-dd::before, .jp-clue.jp-dd::after { animation: jp-lamps 0.5s steps(1) 4; }
 @keyframes jp-lamps { 50% { opacity: 0.25; } }
 .jp-clue.jp-locked { --bulb: #ffd3cf; --frame: var(--red); }

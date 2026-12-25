@@ -3596,7 +3596,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let maxVal = roundMaxValue(G.round), most = Math.max(G.scores[who], maxVal);
         JPAudio.play('dd');
         setHint('');                                      // "Your pick" is over
-        showClue('<div class="jp-clue-big">DAILY DOUBLE</div>', { noUpper: true, category: info.category }).classList.add('jp-dd');
+        showClue('<div class="jp-clue-big">DAILY DOUBLE</div><div class="jp-clue-medium">' + (who == YOU || online() && isMe(who) ? 'You found it' : esc(who) + ' found it') + '</div>', { noUpper: true, category: info.category }).classList.add('jp-dd');
         openFrom(from);
         podiumLine(who, 'Daily Double!');
         await say(who == YOU ? 'You\'ve found the Daily Double! You have ' + money(G.scores[YOU]) + '. What will you wager?'

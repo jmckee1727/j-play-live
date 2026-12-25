@@ -100,13 +100,13 @@ const PICTURE = (w, h) => '<svg xmlns="http://www.w3.org/2000/svg" width="' + w 
             await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowRight'); await p.settle(200); await p.shot('10-keys');
             await pickClue(p, 4); await lit(p); await p.keyboard.press('Space'); await p.waitForSelector('.jp-answer.jp-show');
             await p.hold(/No|Sorry|incorrect/); await say(p, 'What is a very long wrong answer that somebody typed in a hurry?'); await p.held(); await p.settle(); await p.shot('11-wrong');
-            await p.hold(/Yes|Correct|it\.|Right|No|Sorry|incorrect/); await p.go(); await lit(p); await p.settle(40); await p.shot('12-others-may');
+            await p.hold(/Yes|Correct|it\.|Right|No|Sorry|incorrect/); await p.go(); await lit(p); await p.settle(40); await p.shot('12-others-may'); if (!await p.$('.jp-clue.jp-theirs') || await p.$('.jp-tone-go')) errors.push('after your miss it looks as if you could ring in');
             await p.held(); await p.settle(); await p.shot('13-their-answer');
             await p.go(); await p.waitForFunction(() => jpLiveDebug.state.phase == 'pick'); await p.settle(); await p.shot('14-after-theirs');
             await p.context().close();
             const q = await open('synthetic', { buzzWindowSeconds: 1.2 });
             await q.start(); await q.waitForSelector('.jp-podium'); await q.dress(SCORES, PLAYED.concat([ 1, 4 ])); await q.evaluate(() => { jpLiveDebug.state.control = 'You'; document.querySelectorAll('.jp-podium').forEach(x => x.classList.toggle('jp-control', x.dataset.who == 'You')); }); await q.hold(/The correct response/);
-            await pickClue(q, 6); await q.held(); await q.settle(); await q.shot('15-nobody'); await q.context().close();
+            await pickClue(q, 6); await q.held(); await q.settle(); await q.shot('15-nobody'); if (/Now!|press/.test(await q.textContent('.jp-foot') + await q.textContent('.jp-clue-foot'))) errors.push('it still says to press after the time has run out'); await q.context().close();
         },
         // Long names, notes, long clues, pictures there and missing.
         stress: async () => {
@@ -147,7 +147,7 @@ const PICTURE = (w, h) => '<svg xmlns="http://www.w3.org/2000/svg" width="' + w 
             const p = await open('synthetic', { });
             await p.start(); await p.waitForSelector('.jp-podium'); await p.dress(SCORES, PLAYED); await p.evaluate(() => { jpLiveDebug.state.control = 'You'; document.querySelectorAll('.jp-podium').forEach(x => x.classList.toggle('jp-control', x.dataset.who == 'You')); });
             await p.waitForSelector('.jp-pickable'); const dd = await p.evaluate(() => { for (let n = 1; n <= 30; n++) if (jpLiveDebug.clueInfo(n).dd) return n; });
-            await p.hold(/found the Daily Double/); await pickClue(p, dd); await p.held(); await p.settle(400); await p.shot('40-daily-double');
+            await p.hold(/found the Daily Double/); await pickClue(p, dd); await p.held(); await p.settle(400); await p.shot('40-daily-double'); if (/Click a clue/.test(await p.textContent('.jp-foot'))) errors.push('it still says to pick a clue on a Daily Double');
             await p.go(); await p.waitForSelector('.jp-wager'); await p.settle(); await p.shot('41-wager'); await p.fill('.jp-wager', '2000'); await p.click('.jp-ok');
             await p.waitForSelector('.jp-answer.jp-show'); await p.settle(); await p.shot('42-daily-double-clue');
             await say(p, 'What is the Moon?'); await p.waitForFunction(() => jpLiveDebug.state.phase == 'pick'); await p.settle(); await p.shot('43-daily-double-missed');
@@ -165,6 +165,6 @@ const PICTURE = (w, h) => '<svg xmlns="http://www.w3.org/2000/svg" width="' + w 
     };
     await Promise.all((flows.length ? flows : Object.keys(FLOWS)).map(async f => { try { await FLOWS[f](); } catch (e) { console.log(f, 'FAILED', e.message.split('\n')[0]); errors.push(f + ': ' + e.message.split('\n')[0]); } }));
     await browser.close();
-    console.log(errors.length ? errors.length + ' to look at: ' + errors.filter(e => /moved|FAILED/.test(e)).join('; ') : 'every screen: ok');
+    console.log(errors.length ? errors.length + ' to look at: ' + errors.filter(e => /moved|FAILED|looks as|still says/.test(e)).join('; ') : 'every screen: ok');
     process.exit(errors.length ? 1 : 0);
 })();

@@ -386,7 +386,7 @@ function finish() {
     if (!cues.win && Object.keys(st.scores).length > 1) errors.push('SWEEP: no win cue although ' + JSON.stringify(st.scores));
     if (cues.win && Object.keys(st.scores).length == 1) errors.push('SWEEP: win cue with nobody to beat');
     if (!cues.fjright) errors.push('SWEEP: no Final Jeopardy! cue');
-    if (!/ran \d+ categories|ran a category/.test(doc.body.textContent)) errors.push('SWEEP: final screen does not mention the categories run');
+    if (!/ran \d+ whole categories|ran a whole category/.test(doc.body.textContent)) errors.push('SWEEP: final screen does not mention the categories run');
   } else if (cues.win && !humans.some(h => Object.keys(st.scores).sort((a, b) => st.scores[b] - st.scores[a])[0] == h)) errors.push('win cue played although no human won');
   if (process.env.CONCEDE) {
     // Online, after the game: your own "right" can be taken back with no vote, even with two players;

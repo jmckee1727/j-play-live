@@ -25,6 +25,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
 
     const DEFAULTS = {
         difficulty: 'easy',      // easy | medium | hard | champion | custom
+        gameLength: 'full',      // full | short: one round and Final Jeopardy!
         customMedian: 500,       // ms, when difficulty == custom
         customSpread: 0.65,      // log-normal sigma: 0.4 tight, 0.65 normal, 0.9 wide
         buzzKey: ' ',            // player 1's key (kept in sync with players[0].key)
@@ -1275,6 +1276,12 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                                       : hs.length == 1 ? 'Just you and the board' : esc(joinNatural(hs))) + '</h1>' +
             '<p class="jp-sub">' + (realNames().length ? 'They played this game on TV' + (when ? ' on ' + esc(when) : '') + ', and answer as they did then.' : 'The clues' + (when ? ' from the ' + esc(when) + ' show' : ' from this show') + ', with nobody from TV playing.') + '</p>';
     }
+    // Who's playing, each at a stand with a lamp on it: the words of the title, seen.
+    function lineup() {
+        return realNames().concat(ghostNames(), humanNames()).map(function(n) {
+            return '<div class="jp-stand' + (isHuman(n) || humanNames().indexOf(n) >= 0 ? ' jp-you' : '') + '"><span class="jp-lamp">' + BUZZER + '</span><b>' + esc(n) + '</b></div>';
+        }).join('');
+    }
     // How to play, in three pictures; after a first finished game it folds away.
     function howToPlay() {
         let hs = humanNames();
@@ -1289,6 +1296,10 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
 
     // The three choices most people make before a game, as buttons.
     const PACE = { easy: 'about 1.5 seconds after the lights', medium: 'about half a second after the lights', hard: 'about 0.3 seconds after the lights', champion: 'about 0.2 seconds after the lights: tournament speed', custom: 'at the speed you set in Settings' };
+    const LENGTH_NOTE = { full: 'Two rounds and the final: about 25 minutes.', short: 'One round and the final: about 10 minutes.' };
+    // How long this page's next game is. The daily game is a short one for everyone; a friend's challenge is as long as theirs was.
+    function dailySetup() { return !challenge && !online() && humanNames().length == 1 && !!dailyHere(); }
+    function shortNext() { return online() ? false : challenge ? !!challenge.short : dailySetup() || S.gameLength == 'short'; }
     function quickChoices() {
         let sr = JPAudio.recognitionSupported();
         let seg = function(key, label, opts) {
@@ -1298,6 +1309,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         return '<div class="jp-quick">' +
             seg('difficulty', 'Difficulty', [ [ 'easy', 'Easy' ], [ 'medium', 'Medium' ], [ 'hard', 'Hard' ], [ 'champion', 'Champion' ] ]) +
             seg('micMode', 'You answer', [ [ 'speech', 'Out loud', sr ? '' : 'Speech recognition is not available in this browser' ], [ 'off', 'Typing' ] ]) +
+            seg('gameLength', 'Length', [ [ 'full', 'Whole game' ], [ 'short', 'Short' ] ]) +
             '</div><p class="jp-note jp-pace"></p>';
     }
     // Someone playing alone gets one thing to do: Start. Playing with people, and the better voice, are a
@@ -1326,14 +1338,16 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     }
     function refreshQuick(panel) {
         let day = panel.querySelector('.jp-daily'); if (day) day.hidden = humanNames().length != 1;
-        let now = { difficulty: S.difficulty, micMode: S.micMode == 'off' ? 'off' : 'speech', playerCount: String(clamp(+S.playerCount || 1, 1, 3)) };
+        let now = { difficulty: S.difficulty, micMode: S.micMode == 'off' ? 'off' : 'speech', playerCount: String(clamp(+S.playerCount || 1, 1, 3)), gameLength: shortNext() ? 'short' : 'full' };
         panel.querySelectorAll('.jp-seg').forEach(function(g) {
             g.querySelectorAll('button').forEach(function(b) { b.setAttribute('aria-pressed', b.dataset.v == now[g.dataset.q] ? 'true' : 'false'); });
         });
         let pace = panel.querySelector('.jp-pace');
-        if (pace) pace.textContent = realNames().length ? 'They ring in ' + (PACE[S.difficulty] || PACE.easy) + '.' : 'Nobody else rings in.';
+        if (pace) pace.textContent = (realNames().length ? 'They ring in ' + (PACE[S.difficulty] || PACE.easy) + '. ' : 'Nobody else rings in. ') + LENGTH_NOTE[now.gameLength];
+        let len = panel.querySelector('[data-q="gameLength"]'); if (len) len.parentElement.hidden = !!challenge || dailySetup();
         let intro = panel.querySelector('.jp-intro'); if (intro) intro.innerHTML = setupIntro();
         let how = panel.querySelector('.jp-how-slot'); if (how) how.innerHTML = howToPlay();
+        let line = panel.querySelector('.jp-lineup'); if (line) line.innerHTML = lineup();
     }
     function bindQuick(panel) {
         panel.querySelectorAll('.jp-seg button').forEach(function(b) {
@@ -2023,9 +2037,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let panel = showPanel(
             '<div class="jp-setup-grid"><div class="jp-setup-main jp-marquee">' + backInBanner() + challengeBanner() + dailyBanner() + '<div class="jp-intro">' + setupIntro() + '</div>' +
             (played ? '<details class="jp-how-again"><summary>How to play</summary><div class="jp-how-slot">' + howToPlay() + '</div></details>' : '<div class="jp-how-slot">' + howToPlay() + '</div>') +
-            quickChoices() +
+            '<div class="jp-ready"><div class="jp-ready-main">' + quickChoices() +
             '<div class="jp-setup-actions"><button class="jp-btn jp-go-on" hidden></button> <button class="jp-btn jp-start">Start the game</button> <button class="jp-btn jp-secondary jp-all-settings">Settings</button> <button class="jp-btn jp-secondary jp-scores"' + (played ? '' : ' hidden') + '>High scores</button> <button class="jp-btn jp-secondary jp-cancel" data-esc>Back to the page</button></div>' +
-            '<p class="jp-note jp-mic-first" hidden></p></div>' +
+            '<p class="jp-note jp-mic-first" hidden></p></div><div class="jp-lineup" aria-hidden="true"></div></div></div>' +
             '<div class="jp-doors"><button class="jp-door jp-door-people">Play with people</button><button class="jp-door jp-door-voice" hidden>Get a better host voice</button>' + (justInstalled && !played ? '<p class="jp-note jp-from-friend">Here from a friend\'s link? Go back to that page and press Open the game.</p>' : '') + '</div>' +
             '<div class="jp-setup-side"><div class="jp-people" tabindex="-1" hidden><button class="jp-people-close" title="Close" aria-label="Close Play with people">&times;</button><h2>Play with people</h2>' + hereBox() + '<div class="jp-online-slot"></div></div><div class="jp-kit" tabindex="-1" hidden></div></div></div>'
         );
@@ -2429,7 +2443,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         return 'The scores as we begin Double Jeopardy: ' + standingsSentence() + ' ' + starter;
     }
     function roundEndLine(round) {
-        return round == 'J' ? 'And that\'s the end of the Jeopardy round.' : 'That\'s the end of Double Jeopardy. Coming up: Final Jeopardy.';
+        return round == 'J' ? (G.short ? 'And that\'s the end of the round. Coming up: Final Jeopardy.' : 'And that\'s the end of the Jeopardy round.') : 'That\'s the end of Double Jeopardy. Coming up: Final Jeopardy.';
     }
     // Online the same money is the same place, so a tie costs nobody rating points over who sits where.
     function placeOnline(who, names) { return online() ? 1 + names.filter(function(n) { return G.scores[n] > G.scores[who]; }).length : names.indexOf(who) + 1; }
@@ -2495,6 +2509,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         G.ghost = online() ? null : ghostForGame(); G.late = { }; G.savedDone = false;
         // The daily game is for one person against the show; a game picked up later keeps the day it began.
         G.daily = online() || G.ghost || G.humans.length != 1 ? '' : from ? from.daily || '' : dailyHere();
+        G.short = online() ? false : from ? !!from.short : shortNext();
         if (G.ghost) setupVoices();
         if (!(from && from.online)) { await voicesReady(tok); if (!alive(tok)) return; }
         G.scores = { };
@@ -2548,7 +2563,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             if (!alive(tok)) return;
             resumed = false;
         }
-        if ((fromRound == 'J' || fromRound == 'DJ') && roundNums('DJ').length) {
+        if ((fromRound == 'DJ' || (fromRound == 'J' && !G.short)) && roundNums('DJ').length) {
             if (!resumed) {
                 // Lowest score picks first in Double Jeopardy! (the last-ranked player; ties rank you higher)
                 let names = ranked(G.scores);
@@ -2573,7 +2588,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     function keepUnfinished() {
         if (online() || G.ghost || !gameId() || !G.round) return;
         let all = unfinishedAll();
-        all[gameId()] = { t: Date.now(), daily: G.daily || '', round: G.round, control: G.control, champ: G.champ, players: allPlayers(), humans: humans().slice(),
+        all[gameId()] = { t: Date.now(), daily: G.daily || '', short: !!G.short, round: G.round, control: G.control, champ: G.champ, players: allPlayers(), humans: humans().slice(),
             scores: G.scores, played: G.played, results: G.results, stats: G.stats, cresults: G.cresults, trajectory: G.trajectory, hstats: G.hstats };
         Object.keys(all).sort(function(a, b) { return all[b].t - all[a].t; }).slice(5).forEach(function(k) { delete all[k]; });     // the five most recent
         putUnfinished(all);
@@ -5690,6 +5705,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             let e = gameEntry({ id: stamp + (i ? '-' + i : ''), date: date, game: gameTitle(), gameId: gameId() }, hm);
             if (online()) { e.human = hm; e.player = YOU; e.online = G.online.mode; }   // an online game is yours, under your own name at the podium
             if (G.daily) e.daily = G.daily;
+            if (G.short) e.short = true;
             return e;
         });
         for (let e of G.recordedAll) list.push(e);
@@ -5859,13 +5875,17 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 tile(t.fjRate == null ? dash : t.fjRate + '%', 'of ' + t.fjN + ' Final Jeopardy! answers right') + tile(t.fjAvg == null ? dash : money(t.fjAvg), 'average Final Jeopardy! wager') +
                 tile(t.avgCoryat == null ? dash : money(t.avgCoryat), 'average Coryat') + tile(t.bestCoryat == null ? dash : money(t.bestCoryat), 'best Coryat') + '</div><p class="jp-note">' + CORYAT + '</p></details>';
     }
-    function scoresPanelHtml(currentId, player) {
+    // Whole games and short ones are ranked apart: there's three times the money in a whole one.
+    function scoresPanelHtml(currentId, player, short) {
         player = player || YOU;
         let everyone = savedPlayers();
         let pick = everyone.length > 1 ? '<p class="jp-player-pick">' + everyone.map(function(p) { return '<button class="jp-btn jp-secondary jp-small' + (p == player ? ' jp-on' : '') + '" data-player="' + esc(p) + '">' + esc(p) + '</button>'; }).join(' ') + '</p>' : '';
-        let list = loadScores().filter(function(e) { return entryPlayer(e) == player; }).sort(function(a, b) { return b.score - a.score || (a.date < b.date ? 1 : -1); });
+        let list = loadScores().filter(function(e) { return entryPlayer(e) == player; }).sort(function(a, b) { return b.score - a.score || (a.date < b.date ? 1 : -1); }), every = list;
+        let shorts = list.filter(function(e) { return e.short; }).length; short = shorts == list.length || (!!short && shorts > 0);
+        if (shorts && shorts < list.length) pick += '<p class="jp-length-pick">' + [ [ '', 'Whole games' ], [ '1', 'Short games' ] ].map(function(o) { return '<button class="jp-btn jp-secondary jp-small' + (!!o[0] == short ? ' jp-on' : '') + '" data-short="' + o[0] + '">' + o[1] + '</button>'; }).join(' ') + '</p>';
+        list = list.filter(function(e) { return !e.short == !short; });
         if (!list.length) return pick + '<p class="jp-note">No games finished yet. Finish one and it lands here.</p>';
-        let best = list[0], games = list.length, t = statsSummary(list);
+        let best = list[0], games = list.length, sk = statsSummary(every), t = Object.assign(statsSummary(list), { winStreak: sk.winStreak, bestWinStreak: sk.bestWinStreak, dayStreak: sk.dayStreak, bestDayStreak: sk.bestDayStreak });
         let rows = list.slice(0, 25).map(function(e, i) {
             let d = new Date(e.date), acc = e.answered ? Math.round(100 * e.correct / e.answered) : 0;
             let vs = (e.others || [ ]).length ? '<div class="jp-note">with ' + esc(e.others.map(function(o) { return o.name; }).join(', ')) + (e.contestants && e.contestants.length ? '' : ', no archive contestants') + '</div>' : '';
@@ -5876,13 +5896,15 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             '<table class="jp-results jp-scores"><tr><th>#</th><th>Game</th><th>Date</th><th>' + (player == YOU ? 'Your score' : 'Score') + '</th><th>Coryat</th><th>Result</th><th>Answers right</th></tr>' + rows + '</table>' +
             (games > 25 ? '<p class="jp-note">Top 25 of ' + games + '.</p>' : '');
     }
-    function showScores(backTo, player) {
-        let panel = showPanel('<div class="jp-head-row"><h1>High scores</h1><button class="jp-btn jp-back" data-esc>Back</button></div>' + scoresPanelHtml(G.recorded && G.recorded.id, player) +
+    function showScores(backTo, player, short) {
+        if (short == null) short = G.recorded ? !!G.recorded.short : S.gameLength == 'short';
+        let panel = showPanel('<div class="jp-head-row"><h1>High scores</h1><button class="jp-btn jp-back" data-esc>Back</button></div>' + scoresPanelHtml(G.recorded && G.recorded.id, player, short) +
             (loadScores().length ? '<p><button class="jp-btn jp-secondary jp-small jp-clear-scores">Clear all high scores</button></p>' : ''));
         panel.querySelector('.jp-back').onclick = backTo;
         let clear = panel.querySelector('.jp-clear-scores');
         if (clear) clear.onclick = function() { if (confirm('Clear all high scores?')) { saveScores([ ]); showScores(backTo); } };
-        panel.querySelectorAll('.jp-player-pick button').forEach(function(b) { b.onclick = function() { showScores(backTo, b.dataset.player); }; });
+        panel.querySelectorAll('.jp-player-pick button').forEach(function(b) { b.onclick = function() { showScores(backTo, b.dataset.player, short); }; });
+        panel.querySelectorAll('.jp-length-pick button').forEach(function(b) { b.onclick = function() { showScores(backTo, player, !!b.dataset.short); }; });
         setHint('');
     }
 
@@ -5898,9 +5920,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     // What the tiles leave out, for whoever wants it.
     function moreNumbers() {
         return (G.recordedAll || [ G.recorded ]).map(function(entry) {
-            let hm = entry.human || entryPlayer(entry), all = loadScores().filter(function(e) { return entryPlayer(e) == entryPlayer(entry); }), t = statsSummary(all);
+            let hm = entry.human || entryPlayer(entry), all = loadScores().filter(function(e) { return entryPlayer(e) == entryPlayer(entry) && !e.short == !entry.short; }), t = statsSummary(all);
             let bits = [ ]; if (!online() && humans().length == 1) bits.push('races lost to the others: ' + G.stats.buzzLost);
-            if (all.length > 1) { bits.push('games won on this computer: ' + t.winRate + '%'); if (t.avgCoryat != null) bits.push('average Coryat: ' + money(t.avgCoryat)); }
+            if (all.length > 1) { bits.push((entry.short ? 'short games' : 'games') + ' won on this computer: ' + t.winRate + '%'); if (t.avgCoryat != null) bits.push('average Coryat: ' + money(t.avgCoryat)); }
             return bits.length ? '<p class="jp-note">' + (humans().length > 1 ? '<b>' + esc(hm) + '</b>: ' : '') + capital(bits.join('; ')) + '.</p>' : '';
         }).join('');
     }
@@ -5920,9 +5942,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let saved = loadScores(), multi = humans().length > 1;
         let sections = (G.recordedAll || [ G.recorded ]).map(function(entry) {
             let hm = entry.human || entryPlayer(entry), h = (G.hstats || { })[hm] || { };
-            let all = saved.filter(function(e) { return entryPlayer(e) == entryPlayer(entry); }).sort(function(a, b) { return b.score - a.score; });
+            let mineAll = saved.filter(function(e) { return entryPlayer(e) == entryPlayer(entry); }), all = mineAll.filter(function(e) { return !e.short == !entry.short; }).sort(function(a, b) { return b.score - a.score; });
             let rank = all.findIndex(function(e) { return e.id == entry.id; }) + 1;
-            let t = statsSummary(all);
+            let t = statsSummary(mineAll);
             let yours = hm == YOU || (online() && isMe(hm)), dds = humanRecs(hm).filter(function(r) { return r.kind == 'dd'; }), nDD = dds.length;
             let tile = function(big, small, lit) { return '<div class="jp-tile' + (lit ? ' jp-on' : '') + '"><b>' + big + '</b><span>' + small + '</span></div>'; };
             let high = rank == 1 && all.length > 1, sweeps = h.sweeps ? (yours ? 'You' : esc(hm)) + ' ran ' + (h.sweeps == 1 ? 'a whole category.' : h.sweeps + ' whole categories.') : '';
@@ -5931,7 +5953,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             return (multi && !online() ? '<h2>' + esc(hm) + '</h2>' : '') + (online() ? ratingLine() : '') +
                 '<div class="jp-tiles">' + tile(entry.correct + ' of ' + entry.answered, 'answers right') + (nDD ? tile(dds.filter(function(r) { return r.outcome == 'right'; }).length + ' of ' + nDD, nDD == 1 ? 'Daily Double' : 'Daily Doubles') : '') +
                     tile(h.buzzWins || 0, 'rang in first') + tile(h.lockouts || 0, 'too early') +
-                    tile('#' + rank + '<i> of ' + all.length + '</i>', high ? 'new high score!' : (yours ? 'of your games' : 'of their games'), high) + '</div>' +
+                    tile('#' + rank + '<i> of ' + all.length + '</i>', high ? 'new high score!' : 'of ' + (yours ? 'your' : 'their') + (entry.short ? ' short' : '') + ' games', high) + '</div>' +
                 (sweeps || streak ? '<p>' + [ sweeps, streak ].filter(Boolean).join(' ') + '</p>' : '') +
                 '<p class="jp-tile-links"><button class="jp-btn jp-secondary jp-small jp-scores" data-player="' + esc(entryPlayer(entry)) + '">High scores</button> ' +
                 (hm == entryPlayer(G.recorded) && !online() ? '<button class="jp-btn jp-secondary jp-small jp-edit-results" title="A call the judge got wrong, Final Jeopardy! included: changes the standings and the saved game">Edit results</button>' : '') + '</p>';
@@ -5944,7 +5966,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
               '<div class="jp-less">' + (nextGameLink() ? '<button class="jp-btn jp-secondary jp-small jp-again">Play again</button> ' : '') +
               (prevGameLink() ? '<button class="jp-btn jp-secondary jp-small jp-prev" title="The game before this one opens ready to start">Previous game</button> ' : '') +
               '<button class="jp-btn jp-secondary jp-small jp-close">Back to the page</button></div>';
-        let sub = online() ? esc(modeLabel(G.online.mode)) + ' · ' + esc(gameTitle()) : esc(gameTitle()) + (nextGameLink() ? '' : ' · the newest game in the archive, so there is no next game yet');
+        let sub = online() ? esc(modeLabel(G.online.mode)) + ' · ' + esc(gameTitle()) : (G.short ? 'Short game · ' : '') + esc(gameTitle()) + (nextGameLink() ? '' : ' · the newest game in the archive, so there is no next game yet');
         let chart = dynamicsChart(720, 440);
         let mine = online() ? G.recorded : (G.recordedAll || [ ]).slice().sort(function(a, b) { return b.score - a.score; })[0];
         // After a few finished games, one quiet line asking for a rating; either answer ends it for good.
@@ -5984,14 +6006,14 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let p = t.split('~'), score = parseInt(p[1], 10), cor = parseInt(p[2], 10);
         let name = String(p[0] || '').replace(/[^\p{L}\p{N} .'\-]/gu, '').trim().slice(0, 20);
         if (!name || !isFinite(score) || Math.abs(score) > 1000000) return null;
-        return { name: name, score: score, coryat: isFinite(cor) && Math.abs(cor) <= 1000000 ? cor : null, run: typeof JPGhost !== 'undefined' ? JPGhost.decode(p[3]) : null };
+        return { name: name, score: score, coryat: isFinite(cor) && Math.abs(cor) <= 1000000 ? cor : null, run: typeof JPGhost !== 'undefined' ? JPGhost.decode(p[3]) : null, short: p[4] == 's' };
     }
-    function challengeLink(name, entry) { return SITE + '#challenge=' + encodeURIComponent([ gameId(), name.replace(/~/g, ''), entry.score, entry.coryat == null ? '' : entry.coryat ].concat(myRun() || [ ]).join('~')).replace(/%20/g, '+'); }
+    function challengeLink(name, entry) { return SITE + '#challenge=' + encodeURIComponent([ gameId(), name.replace(/~/g, ''), entry.score, entry.coryat == null ? '' : entry.coryat ].concat(entry.short ? [ myRun() || '', 's' ] : myRun() || [ ]).join('~')).replace(/%20/g, '+'); }
     function inviteLink(code, game) { return SITE + '#join=' + encodeURIComponent(code + '~' + game); }
     function challengeBanner() {
         if (!challenge) return '';
-        if (!challenge.run || humanNames().length != 1) return '<div class="jp-challenge"><b>' + esc(challenge.name) + '</b> scored <b>' + money(challenge.score) + '</b> on this game. Beat that.</div>';
-        return '<div class="jp-challenge"><b>Play against ' + esc(challenge.name) + '</b>, who scored <b>' + money(challenge.score) + '</b> on this game. They ring in when they did that day and know what they knew.</div>';
+        if (!challenge.run || humanNames().length != 1) return '<div class="jp-challenge"><b>' + esc(challenge.name) + '</b> scored <b>' + money(challenge.score) + '</b> on ' + (challenge.short ? 'a short version of ' : '') + 'this game. Beat that.</div>';
+        return '<div class="jp-challenge"><b>Play against ' + esc(challenge.name) + '</b>, who scored <b>' + money(challenge.score) + '</b> on ' + (challenge.short ? 'a short version of ' : '') + 'this game. They ring in when they did that day and know what they knew.</div>';
     }
     function challengeResult(entry) {
         if (!challenge || !entry) return '';
@@ -6061,7 +6083,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     function goToNextGame() { goToGame(nextGameLink()); }
     // ---- today's game (daily.js): the date picks it, the page here checks that the archive has enough of it ----
     let dailyKey = null;                                  // the day this page's game belongs to; '' for any other game
-    function dailyParts() { return { clues: roundNums('J').length + roundNums('DJ').length, people: archiveNames().length, final: !!fjInfo() }; }
+    function dailyParts() { return { clues: roundNums('J').length, people: archiveNames().length, final: !!fjInfo() }; }
     function dailyHere() {
         if (dailyKey != null) return dailyKey;
         if (typeof JPDaily == 'undefined') return '';
@@ -6082,7 +6104,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     }
     function dailyBanner() {
         let day = challenge || online() ? '' : dailyHere();
-        return day ? '<div class="jp-challenge jp-daily"><b>' + esc(JPDaily.name(day)) + '.</b> Everyone gets this one today, and your first try counts.</div>' : '';
+        return day ? '<div class="jp-challenge jp-daily"><b>' + esc(JPDaily.name(day)) + '.</b> One round and the final, the same for everyone today. Your first try counts.</div>' : '';
     }
     function dailyResult() {
         let recs = humanRecs().map(function(r) { return { round: r.kind == 'fj' ? 'FJ' : r.round, outcome: r.outcome }; }), d = DIFFICULTY[S.difficulty];

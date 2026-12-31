@@ -1,13 +1,13 @@
-// daily.js -- today's game: one game a day, the same for everyone who plays that day, and a result
-// to share that gives nothing away. The date alone picks the game, so there is nothing to ask a
+// daily.js -- today's game: one short game a day (the first round and the final), the same for
+// everyone who plays that day, and a result to share that gives nothing away. The date alone picks the game, so there is nothing to ask a
 // server; what you did with it stays in the extension's own storage on this computer.
 var JPDaily = (function() {
-    const KEY = 'jpLiveDaily', FIRST_DAY = '2026-12-25';      // the day of game 1
+    const KEY = 'jpLiveDaily', FIRST_DAY = '2027-01-01';      // the day of game 1
     // The archive games the pick is made from. The step has no factor in common with the count, so no
     // game comes back until all of them have had their day (almost seven years).
     const FROM = 7000, COUNT = 2500, STEP = 1489, OFFSET = 611;
     const TRIES = 12;       // a game the archive has only in part is passed over for the one after it
-    const ENOUGH = 54;      // of the 60 clues; a few left on the board at the end of a round are normal
+    const ENOUGH = 27;      // of the first round's 30 clues; a few left on the board at the end are normal
 
     function pad(n) { return String(n).padStart(2, '0'); }
     function dayKey(d) { d = d || new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -64,7 +64,7 @@ var JPDaily = (function() {
     const PLACES = [ '', 'won', 'came 2nd', 'came 3rd', 'came 4th' ];
     function name(key) { let n = number(key); return n > 0 ? 'Daily game #' + n : 'Daily game'; }
     // res: { run, score, place, of, level, one, two, fin }
-    function rows(res) { return [ [ 'Round 1', res.one ], [ 'Round 2', res.two ], [ 'Final', res.fin ] ].filter(function(r) { return r[1]; }).map(function(r) { return r[0] + ' ' + r[1]; }); }
+    function rows(res) { return [ [ res.two ? 'Round 1' : 'Round', res.one ], [ 'Round 2', res.two ], [ 'Final', res.fin ] ].filter(function(r) { return r[1]; }).map(function(r) { return r[0] + ' ' + r[1]; }); }
     function shareText(key, res, link) {
         return [ 'J-Play Live ' + name(key).toLowerCase(), money(res.score) + (res.of > 1 && PLACES[res.place] ? ', ' + PLACES[res.place] : '') + (res.level ? ' (' + res.level + ')' : '') ]
             .concat(rows(res), link).join('\n');

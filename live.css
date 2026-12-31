@@ -450,6 +450,20 @@ table.jp-rewind td.jp-rw-info { min-width: 14em; }
 .jp-setup-panel .jp-start:not(.jp-secondary), .jp-setup-panel .jp-go-on { min-height: 2.9em; margin-right: 8px; padding: 0 1.7em; font-size: 1.25em; }
 #jp_live .jp-setup-main .jp-mic-first { margin-top: calc(8px - clamp(12px, 3vh, 34px)); }
 .jp-setup-side { display: flex; flex-direction: column; gap: 16px; }
+.jp-ready { display: flex; align-items: stretch; gap: 40px; }
+.jp-ready-main { display: flex; flex-direction: column; justify-content: center; gap: clamp(12px, 3vh, 34px); min-width: 0; }
+.jp-ready-main > * { margin: 0; }
+.jp-ready .jp-quick { max-width: 32.5em; }      /* the level, then how you answer and how long */
+/* Everyone at a stand, on the dark half of a stage: beside the choices, where there's room for it. */
+.jp-lineup { display: none; }
+.jp-alone .jp-lineup { flex: 1; min-width: 330px; display: flex; align-items: flex-end; justify-content: center; gap: 10px; padding: 0 8px; border-radius: 12px;
+    background: radial-gradient(ellipse 60% 26px at 50% 100%, rgba(8, 13, 64, 0.9), transparent), radial-gradient(ellipse 75% 90% at 50% 100%, rgba(92, 119, 255, 0.5), transparent); }
+.jp-stand { flex: 1 1 0; min-width: 0; max-width: 150px; display: flex; flex-direction: column; align-items: center; }
+.jp-stand .jp-lamp { width: clamp(38px, 7vh, 60px); height: clamp(38px, 7vh, 60px); margin-bottom: 7px; box-shadow: 0 0 26px 6px rgba(255, 204, 51, 0.35); }
+.jp-stand .jp-lamp svg { width: 100%; height: 100%; display: block; opacity: 1; }
+.jp-stand b { width: 100%; height: clamp(90px, 19vh, 190px); padding: 1em 6px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center;
+    font: 700 clamp(16px, 2.6vh, 25px)/1.2 var(--clue); color: #fff; background: linear-gradient(var(--tile-up), var(--deep)); clip-path: polygon(0 0, 100% 0, 90% 100%, 10% 100%); border-top: 6px solid #6f86ff; }
+.jp-stand.jp-you b { color: #0a1145; background: linear-gradient(#fff, #cfd6ff); border-top-color: var(--yellow); }
 .jp-kit, .jp-people { padding: 20px 24px 18px; border-radius: 16px; background: var(--panel); }
 .jp-people { flex: 1; }
 .jp-kit h2, .jp-people h2 { margin: 0 0 0.35em; font-family: var(--clue); font-size: 1.4em; }
@@ -465,7 +479,9 @@ table.jp-rewind td.jp-rw-info { min-width: 14em; }
 /* What isn't needed to play alone: a button each under the stage; opened, a panel beside it */
 .jp-setup-grid { grid-template-rows: minmax(0, 1fr) auto; }
 .jp-setup-side { grid-column: 2; grid-row: 1 / span 2; }
-.jp-setup-grid.jp-alone { grid-template-columns: minmax(0, 1fr); width: 100%; max-width: 1240px; margin: 0 auto; }
+.jp-setup-grid.jp-alone { grid-template-columns: minmax(0, 1fr); width: 100%; max-width: max(1240px, 145vh); margin: 0 auto; }
+.jp-setup-grid:not(.jp-alone) .jp-how { gap: 18px; }
+.jp-setup-grid:not(.jp-alone) .jp-how svg { display: none; }       /* beside the people panel the words need the width */
 .jp-setup-grid.jp-alone .jp-setup-side { display: none; }
 .jp-doors { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 26px; }
 #jp_live .jp-doors p { margin: 6px 0; }
@@ -484,7 +500,10 @@ table.jp-rewind td.jp-rw-info { min-width: 14em; }
     .jp-setup-side > * { flex: 1; min-width: 0; }
 }
 
+@media (max-width: 1100px) { .jp-alone .jp-lineup { display: none; } }
+@media (max-height: 760px) { .jp-setup-main { gap: 14px; padding-top: 30px; padding-bottom: 30px; } .jp-setup-main .jp-ready-main { gap: 12px; } .jp-setup-main .jp-quick { row-gap: 7px; } #jp_live .jp-setup-main .jp-pace { margin-top: -6px; } #jp_live .jp-setup-main .jp-mic-first { margin-top: -5px; } }
 @media (max-width: 1100px), (max-height: 620px) {
+    .jp-setup-main .jp-ready-main { gap: 14px; }
     .jp-setup-main { gap: 14px; padding: 32px 38px; }
     #jp_live .jp-setup-main .jp-pace { margin-top: -8px; } #jp_live .jp-setup-main .jp-mic-first { margin-top: -6px; }
     .jp-how { gap: 14px; }

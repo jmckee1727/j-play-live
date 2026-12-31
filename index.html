@@ -45,7 +45,7 @@
     <section>
       <h2>What else it does</h2>
       <dl class="more">
-        <div><dt>A game of the day</dt><dd>Once you’ve played, there’s one game a day that’s the same for everyone, with a result to share that gives no answers away.</dd></div>
+        <div><dt>A game of the day</dt><dd>A short one, about 10 minutes, the same for everyone that day, with a result to share that gives no answers away.</dd></div>
         <div><dt>Play a friend, live</dt><dd>Send a link and you’re on the same board from your own computers. This part needs a free account.</dd></div>
         <div><dt>Or whenever they like</dt><dd>After a game, Challenge a friend copies a link with your whole game in it. They play against you, ringing in when you did.</dd></div>
         <div><dt>Two or three at one keyboard</dt><dd>Everyone gets a name, a key and a score.</dd></div>
@@ -84,7 +84,7 @@
     var game, title, text, hash, note;
     if (daily) {
       game = JPDaily.gameFor(JPDaily.dayKey(), 0);
-      title = 'Play today\u2019s game'; text = 'One archived game a day, the same for everyone who plays. The host reads the clues, you ring in and answer, and at the end you get a result to send back.';
+      title = 'Play today\u2019s game'; text = 'One short game a day, about 10 minutes, the same for everyone who plays. The host reads the clues, you ring in and answer, and at the end you get a result to send back.';
       hash = '#jplive-daily'; note = 'No account needed.';
     } else if (m[1] == 'challenge') {
       game = parseInt(parts[0], 10);
@@ -92,8 +92,9 @@
       if (!(game > 0) || !name || !isFinite(score) || Math.abs(score) > 1e6) return;
       var run = /^1[A-Za-z0-9_-]{122}$/.test(parts[4] || '') ? parts[4] : '';
       title = name + ' scored ' + money(score) + '. Beat that.';
-      text = 'You get the same archived Jeopardy! game: the host reads the clues, you ring in and answer, ' + (run ? 'and ' + name + ' plays along from the game they finished: ringing in when they did, knowing what they knew.' : 'and your score goes up against ' + name + '\u2019s at the end.');
-      hash = '#jplive-challenge=' + encodeURIComponent([name, score, parts[3] || ''].concat(run || []).join('~'));
+      text = 'You get the same archived Jeopardy! game: the host reads the clues, you ring in and answer, ' + (run ? 'and ' + name + ' plays along from the game they finished: ringing in when they did, knowing what they knew.' : 'and your score goes up against ' + name + '\u2019s at the end.') + (parts[5] == 's' ? ' One round and the final, about 10 minutes.' : '');
+      var short = parts[5] == 's';
+      hash = '#jplive-challenge=' + encodeURIComponent([name, score, parts[3] || ''].concat(short ? [run, 's'] : run || []).join('~'));
       note = 'No account needed.';
     } else {
       var code = String(parts[0] || '').toUpperCase(); game = parseInt(parts[1], 10);

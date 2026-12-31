@@ -70,7 +70,7 @@ w.addEventListener('error', e => errors.push('window.error: ' + (e.error && e.er
 process.on('unhandledRejection', r => errors.push('unhandledRejection: ' + (r && r.stack || r)));
 
 // ---- load the extension scripts in order (one global scope, like a content-script world)
-for (const f of ['played.js', 'archive.js', 'clock.js', 'audio.js', 'judge.js', 'wagers.js', 'interpret.js', 'reader.js', 'names.js', 'neural.js', 'ear.js', 'live.js']) {
+for (const f of ['daily.js', 'played.js', 'archive.js', 'clock.js', 'audio.js', 'judge.js', 'wagers.js', 'interpret.js', 'reader.js', 'names.js', 'neural.js', 'ear.js', 'live.js']) {
   try { w.eval(fs.readFileSync(path.join(EXT, f), 'utf8')); }
   catch (e) { errors.push('load ' + f + ': ' + e.stack); }
 }

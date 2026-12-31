@@ -5,7 +5,7 @@ const { spawn } = require('child_process'), path = require('path'), os = require
 const T = __dirname, node = process.execPath;
 const N = +process.argv[2] || Math.max(1, os.cpus().length - 1), only = process.argv[3] ? new RegExp(process.argv[3]) : null;
 const MODES = [ 'PLAIN=1', 'SWEEP=1', 'MULTI=2', 'MULTI=3', 'CHAMP=1', 'NOCONT=1', 'EDIT=1', 'CASCADE=1', 'CONTROL=1', 'CONCEDE=1', 'REWIND=1', 'REWINDFJ=1', 'PAUSE=1', 'MEDIA=full', 'NOINTRO=1', 'EASY=1' ];
-let jobs = [ 'online/join_test.js', 'online/replay_test.js', 'messages_test.js', 'online/match_hour_test.js', 'voice_lines_test.js', 'judge/judge_test.js', 'keys_test.js', 'ghost_test.js', 'settings_test.js', 'newcomer_test.js' ]
+let jobs = [ 'online/join_test.js', 'online/replay_test.js', 'messages_test.js', 'online/match_hour_test.js', 'voice_lines_test.js', 'judge/judge_test.js', 'keys_test.js', 'ghost_test.js', 'settings_test.js', 'newcomer_test.js', 'daily_unit.js', 'daily_test.js' ]
     .filter(f => require('fs').existsSync(path.join(T, f))).map(f => ({ name: f, args: [ path.join(T, f) ], env: { }, ok: (code) => code == 0 }));
 jobs = jobs.concat(MODES.map(m => ({ name: 'game ' + m, args: [ path.join(T, 'harness.js') ], env: Object.assign({ FIXTURE: process.env.FIXTURE || 'synthetic' }, Object.fromEntries([ m.split('=') ])), ok: (code, out) => /^ERRORS: 0/m.test(out) })));
 if (only) jobs = jobs.filter(j => only.test(j.name));

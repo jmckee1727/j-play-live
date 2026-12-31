@@ -100,7 +100,7 @@ async function viaLink(p, link) {
     if (link.startsWith(SITE)) { await p.page.click('#invite-go'); clicks++; }
     await p.page.waitForSelector('.jp-acct-email, .jp-ready', { timeout: 20000 });
     if (await p.page.$('.jp-acct-email')) await signUp(p);
-    await p.page.click('.jp-ready', { timeout: 40000 });
+    await p.page.click('button.jp-ready', { timeout: 40000 });
 }
 async function begin(ps) {
     await ps[0].page.waitForSelector('.jp-start-room:not([disabled])', { timeout: 20000 }); await ps[0].page.click('.jp-start-room');

@@ -160,8 +160,8 @@ async function scenario(browser, name, who) {
                 await setNet(host.name, 'cut'); await wait(7000); await setNet(host.name, 'up'); await wait(4000);
                 check('a short drop does not close the lobby', !(await host.page.$('.jp-code, .jp-invite-code') === null) && !/lobby closed/i.test(await host.page.textContent('.jp-panel')), (await host.page.textContent('.jp-panel')).replace(/\s+/g, ' ').slice(0, 200));
             }
-            for (const p of ps.slice(1)) { await p.page.fill('.jp-join-code', code); await p.page.click('.jp-join'); await p.page.click('.jp-ready', { timeout: 40000 }); }
-            await host.page.waitForSelector('.jp-start-room:not([disabled])', { timeout: 40000 }).catch(async e => { throw new Error('the lobby: ' + (await Promise.all(ps.map(async p => p.name + ' sees: ' + (await p.page.textContent('.jp-panel')).replace(/\s+/g, ' ').slice(0, 260)))).join(' | ')); });
+            for (const p of ps.slice(1)) { await p.page.fill('.jp-join-code', code); await p.page.click('.jp-join'); await p.page.click('button.jp-ready', { timeout: 40000 }); }
+            await host.page.waitForSelector('.jp-start-room:not([disabled])', { timeout: 40000 }).catch(async e => { throw new Error('the lobby: ' + (await Promise.all(ps.slice().reverse().map(async p => p.name + ' sees: ' + (await p.page.textContent('.jp-panel')).replace(/\s+/g, ' ').replace(/^.*?(Copy code|Leave)/, '').slice(0, 330)))).join(' | ')); });
             await host.page.click('.jp-start-room');
         }
         const tq = Date.now();

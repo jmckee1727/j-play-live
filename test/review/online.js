@@ -34,14 +34,14 @@ async function player(name, set) {
 }
 let nextName = 0; const two = async (a, b) => Promise.all([ player(NAMES[nextName++], a), player(NAMES[nextName++], b) ]);
 async function lobby(h, g) { await h.click('.jp-online-box .jp-lobby'); const code = (await h.textContent('.jp-invite-code, .jp-code')).trim().slice(-6); await g.fill('.jp-join-code', code); await g.click('.jp-join'); await g.waitForSelector('.jp-ready', { timeout: 15000 }); return code; }
-async function started(h, g) { await lobby(h, g); await g.click('.jp-ready'); await h.waitForSelector('.jp-start-room:not([disabled])', { timeout: 15000 }); await h.click('.jp-start-room'); await Promise.all([ h, g ].map(p => p.waitForFunction(() => window.jpLiveDebug && jpLiveDebug.state && jpLiveDebug.state.round == 'J', null, { timeout: 45000 }))); }
+async function started(h, g) { await lobby(h, g); await g.click('button.jp-ready'); await h.waitForSelector('.jp-start-room:not([disabled])', { timeout: 15000 }); await h.click('.jp-start-room'); await Promise.all([ h, g ].map(p => p.waitForFunction(() => window.jpLiveDebug && jpLiveDebug.state && jpLiveDebug.state.round == 'J', null, { timeout: 45000 }))); }
 const h1 = p => p.evaluate(() => (document.querySelector('.jp-panel h1') || { }).textContent || '');
 const T = {
     // The host has Lobby settings open when the guest presses Ready.
     async lobbySettings() {
         const [ h, g ] = await two(); await lobby(h, g); await wait(3000);
         await h.click('.jp-room-settings'); await h.waitForSelector('.jp-form'); await h.selectOption('.jp-form select[data-s="difficulty"]', 'champion'); await wait(200);
-        await g.click('.jp-ready'); let shut = false; for (let i = 0; i < 16 && !shut; i++) { await wait(500); shut = !(await h.$('.jp-form')); }
+        await g.click('button.jp-ready'); let shut = false; for (let i = 0; i < 16 && !shut; i++) { await wait(500); shut = !(await h.$('.jp-form')); }
         const room = await sql("select settings->>'difficulty' from rooms r join room_players p on p.room_id = r.id join profiles f on f.id = p.user_id where f.name = 'Test " + h.nm + "' order by r.created_at desc limit 1");
         say('Lobby settings closes by itself when the guest gets ready, and the change is dropped', shut && room != 'champion', { closed: shut, chosen: 'champion', room }); await h.context().close(); await g.context().close();
     },
@@ -62,7 +62,7 @@ const T = {
     },
     // "Starting in 3... 2... 1..." on the guest's screen.
     async countdown() {
-        const [ h, g ] = await two(); await lobby(h, g); await g.click('.jp-ready'); await h.waitForSelector('.jp-start-room:not([disabled])', { timeout: 15000 });
+        const [ h, g ] = await two(); await lobby(h, g); await g.click('button.jp-ready'); await h.waitForSelector('.jp-start-room:not([disabled])', { timeout: 15000 });
         await g.evaluate(() => { window.__n = [ ]; setInterval(() => { const m = /Starting in (\d+)/.exec((document.querySelector('.jp-online-status') || { }).textContent || ''); if (m && __n[__n.length - 1] != m[1]) __n.push(m[1]); }, 30); });
         await h.click('.jp-start-room'); await g.waitForFunction(() => window.jpLiveDebug && jpLiveDebug.state && jpLiveDebug.state.round == 'J', null, { timeout: 30000 });
         const n = await g.evaluate(() => __n.join(' ')); say('the guest\'s countdown counts the wrong way', n != '3 2 1', n); await h.context().close(); await g.context().close();

@@ -33,7 +33,7 @@ let bad = 0; const ok = (n, c, i) => { if (!c) bad++; console.log((c ? 'PASS ' :
             const i = q('.jp-answer.jp-show .jp-input'); if (i && !ans) { const s = G(), c = s.round == 'FJ' ? clues[61].correct_response : s.current && s.current.correct; i.value = 'what is ' + String(c || '').replace(/<[^>]+>/g, ''); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); } ans = i || null; }, 30); }, upTo);
 
     let p = await open(GAME); await p.click('#live_btn'); await p.waitForSelector('.jp-start');
-    ok('a whole game unless you say otherwise, and it says how long', await pressed(p) == 'Whole game' && /about 25 minutes/.test(await p.textContent('.jp-pace')));
+    ok('a whole game unless you say otherwise, and it says how long', await pressed(p) == 'Whole game' && /about 20 minutes/.test(await p.textContent('.jp-pace')));
     await p.click('[data-q=gameLength] [data-v=short]'); ok('Short says how long too', await pressed(p) == 'Short' && /One round and the final: about 10 minutes/.test(await p.textContent('.jp-pace')), await p.textContent('.jp-pace')); await shot(p, '1-short-chosen');
     ok('everyone is on the stage', await p.locator('.jp-stand').count() == 4 && await p.locator('.jp-stand.jp-you').count() == 1);
     await p.click('.jp-start'); await play(p, 2); await p.waitForFunction(() => window.__stopped, null, { timeout: 60000 }); await p.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem('jpLiveUnfinished') || '{}')).some(u => Object.keys(u.played).length >= 2));
@@ -56,6 +56,6 @@ let bad = 0; const ok = (n, c, i) => { if (!c) bad++; console.log((c ? 'PASS ' :
     p = await open(go); await p.waitForSelector('.jp-start'); ok('and is played as one, with no length to choose', /short version/.test(await p.textContent('.jp-challenge')) && !(await p.isVisible('[data-q=gameLength]')) && /10 minutes/.test(await p.textContent('.jp-pace'))); await shot(p, '5-challenge');
     ok('the friend is on the stage', /Priya/.test(await p.textContent('.jp-lineup'))); await p.click('.jp-start'); await play(p); await p.waitForSelector('.jp-final-panel', { timeout: 90000 });
     const theirs = await p.evaluate(() => ({ nums: Object.keys(jpLiveDebug.state.played).map(Number), priya: jpLiveDebug.state.scores.Priya })); ok('one round and the final for them as well', theirs.nums.every(n => n < 31 || n > 60) && theirs.priya != null, JSON.stringify(theirs)); await p.context().close();
-    p = await open(GAME + '#jplive-challenge=' + encodeURIComponent('Ann~5000~4000')); await p.waitForSelector('.jp-start'); ok('a challenge from a whole game is a whole one', /25 minutes/.test(await p.textContent('.jp-pace')) && !/short/.test(await p.textContent('.jp-challenge'))); await p.context().close();
+    p = await open(GAME + '#jplive-challenge=' + encodeURIComponent('Ann~5000~4000')); await p.waitForSelector('.jp-start'); ok('a challenge from a whole game is a whole one', /20 minutes/.test(await p.textContent('.jp-pace')) && !/short/.test(await p.textContent('.jp-challenge'))); await p.context().close();
     await browser.close(); console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('FAIL', e.message); process.exit(1); });

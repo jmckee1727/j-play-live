@@ -1296,7 +1296,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
 
     // The three choices most people make before a game, as buttons.
     const PACE = { easy: 'about 1.5 seconds after the lights', medium: 'about half a second after the lights', hard: 'about 0.3 seconds after the lights', champion: 'about 0.2 seconds after the lights: tournament speed', custom: 'at the speed you set in Settings' };
-    const LENGTH_NOTE = { full: 'Two rounds and the final: about 25 minutes.', short: 'One round and the final: about 10 minutes.' };
+    const LENGTH_NOTE = { full: 'Two rounds and the final: about 20 minutes.', short: 'One round and the final: about 10 minutes.' };
     // How long this page's next game is. The daily game is a short one for everyone; a friend's challenge is as long as theirs was.
     function dailySetup() { return !challenge && !online() && humanNames().length == 1 && !!dailyHere(); }
     function shortNext() { return online() ? false : challenge ? !!challenge.short : dailySetup() || S.gameLength == 'short'; }
@@ -5952,7 +5952,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     // After any other game: today's short one, until it's played. Something to come back for.
     function offerDaily(panel) {
         let box = panel.querySelector('.jp-daily-offer');
-        if (!box || typeof JPDaily == 'undefined') return;
+        if (!box || typeof JPDaily == 'undefined' || humans().length != 1) return;
         let today = JPDaily.dayKey();
         JPDaily.read(function(v) {
             if (!box.isConnected || v.done[today] || JPDaily.attemptOf(today, gameId()) == 0) return;

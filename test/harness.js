@@ -58,7 +58,7 @@ w.localStorage.setItem('jpLiveSettings', JSON.stringify({
   voiceEngine: 'system', earEngine: 'chrome', readCategories: false, sfx: true, contestantVoices: false, micMode: 'always', answerMode: 'speech', difficulty: process.env.EASY ? 'easy' : 'custom', customMedian: 700, customSpread: 0.4,
   answerSeconds: 2, buzzWindowSeconds: 1.2, lockoutMs: 150, ddAnswerSeconds: 2, fjSeconds: 2, autoAdvanceMs: 120, mediaCredit: process.env.MEDIA || 'none', settingsVersion: 6, onboardedVoice: true, voicePick: false,
   playerCount: MULTI || 1, players: [ { name: 'Ann', key: ' ' }, { name: 'Bob', key: 'a' }, { name: 'Cy', key: 'l' } ], mousePlayer: MULTI ? 1 : 0, contestantsOn: !process.env.NOCONT,
-  intro: !process.env.NOINTRO,
+  intro: !process.env.NOINTRO, gameLength: process.env.SHORT ? 'short' : 'full',
 }));
 // CHAMP: a lost game, then two won games elsewhere in the archive (played in that order): a 2-day champion with $33,000.
 if (process.env.CHAMP) w.localStorage.setItem('jpLiveScores', JSON.stringify([
@@ -369,6 +369,14 @@ function finish() {
     if (seats[0] != 'Mark' || seats[seats.length - 1] != 'You') errors.push('seating: ' + seats.join(','));
     if (!process.env.NOINTRO && !process.env.FIXTURE && !spoken.some(t => /returning champion, an executive communications lead from Northglenn, Colorado, whose 1-day cash winnings total \$20,800\.\.\. Mark Ramirez/.test(t))) errors.push("no champion introduction for the show's champion");
   }
+  // SHORT=1: the first round and Final Jeopardy!, and the saved game says so.
+  if (process.env.SHORT) {
+    const nums = Object.keys(st.played).map(Number);
+    if (nums.length < 27 || nums.some(n => n > 30 && n < 61)) errors.push('SHORT: clues played ' + nums.join(','));
+    if (spoken.some(t => /Double Jeopardy/.test(t))) errors.push('SHORT: Double Jeopardy! was announced');
+    if (!spoken.some(t => /end of the round\. Coming up: Final Jeopardy/.test(t))) errors.push('SHORT: the way to the final was not announced');
+    if (!saved.every(e => e.short)) errors.push('SHORT: the saved game does not say so');
+  } else if (saved.some(e => e.short) || !Object.keys(st.played).some(n => n > 30)) errors.push('a whole game came out short');
   const humans = st.humans || ['You'];
   console.log('saved entries:', saved.length, saved.map(e => (e.player || 'You') + ' $' + e.score + (e.won ? ' won' : '') + ' coryat ' + e.coryat + ' ' + e.correct + '/' + e.answered).join(' | '));
   if (saved.length != humans.length) errors.push('expected ' + humans.length + ' saved entries, got ' + saved.length);

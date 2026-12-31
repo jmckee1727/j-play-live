@@ -80,8 +80,8 @@ window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
         lobby: async () => { const p = await open(BASE); await start(p); await p.evaluate(st => { Object.defineProperty(JPOnline, 'user', { get: () => ({ id: 'a' }) }); JPOnline.roomState = async () => st; JPOnline.warmup = () => { }; jpLiveDebug.lobby(st); }, LOBBY); await p.waitForTimeout(400); return p; },
     };
     // For the store: the same screens with a game well under way (only when asked for by name).
-    const midgame = async (n, stop) => {
-        const p = await open(Object.assign({ }, BASE, { autoAdvanceMs: 60, difficulty: 'custom', customMedian: 700, customSpread: 'normal', buzzWindowSeconds: 8 })); await start(p); await p.click('.jp-start');
+    const midgame = async (n, stop, extra) => {
+        const p = await open(Object.assign({ }, BASE, { autoAdvanceMs: 60, difficulty: 'custom', customMedian: 700, customSpread: 'normal', buzzWindowSeconds: 8 }, extra)); await start(p); await p.click('.jp-start');
         await p.evaluate(({ n, stop }) => { let ans = null, lit = null; const played = () => Object.keys(jpLiveDebug.state.played || { }).length, q = s => document.querySelector(s); window.__bot = setInterval(() => {
             const cells = [ ...document.querySelectorAll('.jp-cell.jp-pickable') ]; if (cells.length) { if (stop == 'board' && played() >= n) { clearInterval(window.__bot); window.__there = true; return; } cells[(played() * 7) % cells.length].click(); }
             const l = q('.jp-clue.jp-lit'); if (l && l !== lit) { lit = l; if (stop == 'clue' && played() >= n) { clearInterval(window.__bot); window.__there = true; return; } if (played() % 5 != 1 && played() % 5 != 3) document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true })); } if (!l) lit = null;
@@ -103,17 +103,17 @@ window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
         queue: () => online(async p => { await again(p); await p.click('.jp-unrated'); }), leaderboard: () => online(async p => { await again(p); await p.click('.jp-leaderboard'); }),
         pause: async () => { const p = await seeded(); await p.click('.jp-pause-btn'); return p; }, 'pause-settings': async () => { const p = await seeded(); await p.click('.jp-settings-btn'); return p; },
         results: async () => { const p = await seeded(); await p.click('.jp-pause-btn'); await p.click('.jp-show-results'); return p; }, rewind: async () => { const p = await seeded(); await p.click('.jp-pause-btn'); await p.click('.jp-show-rewind'); return p; },
-        roundend: async () => { const p = await seeded(); await p.evaluate(() => { jpLiveDebug.showRoundEnd('J'); }); return p; }, scores: async () => { const p = await open(BASE); await start(p); await p.evaluate(() => document.querySelector('.jp-scores').click()); return p; },
+        roundend: async () => { const p = await seeded(); await p.evaluate(() => { JPClock.pause(); jpLiveDebug.showRoundEnd('J'); }); await p.waitForTimeout(1400); return p; }, scores: async () => { const p = await open(BASE); await start(p); await p.evaluate(() => document.querySelector('.jp-scores').click()); return p; },
         dd: () => midgame(0, 'wager'), 'dd-clue': () => midgame(0, 'ddclue'), fjcat: () => midgame(0, 'fjwager'), fj: () => midgame(0, 'fjanswer'),
         'lobby-guest': async () => { const p = await open(BASE); await start(p); await p.evaluate(st => { Object.defineProperty(JPOnline, 'user', { get: () => ({ id: st.players[st.players.length - 1].user_id }) }); JPOnline.roomState = async () => st; JPOnline.warmup = () => { }; jpLiveDebug.lobby(st); }, LOBBY); await p.waitForTimeout(400); return p; },
         lost: () => online(p => p.evaluate(() => jpLiveDebug.lost())), waiting: () => online(p => p.evaluate(() => jpLiveDebug.waiting({ room: { id: 'r', host: 'b', mode: 'unrated', status: 'playing', archive_game_id: 9537 }, players: [ { user_id: 'a', name: 'Dana' }, { user_id: 'b', name: 'Priya' } ] }))),
     };
     // The end of a game played all the way (a minute or two), with some history behind it.
-    const finished = async () => { const p = await midgame(99, 'end'); await p.evaluate(() => {
+    const finished = async extra => { const p = await midgame(99, 'end', extra); await p.evaluate(() => {
         const mine = JSON.parse(localStorage.getItem('jpLiveScores'))[0], day = 86400000, list = [ mine ];
         [ [ 9800, 7400, 2, false ], [ 14200, 11600, 1, true ], [ 3000, 5200, 3, false ], [ 21400, 15800, 1, true ], [ 12600, 9000, 1, true ], [ -400, 1800, 4, false ], [ 17000, 12200, 1, true ] ].forEach((x, i) => list.unshift(Object.assign({ }, mine, { id: 'old' + i, gameId: 9500 + i, title: 'Show #' + (9400 + i * 7) + ', aired 2026-11-' + (10 + i), date: new Date(Date.now() - day * (i + 1)).toISOString(), score: x[0], coryat: x[1], place: x[2], won: x[3], answered: 24, correct: 14 + i })));
         localStorage.setItem('jpLiveScores', JSON.stringify(list)); jpLiveDebug.showFinalStandings(); }); await p.waitForTimeout(300); return p; };
-    Object.assign(MORE, { 'final-full': finished, 'scores-full': async () => { const p = await finished(); await p.click('.jp-final-panel .jp-scores'); await p.waitForTimeout(300); return p; } });
+    Object.assign(MORE, { 'final-full': () => finished(), 'final-short': () => midgame(99, 'end', { gameLength: 'short' }), 'scores-full': async () => { const p = await finished(); await p.click('.jp-final-panel .jp-scores'); await p.waitForTimeout(300); return p; } });
     const STORE = { 'your-pick': () => midgame(9, 'board'), 'store-1-clue': () => midgame(14, 'clue'), 'store-2-board': () => midgame(12, 'board'), 'store-3-response': () => midgame(17, 'response') };
     for (const name of (only[0] == 'all' ? Object.keys(SCREENS).concat(Object.keys(MORE)) : only[0] == 'more' ? Object.keys(MORE) : only.length ? only : Object.keys(SCREENS))) {
         try {

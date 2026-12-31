@@ -21,7 +21,7 @@
         const go = $('play').href;
         $('play').textContent = 'Play today’s game';
         $('play').href = GAME + ((day.game && day.game[today]) || JPDaily.gameFor(today, 0)) + '#jplive-daily';
-        $('text').textContent += ' Today’s game is the same one for everyone.';
+        $('text').textContent += ' Today’s game takes about 10 minutes and is the same one for everyone.';
         const a = document.createElement('a'); a.id = 'next'; a.href = go; a.textContent = 'play the next game';
         $('other').prepend('Or ', a, '. ');
     });

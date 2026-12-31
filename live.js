@@ -2816,7 +2816,17 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
 
     // The standings at the end of a round, big and centered.
     function roundEndPanel(round) {
-        let rp = showPanel('<h1>End of the ' + roundTitle(round) + '</h1>' + standingsTable() + '<p class="jp-note">Click or press ' + anyKeyHtml() + ' to continue.</p>');
+        let names = ranked(G.scores), top = Math.max.apply(null, names.map(function(n) { return G.scores[n]; })), me = humans().length == 1 ? humans()[0] : null;
+        let recs = me ? humanRecs(me).filter(function(r) { return r.outcome != 'none' && (r.num == null || roundOf(r.num) == round); }) : [ ], right = recs.filter(function(r) { return r.outcome == 'right'; }).length;
+        // Whoever leads fills the line; everyone else's is as long as their money next to it.
+        let bars = '<ol class="jp-bars">' + names.map(function(n, i) {
+            let w = top > 0 ? clamp(G.scores[n] / top * 100, 0, 100) : 0;
+            return '<li' + (isHuman(n) ? ' class="jp-you"' : '') + '><b>' + esc(n) + '</b><span class="jp-bar"><i style="width:' + w.toFixed(1) + '%;animation-delay:' + (i * 0.12).toFixed(2) + 's"></i></span><em>' + money(G.scores[n]) + '</em></li>';
+        }).join('') + '</ol>';
+        let last = round == 'DJ' || G.short, next = last ? (fjInfo() ? 'Next: one last clue. You see its category, then wager.' : '') : 'Next: the money doubles, and whoever is last picks first.';
+        let rp = showPanel('<h1>' + (last ? 'One clue to go' : 'Halfway') + '</h1>' + bars +
+            '<p class="jp-round-next">' + (recs.length ? 'You got <b>' + right + ' of ' + recs.length + '</b> right this round. ' : '') + next + '</p>' +
+            '<p class="jp-note">Click or press ' + anyKeyHtml() + ' to continue.' + (last || online() || G.ghost || loadScores().length ? '' : ' Need a break? Pause, then Save and quit keeps your place.') + '</p>');
         rp.classList.add('jp-clickthrough'); rp.classList.add('jp-roundend', 'jp-marquee');
         return rp;
     }
@@ -5926,6 +5936,32 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             return bits.length ? '<p class="jp-note">' + (humans().length > 1 ? '<b>' + esc(hm) + '</b>: ' : '') + capital(bits.join('; ')) + '.</p>' : '';
         }).join('');
     }
+    // Bits of paper, once, over a win. (Someone who asked their computer for less motion doesn't see them.)
+    function confetti() {
+        let el = h('div', 'jp-confetti'), colors = [ '#fc3', '#fff', '#e2231a', '#6f86ff', '#7df0a0' ];
+        el.setAttribute('aria-hidden', 'true');
+        for (let i = 0; i < 90; i++) {
+            let bit = document.createElement('i'), size = 7 + Math.random() * 8;
+            bit.style.cssText = 'left:' + (Math.random() * 100).toFixed(1) + '%;width:' + size.toFixed(0) + 'px;height:' + (size * 0.55).toFixed(0) + 'px;background:' + colors[i % colors.length] +
+                ';--drift:' + (Math.random() * 180 - 90).toFixed(0) + 'px;--turn:' + (Math.random() * 1400 - 700).toFixed(0) + 'deg;animation-duration:' + (2.4 + Math.random() * 2).toFixed(2) + 's;animation-delay:' + (Math.random() * 0.9).toFixed(2) + 's';
+            el.appendChild(bit);
+        }
+        U.root.appendChild(el);
+        setTimeout(function() { el.remove(); }, 5600);
+    }
+    // After any other game: today's short one, until it's played. Something to come back for.
+    function offerDaily(panel) {
+        let box = panel.querySelector('.jp-daily-offer');
+        if (!box || typeof JPDaily == 'undefined') return;
+        let today = JPDaily.dayKey();
+        JPDaily.read(function(v) {
+            if (!box.isConnected || v.done[today] || JPDaily.attemptOf(today, gameId()) == 0) return;
+            let href = 'showgame.php?game_id=' + (v.game[today] || JPDaily.gameFor(today, 0)) + '#jplive-daily';
+            box.innerHTML = '<div><b>Today\'s game</b><span>A new short one every day, the same for everyone. About 10 minutes.</span></div><button class="jp-btn jp-secondary jp-play-daily">Play today\'s game</button>';
+            box.hidden = false;
+            box.querySelector('button').onclick = function() { saveSettings(); quitLive(); location.href = href; };
+        });
+    }
     function showFinalStandings() {
         let st = G.stats;
         let names = ranked(G.scores);
@@ -5935,7 +5971,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         showAnswerStrip(false);
         lightPodium(winner); noPicker();
         // The fanfare, once, for a win by someone at this keyboard (online: by you).
-        if (!G.winCue && names.length > 1 && G.scores[winner] > 0 && (online() ? isMe(winner) : isHuman(winner))) { G.winCue = true; JPAudio.play('win'); }
+        let cheer = !G.winCue && names.length > 1 && G.scores[winner] > 0 && (online() ? isMe(winner) : isHuman(winner));
+        if (cheer) { G.winCue = true; JPAudio.play('win'); }
         recordScore();
         refreshRecord();                                  // results may have been edited since the game ended
         applyMicHold();                                   // the game is over: let the mic go
@@ -5974,9 +6011,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         showPanel('<div class="jp-final-head"><div><h1>' + title + '</h1><p class="jp-final-line">' + finalLine(names) + '</p><div class="jp-note">' + sub + '</div></div><div class="jp-final-actions">' + actions + '</div></div>' + challengeResult(mine) + (G.daily ? '<div class="jp-challenge jp-daily-result" role="status"></div>' : '') +
             '<div class="jp-chal-row">' + (askRating ? '<span class="jp-rate-ask">Enjoying it? <a class="jp-link" href="' + STORE + '/reviews" target="_blank" rel="noopener">Rate it in the Chrome Web Store</a> so more people find it. <button class="jp-rate-no" title="Don\'t ask again" aria-label="Don\'t ask again">×</button></span>' : '') + '</div>' +
             '<div class="jp-final-grid' + (chart ? '' : ' jp-one') + '"><div class="jp-final-left">' + sections +
-                '<details class="jp-numbers"><summary>All the numbers</summary>' + dynamicsTable() + moreNumbers() + '<p class="jp-note">' + CORYAT + '</p></details></div>' +
+                '' + (G.daily || online() ? '' : '<div class="jp-daily-offer" hidden></div>') + '<details class="jp-numbers"><summary>All the numbers</summary>' + dynamicsTable() + moreNumbers() + '<p class="jp-note">' + CORYAT + '</p></details></div>' +
             (chart ? '<div class="jp-final-right">' + chart + '</div>' : '') + '</div>').classList.add('jp-final-panel');
-        if (names.length > 1 && G.scores[winner] > 0 && (online() ? isMe(winner) : isHuman(winner))) U.stage.querySelector('.jp-final-panel').classList.add('jp-marquee');
+        if (names.length > 1 && G.scores[winner] > 0 && (online() ? isMe(winner) : isHuman(winner))) { U.stage.querySelector('.jp-final-panel').classList.add('jp-marquee'); if (cheer) confetti(); }
         U.stage.querySelector('.jp-chal').onclick = function() { openChallenge(U.stage.querySelector('.jp-chal-row'), mine); };
         U.stage.querySelectorAll('.jp-rate-ask a, .jp-rate-no').forEach(function(b) { b.addEventListener('click', function() { S.ratingAsked = true; saveSettings(); let r = U.stage.querySelector('.jp-rate-ask'); if (r) r.remove(); }); });
         let pv = U.stage.querySelector('.jp-prev');
@@ -5988,6 +6025,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (er) er.onclick = function() { showPauseMenu(); swapPauseContents('results'); };
         bindDynamics(U.stage);
         showDaily(U.stage);
+        offerDaily(U.stage);
         afterSavedGame();
         U.stage.querySelector('.jp-again').onclick = function() { if (online()) { JPOnline.disconnect(); G.online = null; loadSettings(); G.humans = humanNames(); G.scores = { }; for (let n of allPlayers()) G.scores[n] = 0; G.recorded = null; G.recordedAll = null; renderPodiums(); } showSetup(); };
         U.stage.querySelector('.jp-close').onclick = function() { quitLive(); };

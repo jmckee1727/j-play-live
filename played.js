@@ -210,7 +210,7 @@ window.JPPlayed = (function() {
             let order = { online: [ 'online', 'next', 'newest', 'prev' ], newest: [ 'newest', 'prev', 'next', 'online' ], 'new': [ 'here', 'newest', 'next', 'online' ], backward: [ 'prev', 'next', 'newest', 'online' ], forward: [ 'next', 'newest', 'prev', 'online' ] }[style] || [ 'next', 'online' ];
             // Today's game comes first until you've played it. Someone new starts with a game picked for that.
             let today = JPDaily.dayKey(), did = day.done[today], todays = day.game[today] || JPDaily.gameFor(today, 0);
-            if (style != 'new' && !did) { opts.unshift({ key: 'daily', label: 'Play today\'s game', href: 'showgame.php?game_id=' + todays + '#jplive-daily', note: 'one a day, the same for everyone' }); order.unshift('daily'); }
+            if (style != 'new' && !did) { opts.unshift({ key: 'daily', label: 'Play today\'s game', href: 'showgame.php?game_id=' + todays + '#jplive-daily', note: 'about 10 minutes, the same for everyone' }); order.unshift('daily'); }
             let main = null;
             for (let k of order) { main = opts.find(function(o) { return o.key == k && o.href; }); if (main) break; }
             // Already on the page the big button would open: play it here.

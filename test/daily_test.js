@@ -19,7 +19,7 @@ const yesterday = D.dayKey(new Date(Date.now() - 864e5));
         await page.route('**/*', r => { const u = new URL(r.request().url()), id = +u.searchParams.get('game_id');
             if (u.hostname == 'site.test') { const f = path.join(EXT, u.pathname.slice(1)); return fs.existsSync(f) ? r.fulfill({ path: f }) : r.abort(); }
             if (!/showgame/.test(u.pathname)) return r.abort(); page.visits.push(id);
-            r.fulfill({ contentType: 'text/html', body: o.broken.includes(id) ? '<title>J! Archive - Show #1, aired 1990-01-01</title><body>ERROR: No game ' + id + ' in database.</body>' : o.part == id ? whole.replace(/id="clue_DJ_/g, 'data-gone="') : whole }); });
+            r.fulfill({ contentType: 'text/html', body: o.broken.includes(id) ? '<title>J! Archive - Show #1, aired 1990-01-01</title><body>ERROR: No game ' + id + ' in database.</body>' : o.part == id ? whole.replace(/id="clue_J_/g, 'data-gone="') : whole }); });
         await page.addInitScript(o => {
             const real = window.chrome, get = () => JSON.parse(localStorage.getItem('ext') || '{}');
             if (location.hostname == 'j-archive.com' || location.pathname == '/welcome.html') {
@@ -45,9 +45,9 @@ const yesterday = D.dayKey(new Date(Date.now() - 864e5));
         ok('the panel leads with it', await p.textContent('.jp-continue-go') == 'Play today\'s game' && /Play the next game/.test(await p.textContent('.jp-continue-more'))); await shot(p, '1-panel');
         await p.click('.jp-continue-go'); await p.waitForSelector('.jp-start', { timeout: 15000 });
         ok('games in part are passed over', at(p) == third && p.visits.join() == [ 500, first, second, third ].join(), p.visits.join());
-        ok('the first screen says what it is', /Daily game #\d+/.test(await p.textContent('.jp-daily')) && (await p.locator('.jp-setup-actions button:visible').count()) <= 4); await shot(p, '2-first-screen');
+        ok('the first screen says what it is', /Daily game( #\d+)?\./.test(await p.textContent('.jp-daily')) && (await p.locator('.jp-setup-actions button:visible').count()) <= 4); await shot(p, '2-first-screen');
         ok('the address is clean', !new URL(p.url()).hash);
-        await p.click('.jp-door-people'); await p.click('[data-q=playerCount] [data-v="2"]'); ok('two at the keyboard: not the daily game', !(await p.isVisible('.jp-daily'))); await p.click('[data-q=playerCount] [data-v="1"]'); ok('one again: it is', await p.isVisible('.jp-daily'));
+        await p.click('.jp-door-people'); await p.click('[data-q=playerCount] [data-v="2"]'); ok('two at the keyboard: not the daily game, and the length is theirs to choose', !(await p.isVisible('.jp-daily')) && await p.isVisible('[data-q=gameLength]')); await p.click('[data-q=playerCount] [data-v="1"]'); ok('one again: it is, and it\'s a short one', await p.isVisible('.jp-daily') && !(await p.isVisible('[data-q=gameLength]')) && /about 10 minutes/.test(await p.textContent('.jp-pace')));
         await p.click('.jp-start'); await answer(p, 'the Nile'); await p.waitForFunction(() => jpLiveDebug.state.results.length == 1 && jpLiveDebug.state.phase == 'pick');
         ok('the kept game knows its day', await p.evaluate(id => JSON.parse(localStorage.getItem('jpLiveUnfinished'))[id].daily, third) == today);
         // ---- left, and picked up on another day
@@ -94,7 +94,7 @@ const yesterday = D.dayKey(new Date(Date.now() - 864e5));
                 if (clue && seen != g.current.num && g.current.num % 2) { seen = g.current.num; setTimeout(() => key(' '), 60); return; }
                 if (cell && document.querySelector('.jp-picking-now')) cell.click(); }, 40); });
         await p.waitForSelector('.jp-daily-marks', { timeout: 280000 }); await p.waitForTimeout(400); await shot(p, '3-end-of-a-whole-game'); await p.click('.jp-daily-copy'); const text = await p.evaluate(() => window.__copied); console.log(text); if (SHOTS) fs.writeFileSync(path.join(SHOTS, 'shared-whole-game.txt'), text);
-        ok('a whole game: a line for each round', /Round 1 .+\nRound 2 .+\nFinal .+\nhttps/.test(text), text); ok('and its marks are your answers', (text.match(/\u{1F7E9}|\u274C/gu) || [ ]).length == await p.evaluate(() => jpLiveDebug.state.results.filter(r => r.outcome != 'none').length)); await p.context().close();
+        ok('a whole game: a line for each round', /Round .+\nFinal .+\nhttps/.test(text) && !/Round 2/.test(text), text); ok('and its marks are your answers', (text.match(/\u{1F7E9}|\u274C/gu) || [ ]).length == await p.evaluate(() => jpLiveDebug.state.results.filter(r => r.outcome != 'none').length)); await p.context().close();
     }
     if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
     await Promise.all([ dayOne, others, pages, wholeGame ].map(f => f().catch(e => ok(f.name + ' ran', false, e.message.split('\n').slice(0, 3).join(' ')))));

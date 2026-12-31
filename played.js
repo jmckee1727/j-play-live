@@ -208,9 +208,9 @@ window.JPPlayed = (function() {
             else if (style == 'new' && !newest) opts.unshift({ key: 'here', label: 'Play your first game', href: 'showgame.php?game_id=' + JPPlayed.FIRST_GAME + '#jplive-play' });
             if (style != 'new') opts.push({ key: 'online', label: 'Play online', href: 'showgame.php?game_id=' + ((nx && (nx.id || nx.after)) || (newest && newest.id) || here || 9537) + '#jplive-online', note: 'with a friend, or find a match' });
             let order = { online: [ 'online', 'next', 'newest', 'prev' ], newest: [ 'newest', 'prev', 'next', 'online' ], 'new': [ 'here', 'newest', 'next', 'online' ], backward: [ 'prev', 'next', 'newest', 'online' ], forward: [ 'next', 'newest', 'prev', 'online' ] }[style] || [ 'next', 'online' ];
-            // Today's game comes first until you've played it. Someone new starts with a game picked for that.
+            // Today's game comes first until you've played it, also for someone who has only played daily ones. Someone new starts with a game picked for that.
             let today = JPDaily.dayKey(), did = day.done[today], todays = day.game[today] || JPDaily.gameFor(today, 0);
-            if (style != 'new' && !did) { opts.unshift({ key: 'daily', label: 'Play today\'s game', href: 'showgame.php?game_id=' + todays + '#jplive-daily', note: 'about 10 minutes, the same for everyone' }); order.unshift('daily'); }
+            if ((style != 'new' || Object.keys(day.done).length) && !did) { opts.unshift({ key: 'daily', label: 'Play today\'s game', href: 'showgame.php?game_id=' + todays + '#jplive-daily', note: 'about 10 minutes, the same for everyone' }); order.unshift('daily'); }
             let main = null;
             for (let k of order) { main = opts.find(function(o) { return o.key == k && o.href; }); if (main) break; }
             // Already on the page the big button would open: play it here.

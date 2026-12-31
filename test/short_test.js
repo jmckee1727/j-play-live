@@ -9,18 +9,18 @@ let bad = 0; const ok = (n, c, i) => { if (!c) bad++; console.log((c ? 'PASS ' :
     const { chromium } = require('playwright');
     const browser = await chromium.launch({ headless: true, executablePath: process.env.PW_CHROME || undefined, args: [ '--no-sandbox' ] });
     const html = fs.readFileSync(path.join(__dirname, 'fixtures', 'short.html'), 'utf8');
-    async function open(url) {
+    async function open(url, body, settings) {
         const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await ctx.newPage();
         page.on('pageerror', e => ok('page error ' + e.message, false));
-        await page.route('**/*', r => { const u = new URL(r.request().url()); if (u.hostname == 'site.test') { const f = path.join(EXT, u.pathname.slice(1)); return fs.existsSync(f) ? r.fulfill({ path: f }) : r.abort(); } return /showgame/.test(u.pathname) ? r.fulfill({ contentType: 'text/html', body: html }) : r.abort(); });
+        await page.route('**/*', r => { const u = new URL(r.request().url()); if (u.hostname == 'site.test') { const f = path.join(EXT, u.pathname.slice(1)); return fs.existsSync(f) ? r.fulfill({ path: f }) : r.abort(); } return /showgame/.test(u.pathname) ? r.fulfill({ contentType: 'text/html', body: body || html }) : r.abort(); });
         await page.addInitScript(o => {
             if (location.hostname != 'j-archive.com') return;
             window.chrome = { runtime: { id: 't', getURL: p => 'https://ext.test/' + p, sendMessage: async () => ({ ok: false }), onMessage: { addListener() { } } }, storage: { local: { get(k, cb) { cb({ }); }, set(v, cb) { if (cb) cb(); }, remove(k, cb) { if (cb) cb(); } }, onChanged: { addListener() { } } } };
             Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { getVoices: () => [ ], speak(u) { (window.__said = window.__said || [ ]).push(u.text); setTimeout(() => u.onend && u.onend(), 20); }, cancel() { }, pause() { }, resume() { }, addEventListener() { } } });
             window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
-            if (!localStorage.getItem('jpLiveSettings')) localStorage.setItem('jpLiveSettings', JSON.stringify({ voiceEngine: 'system', earEngine: 'chrome', micMode: 'off', sfx: false, fjMusic: 'off', intro: false, readCategories: false, contestantVoices: false, difficulty: 'custom', customMedian: 1400, settingsVersion: 6, autoAdvanceMs: 60, fjSeconds: 2 }));
+            if (!localStorage.getItem('jpLiveSettings')) localStorage.setItem('jpLiveSettings', JSON.stringify({ voiceEngine: 'system', earEngine: 'chrome', micMode: 'off', sfx: false, fjMusic: 'off', intro: false, readCategories: false, contestantVoices: false, difficulty: 'custom', customMedian: 1400, settingsVersion: 6, autoAdvanceMs: 60, fjSeconds: 2, gameLength: o.length || 'full' }));
             document.addEventListener('DOMContentLoaded', () => { for (const c of o.css) { const s = document.createElement('style'); s.textContent = c; document.head.appendChild(s); } for (const c of o.js) (0, eval)(c); });
-        }, { css: css.map(file), js: js.map(file) });
+        }, { css: css.map(file), js: js.map(file), length: settings });
         await page.goto(url); return page;
     }
     const GAME = 'https://j-archive.com/showgame.php?game_id=9537', shot = async (p, n) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, n + '.png') }); } };
@@ -57,5 +57,8 @@ let bad = 0; const ok = (n, c, i) => { if (!c) bad++; console.log((c ? 'PASS ' :
     ok('the friend is on the stage', /Priya/.test(await p.textContent('.jp-lineup'))); await p.click('.jp-start'); await play(p); await p.waitForSelector('.jp-final-panel', { timeout: 90000 });
     const theirs = await p.evaluate(() => ({ nums: Object.keys(jpLiveDebug.state.played).map(Number), priya: jpLiveDebug.state.scores.Priya })); ok('one round and the final for them as well', theirs.nums.every(n => n < 31 || n > 60) && theirs.priya != null, JSON.stringify(theirs)); await p.context().close();
     p = await open(GAME + '#jplive-challenge=' + encodeURIComponent('Ann~5000~4000')); await p.waitForSelector('.jp-start'); ok('a challenge from a whole game is a whole one', /20 minutes/.test(await p.textContent('.jp-pace')) && !/short/.test(await p.textContent('.jp-challenge'))); await p.context().close();
+    // Pages the archive has only in part: Short, chosen before, with no first round; a whole game with no second round
+    p = await open(GAME, html.replace(/id="clue_J_/g, 'data-gone="'), 'short'); await p.click('#live_btn'); await p.waitForSelector('.jp-start'); ok('no first round: no length to choose', !(await p.isVisible('[data-q=gameLength]'))); await p.click('.jp-start'); await p.waitForSelector('.jp-board', { timeout: 15000 }); ok('and the round that is there is played', await p.evaluate(() => jpLiveDebug.state.round) == 'DJ'); await p.context().close();
+    p = await open(GAME, html.replace(/id="clue_DJ_/g, 'data-gone="')); await p.click('#live_btn'); await p.waitForSelector('.jp-start'); ok('no second round: it says a short game', !(await p.isVisible('[data-q=gameLength]')) && /10 minutes/.test(await p.textContent('.jp-pace'))); await p.click('.jp-start'); await play(p); await p.waitForSelector('.jp-roundend', { timeout: 60000 }); ok('and nothing is promised that isn\'t there', /One clue to go/.test(await p.textContent('.jp-roundend'))); await p.context().close();
     await browser.close(); console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('FAIL', e.message); process.exit(1); });

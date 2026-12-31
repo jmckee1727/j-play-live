@@ -482,8 +482,8 @@ table.jp-rewind td.jp-rw-info { min-width: 14em; }
 .jp-stand .jp-lamp { width: clamp(38px, 7vh, 60px); height: clamp(38px, 7vh, 60px); margin-bottom: 7px; box-shadow: 0 0 26px 6px rgba(255, 204, 51, 0.35); }
 .jp-stand .jp-lamp svg { width: 100%; height: 100%; display: block; opacity: 1; }
 .jp-stand b { width: 100%; height: clamp(90px, 19vh, 190px); padding: 1em 6px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center;
-    font: 700 clamp(16px, 2.6vh, 25px)/1.2 var(--clue); color: #fff; background: linear-gradient(var(--tile-up), var(--deep)); clip-path: polygon(0 0, 100% 0, 90% 100%, 10% 100%); border-top: 6px solid #6f86ff; }
-.jp-stand.jp-you b { color: #0a1145; background: linear-gradient(#fff, #cfd6ff); border-top-color: var(--yellow); }
+    font: 700 clamp(16px, 2.6vh, 25px)/1.2 var(--clue); color: #fff; background: var(--deep) linear-gradient(var(--tile-up), var(--deep)); clip-path: polygon(0 0, 100% 0, 90% 100%, 10% 100%); border-top: 6px solid #6f86ff; }
+.jp-stand.jp-you b { color: #0a1145; background: #fff linear-gradient(#fff, #cfd6ff); border-top-color: var(--yellow); }
 .jp-kit, .jp-people { padding: 20px 24px 18px; border-radius: 16px; background: var(--panel); }
 .jp-people { flex: 1; }
 .jp-kit h2, .jp-people h2 { margin: 0 0 0.35em; font-family: var(--clue); font-size: 1.4em; }

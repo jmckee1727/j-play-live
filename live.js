@@ -1299,7 +1299,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     const LENGTH_NOTE = { full: 'Two rounds and the final: about 20 minutes.', short: 'One round and the final: about 10 minutes.' };
     // How long this page's next game is. The daily game is a short one for everyone; a friend's challenge is as long as theirs was.
     function dailySetup() { return !challenge && !online() && humanNames().length == 1 && !!dailyHere(); }
-    function shortNext() { return online() ? false : challenge ? !!challenge.short : dailySetup() || S.gameLength == 'short'; }
+    // Where the archive has only one of the two rounds, there's nothing to choose: without the second the game is a short one.
+    function twoRounds() { return roundNums('J').length > 0 && roundNums('DJ').length > 0; }
+    function shortNext() { return online() ? false : !twoRounds() ? roundNums('J').length > 0 : challenge ? !!challenge.short : dailySetup() || S.gameLength == 'short'; }
     function quickChoices() {
         let sr = JPAudio.recognitionSupported();
         let seg = function(key, label, opts) {
@@ -1337,14 +1339,14 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             [ 1, 2, 3 ].map(function(n) { return '<button type="button" data-v="' + n + '">' + n + '</button>'; }).join('') + '</div><div class="jp-players-wrap" data-brief="1" hidden></div></div>';
     }
     function refreshQuick(panel) {
-        let day = panel.querySelector('.jp-daily'); if (day) day.hidden = humanNames().length != 1;
+        let u = unfinished(), day = panel.querySelector('.jp-daily'); if (day) day.hidden = humanNames().length != 1 || !!(u && !u.daily);     // a game begun here on another day comes first
         let now = { difficulty: S.difficulty, micMode: S.micMode == 'off' ? 'off' : 'speech', playerCount: String(clamp(+S.playerCount || 1, 1, 3)), gameLength: shortNext() ? 'short' : 'full' };
         panel.querySelectorAll('.jp-seg').forEach(function(g) {
             g.querySelectorAll('button').forEach(function(b) { b.setAttribute('aria-pressed', b.dataset.v == now[g.dataset.q] ? 'true' : 'false'); });
         });
         let pace = panel.querySelector('.jp-pace');
-        if (pace) pace.textContent = (realNames().length ? 'They ring in ' + (PACE[S.difficulty] || PACE.easy) + '. ' : 'Nobody else rings in. ') + LENGTH_NOTE[now.gameLength];
-        let len = panel.querySelector('[data-q="gameLength"]'); if (len) len.parentElement.hidden = !!challenge || dailySetup();
+        if (pace) pace.textContent = (realNames().length ? 'They ring in ' + (PACE[S.difficulty] || PACE.easy) + '. ' : 'Nobody else rings in. ') + (u ? '' : LENGTH_NOTE[now.gameLength]);
+        let len = panel.querySelector('[data-q="gameLength"]'); if (len) len.parentElement.hidden = !!challenge || dailySetup() || !twoRounds();
         let intro = panel.querySelector('.jp-intro'); if (intro) intro.innerHTML = setupIntro();
         let how = panel.querySelector('.jp-how-slot'); if (how) how.innerHTML = howToPlay();
         let line = panel.querySelector('.jp-lineup'); if (line) line.innerHTML = lineup();
@@ -2443,7 +2445,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         return 'The scores as we begin Double Jeopardy: ' + standingsSentence() + ' ' + starter;
     }
     function roundEndLine(round) {
-        return round == 'J' ? (G.short ? 'And that\'s the end of the round. Coming up: Final Jeopardy.' : 'And that\'s the end of the Jeopardy round.') : 'That\'s the end of Double Jeopardy. Coming up: Final Jeopardy.';
+        let fj = fjInfo() ? ' Coming up: Final Jeopardy.' : '';
+        return round != 'J' ? 'That\'s the end of Double Jeopardy.' + fj : G.short || !roundNums('DJ').length ? 'And that\'s the end of the round.' + fj : 'And that\'s the end of the Jeopardy round.';
     }
     // Online the same money is the same place, so a tie costs nobody rating points over who sits where.
     function placeOnline(who, names) { return online() ? 1 + names.filter(function(n) { return G.scores[n] > G.scores[who]; }).length : names.indexOf(who) + 1; }
@@ -2506,9 +2509,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         setupVoices();
         G.contestants = S.contestantsOn !== false;
         G.humans = online() ? G.online.names : humanNames();
-        G.ghost = online() ? null : ghostForGame(); G.late = { }; G.savedDone = false;
+        G.ghost = online() ? null : ghostForGame(); G.late = { }; G.savedDone = false; G.dailyAgain = false;
         // The daily game is for one person against the show; a game picked up later keeps the day it began.
-        G.daily = online() || G.ghost || G.humans.length != 1 ? '' : from ? from.daily || '' : dailyHere();
+        G.daily = online() || challenge || G.humans.length != 1 ? '' : from ? from.daily || '' : dailyHere();
         G.short = online() ? false : from ? !!from.short : shortNext();
         if (G.ghost) setupVoices();
         if (!(from && from.online)) { await voicesReady(tok); if (!alive(tok)) return; }
@@ -2641,6 +2644,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         JPAudio.stopSpeaking();
         JPAudio.stopLoop();
         if (typeof JPNeural !== 'undefined') JPNeural.clearPrefetch();
+        if (G.recorded) G.dailyAgain = true;              // played again from here, after the end: no longer the first try
         G.round = snap.round;
         G.scores = clone(snap.scores);
         G.played = clone(snap.played);
@@ -2823,8 +2827,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             let w = top > 0 ? clamp(G.scores[n] / top * 100, 0, 100) : 0;
             return '<li' + (isHuman(n) ? ' class="jp-you"' : '') + '><b>' + esc(n) + '</b><span class="jp-bar"><i style="width:' + w.toFixed(1) + '%;animation-delay:' + (i * 0.12).toFixed(2) + 's"></i></span><em>' + money(G.scores[n]) + '</em></li>';
         }).join('') + '</ol>';
-        let last = round == 'DJ' || G.short, next = last ? (fjInfo() ? 'Next: one last clue. You see its category, then wager.' : '') : 'Next: the money doubles, and whoever is last picks first.';
-        let rp = showPanel('<h1>' + (last ? 'One clue to go' : 'Halfway') + '</h1>' + bars +
+        let last = round == 'DJ' || G.short || !roundNums('DJ').length, next = last ? (fjInfo() ? 'Next: one last clue. You see its category, then wager.' : '') : 'Next: the money doubles, and whoever is last picks first.';
+        let rp = showPanel('<h1>' + (!last ? 'Halfway' : fjInfo() ? 'One clue to go' : 'The board is empty') + '</h1>' + bars +
             '<p class="jp-round-next">' + (recs.length ? 'You got <b>' + right + ' of ' + recs.length + '</b> right this round. ' : '') + next + '</p>' +
             '<p class="jp-note">Click or press ' + anyKeyHtml() + ' to continue.' + (last || online() || G.ghost || loadScores().length ? '' : ' Need a break? Pause, then Save and quit keeps your place.') + '</p>');
         rp.classList.add('jp-clickthrough'); rp.classList.add('jp-roundend', 'jp-marquee');
@@ -5501,7 +5505,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         G.savedDone = true;
         await JPOnline.init(); if (!JPOnline.signedIn || !G.recorded) return;
         if (challenge && challenge.id && G.ghost) JPOnline.finishSaved(challenge.id, G.scores[YOU], G.scores[G.ghost.name]);
-        let run = myRun(); if (!run || S.offerGames === false) return;
+        let run = G.short ? null : myRun(); if (!run || S.offerGames === false) return;      // the service keeps whole games
         if (S.offerGames) { JPOnline.offerGame(+gameId(), run, G.scores[YOU]); return; }
         if (!(await JPOnline.savedHome())) return;
         let row = U.stage.querySelector('.jp-chal-row'); if (!row) return;
@@ -5658,7 +5662,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
 
     // Read-only view of the game state, for debugging in the console
     // (e.g. jpLiveDebug.state.scores) and for automated tests.
-    window.jpLiveDebug = { promptWager: promptWager, offerMatch: offerMatch, setOutcome: setOutcome, get state() { return G; }, get settings() { return S; }, parsePick: parsePick, parseWager: parseWager, coryatScore: coryatScore, standingsSentence: standingsSentence, roundOpeningLine: roundOpeningLine, showFinalStandings: showFinalStandings, showRoundEnd: function(r) { roundEndPanel(r); return 'ok'; }, rewindTo: rewindTo, clueInfo: clueInfo, mediaClue: mediaClue, voteCallable: function() { return voteCallable(); }, callVote: callVote, concedePhrase: concedePhrase, isSelfConcede: isSelfConcede, voteNeeds: voteNeeds, voteVoters: voteVoters, callPause: callPause, votePanel: renderVotePanel, lastCallPanel: showLastCallPanel, pausedPanel: function(by) { return runPausedPanel(by, runToken, false, 1); }, lobby: function(st) { showLobby(st); }, setup: function() { showSetup(); }, waiting: function(st) { showOnlineWaiting(st); }, lost: function() { G.online = { room: { id: 'r' } }; onlineLost(); }, readChallenge: readChallenge, myRun: myRun, get challenge() { return challenge; }, set challenge(c) { challenge = c; }, challengeLink: challengeLink, offers: function() { setHint('<b>Bob</b> has control and is picking…' + callOffersHtml()); bindCallOffers(); } };
+    window.jpLiveDebug = { promptWager: promptWager, offerMatch: offerMatch, setOutcome: setOutcome, get state() { return G; }, get settings() { return S; }, parsePick: parsePick, parseWager: parseWager, coryatScore: coryatScore, standingsSentence: standingsSentence, roundOpeningLine: roundOpeningLine, showFinalStandings: showFinalStandings, showRoundEnd: function(r) { roundEndPanel(r); return 'ok'; }, rewindTo: rewindTo, pushHistory: pushHistory, clueInfo: clueInfo, mediaClue: mediaClue, voteCallable: function() { return voteCallable(); }, callVote: callVote, concedePhrase: concedePhrase, isSelfConcede: isSelfConcede, voteNeeds: voteNeeds, voteVoters: voteVoters, callPause: callPause, votePanel: renderVotePanel, lastCallPanel: showLastCallPanel, pausedPanel: function(by) { return runPausedPanel(by, runToken, false, 1); }, lobby: function(st) { showLobby(st); }, setup: function() { showSetup(); }, waiting: function(st) { showOnlineWaiting(st); }, lost: function() { G.online = { room: { id: 'r' } }; onlineLost(); }, readChallenge: readChallenge, myRun: myRun, get challenge() { return challenge; }, set challenge(c) { challenge = c; }, challengeLink: challengeLink, offers: function() { setHint('<b>Bob</b> has control and is picking…' + callOffersHtml()); bindCallOffers(); } };
 
     // ---- high scores (this browser; kept in localStorage for j-archive.com) ----
     function loadScores() { try { return JSON.parse(localStorage.getItem('jpLiveScores') || '[]'); } catch (e) { return [ ]; } }
@@ -5959,7 +5963,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             let href = 'showgame.php?game_id=' + (v.game[today] || JPDaily.gameFor(today, 0)) + '#jplive-daily';
             box.innerHTML = '<div><b>Today\'s game</b><span>A new short one every day, the same for everyone. About 10 minutes.</span></div><button class="jp-btn jp-secondary jp-play-daily">Play today\'s game</button>';
             box.hidden = false;
-            box.querySelector('button').onclick = function() { saveSettings(); quitLive(); location.href = href; };
+            box.querySelector('button').onclick = function() { saveSettings(); quitLive(); location.href = href; if (new RegExp('game_id=' + gameId() + '#').test(href)) location.reload(); };     // a new hash alone loads nothing
         });
     }
     function showFinalStandings() {
@@ -6146,7 +6150,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     }
     function dailyResult() {
         let recs = humanRecs().map(function(r) { return { round: r.kind == 'fj' ? 'FJ' : r.round, outcome: r.outcome }; }), d = DIFFICULTY[S.difficulty];
-        return { run: G.recorded.id, score: G.scores[YOU], place: G.recorded.place, of: allPlayers().length, level: realNames().length && d && S.difficulty != 'custom' ? d.label.replace(/ \(.*$/, '') : '',
+        return { run: G.recorded.id + (G.dailyAgain ? '-again' : ''), score: G.scores[YOU], place: G.recorded.place, of: allPlayers().length, level: realNames().length && d && S.difficulty != 'custom' ? d.label.replace(/ \(.*$/, '') : '',
             one: JPDaily.marks(recs, 'J'), two: JPDaily.marks(recs, 'DJ'), fin: JPDaily.marks(recs, 'FJ') };
     }
     // The end of a daily game: what goes to your friends, as they will see it, and the button that copies it.

@@ -1338,12 +1338,12 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             [ 1, 2, 3 ].map(function(n) { return '<button type="button" data-v="' + n + '">' + n + '</button>'; }).join('') + '</div><div class="jp-players-wrap" data-brief="1" hidden></div></div>';
     }
     function refreshQuick(panel) {
-        let now = { difficulty: S.difficulty, micMode: S.micMode == 'off' ? 'off' : 'speech', playerCount: String(clamp(+S.playerCount || 1, 1, 3)), gameLength: shortNext() ? 'short' : 'full' };
+        let kept = unfinished(), now = { difficulty: S.difficulty, micMode: S.micMode == 'off' ? 'off' : 'speech', playerCount: String(clamp(+S.playerCount || 1, 1, 3)), gameLength: shortNext() ? 'short' : 'full' };
         panel.querySelectorAll('.jp-seg').forEach(function(g) {
             g.querySelectorAll('button').forEach(function(b) { b.setAttribute('aria-pressed', b.dataset.v == now[g.dataset.q] ? 'true' : 'false'); });
         });
         let pace = panel.querySelector('.jp-pace');
-        if (pace) pace.textContent = (realNames().length ? 'They ring in ' + (PACE[S.difficulty] || PACE.easy) + '. ' : 'Nobody else rings in. ') + (unfinished() ? '' : LENGTH_NOTE[now.gameLength]);
+        if (pace) pace.textContent = (realNames().length ? 'They ring in ' + (PACE[S.difficulty] || PACE.easy) + '. ' : 'Nobody else rings in. ') + (kept ? 'The game you left here is a ' + (kept.short ? 'short' : 'whole') + ' one.' : LENGTH_NOTE[now.gameLength]);
         let len = panel.querySelector('[data-q="gameLength"]'); if (len) len.parentElement.hidden = !!challenge || !twoRounds();
         let intro = panel.querySelector('.jp-intro'); if (intro) intro.innerHTML = setupIntro();
         let how = panel.querySelector('.jp-how-slot'); if (how) how.innerHTML = howToPlay();
@@ -2822,7 +2822,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             let w = top > 0 ? clamp(G.scores[n] / top * 100, 0, 100) : 0;
             return '<li' + (isHuman(n) ? ' class="jp-you"' : '') + '><b>' + esc(n) + '</b><span class="jp-bar"><i style="width:' + w.toFixed(1) + '%;animation-delay:' + (i * 0.12).toFixed(2) + 's"></i></span><em>' + money(G.scores[n]) + '</em></li>';
         }).join('') + '</ol>';
-        let last = round == 'DJ' || G.short || !roundNums('DJ').length, next = last ? (fjInfo() ? 'Next: one last clue. You see its category, then wager.' : '') : 'Next: the money doubles, and whoever is last picks first.';
+        let last = round == 'DJ' || G.short || !roundNums('DJ').length, mine = online() ? [ G.online.me ] : humans(), broke = mine.length && mine.every(function(n) { return !(G.scores[n] > 0); }),
+            next = last ? (!fjInfo() ? '' : broke ? 'Next: one last clue. Wagering takes more than $0, but you can still play along.' : 'Next: one last clue. You see its category, then wager.') : 'Next: the money doubles, and whoever is last picks first.';
         let rp = showPanel('<h1>' + (!last ? 'Halfway' : fjInfo() ? 'One clue to go' : 'The board is empty') + '</h1>' + bars +
             '<p class="jp-round-next">' + (recs.length ? 'You got <b>' + right + ' of ' + recs.length + '</b> right this round. ' : '') + next + '</p>' +
             '<p class="jp-note">Click or press ' + anyKeyHtml() + ' to continue.' + (last || online() || G.ghost || loadScores().length ? '' : ' Need a break? Pause, then Save and quit keeps your place.') + '</p>');
@@ -4936,6 +4937,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     }
     function keptHere() { let k = keptRoom(); return !!k && k.game == +gameId() && onlineAvailable(); }
     function keptNames(k) { return joinNatural((Array.isArray(k.names) ? k.names : [ ]).slice(0, 2).map(function(n) { return '<b>' + esc(String(n).slice(0, 40)) + '</b>'; })) || 'someone'; }
+    // "Not now": the offer stays on the first screen, but the page no longer opens the game by itself.
+    function notNow(k) { try { localStorage.setItem(ROOM_KEY, JSON.stringify(Object.assign({ }, k, { later: 1 }))); } catch (e) { } }
+    function keptWaiting() { return keptHere() && !keptRoom().later; }
     function backInBanner() {
         let k = keptRoom();
         return k && onlineAvailable() ? '<div class="jp-challenge">You were in an online game with ' + keptNames(k) + '. <button class="jp-btn jp-small jp-get-back">Get back in</button></div>' : '';
@@ -4959,7 +4963,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let panel = showPanel('<h1>Your online game</h1><p>You were playing with ' + keptNames(k) + '. ' + (k.host ? 'The game runs on your computer, so they\'re waiting for you, but not for long.' : 'If they\'re still at it, you come in at the next clue, with your money.') + '</p>' +
             '<p><button class="jp-btn jp-get-back">Get back in</button> <button class="jp-btn jp-secondary jp-cancel">Not now</button></p>');
         panel.querySelector('.jp-get-back').onclick = function() { comeBack(k); };
-        panel.querySelector('.jp-cancel').onclick = function() { showSetup(); };
+        panel.querySelector('.jp-cancel').onclick = function() { notNow(k); showSetup(); };
         panel.querySelector('.jp-get-back').focus({ preventScroll: true });
         setHint('');
     }
@@ -5566,7 +5570,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                     '</td></tr>';
             }).join('');
             let s = st.room.settings || { };
-            let summary = (s.contestantsOn === false ? 'Just the players here' : 'With the show\'s contestants (' + (DIFFICULTY[s.difficulty] ? DIFFICULTY[s.difficulty].label.replace(/ \(.*$/, '').toLowerCase() : s.difficulty) + ')') + '. ' + s.buzzWindowSeconds + ' seconds to ring in, ' + s.answerSeconds + ' to answer.';
+            let summary = (s.contestantsOn === false ? 'Just the players here' : 'With the show\'s contestants (' + (DIFFICULTY[s.difficulty] ? DIFFICULTY[s.difficulty].label.replace(/ \(.*$/, '').toLowerCase() : s.difficulty) + ')') + '. ' + s.buzzWindowSeconds + ' seconds to ring in, ' + s.answerSeconds + ' to answer. The whole game: two rounds and the final.';
             let status = host ? (st.players.length < 2 ? 'Waiting for at least one more player…' : allReady ? 'Everyone\'s ready.' : 'Waiting for ' + joinNatural(others.filter(function(p) { return !p.ready; }).map(function(p) { return esc(p.name); })) + ' to be ready…')
                               : (mine.ready ? 'You\'re ready. Waiting for ' + esc((st.players.find(function(p) { return p.user_id == st.room.host; }) || { }).name || 'the host') + ' to start the game…' : 'Press I\'m ready when you are. You can test your microphone first.');
             let open = 3 - st.players.length;
@@ -6179,9 +6183,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         }
     }
     // archive.js builds the page (and the Play Live button) at load; look after it.
-    if (/^#jplive-(next|play|first|continue|prev|online|room=|join=|challenge=|saved=)/.test(location.hash) || keptHere()) {
+    if (/^#jplive-(next|play|first|continue|prev|online|room=|join=|challenge=|saved=)/.test(location.hash) || keptWaiting()) {
         let tries = 0;
-        let t = setInterval(function() { if (document.getElementById('live_btn') || ++tries > 50) { clearInterval(t); autoOpenIfRequested(); continueIfRequested(); onlineIfRequested(); if (!location.hash && !liveActive && keptHere() && document.getElementById('live_btn')) { startLiveGame(); showBackIn(keptRoom()); } } }, 100);
+        let t = setInterval(function() { if (document.getElementById('live_btn') || ++tries > 50) { clearInterval(t); autoOpenIfRequested(); continueIfRequested(); onlineIfRequested(); if (!location.hash && !liveActive && keptWaiting() && document.getElementById('live_btn')) { startLiveGame(); showBackIn(keptRoom()); } } }, 100);
     }
     // Games finished before the archive's pages kept the list: fill it in.
     if (typeof JPPlayed != 'undefined') JPPlayed.importScores(loadScores());

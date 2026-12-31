@@ -403,17 +403,13 @@ table.jp-rewind td.jp-rw-info { min-width: 14em; }
 @media (max-height: 780px) and (min-width: 1151px) {      /* a laptop's window: all of it in view */
     .jp-panel.jp-final-panel { padding-top: 10px; padding-bottom: 8px; } .jp-panel.jp-final-panel.jp-marquee { padding: 28px 42px 24px; }
     .jp-final-head { margin-bottom: 2px; } .jp-final-head h1 { font-size: 2.1em; } .jp-tiles { margin: 6px 0; } .jp-tile { padding: 6px 12px 8px; }
-    .jp-final-right .jp-dyn-chart { max-height: 45vh; } .jp-final-right .jp-dyn + .jp-note, .jp-final-right > p { display: none; } .jp-final-panel .jp-daily-offer { margin: 10px 0 2px; padding: 9px 16px; } .jp-numbers { margin-top: 8px; } .jp-chal-row:empty { display: none; }
+    .jp-final-right .jp-dyn-chart { max-height: 45vh; } .jp-final-right .jp-dyn + .jp-note, .jp-final-right > p { display: none; } .jp-numbers { margin-top: 8px; } .jp-chal-row:empty { display: none; }
 }
-@media (max-height: 780px) and (min-width: 1151px) { .jp-final-panel:has(.jp-daily-result, .jp-challenge) .jp-final-right .jp-dyn-chart { max-height: 34vh; } }
+@media (max-height: 780px) and (min-width: 1151px) { .jp-final-panel:has(.jp-challenge) .jp-final-right .jp-dyn-chart { max-height: 34vh; } }
 /* a win: bits of paper from the top, once */
 .jp-confetti { position: absolute; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; }
 .jp-confetti i { position: absolute; top: -20px; opacity: 0; border-radius: 2px; animation: jp-fall linear both; }
 @keyframes jp-fall { 0% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--drift), 102vh) rotate(var(--turn)); } }
-.jp-daily-offer { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin: 16px 0 4px; padding: 14px 18px; border-radius: 12px; background: #1a2ba8; border-left: 6px solid var(--yellow); }
-.jp-daily-offer[hidden] { display: none; }
-.jp-daily-offer b { display: block; font-size: 1.1em; } .jp-daily-offer span { color: #dfe4ff; }
-.jp-daily-offer .jp-btn { flex: none; margin: 0; }
 /* a few numbers, large, with what they are under them */
 .jp-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(114px, 1fr)); gap: 8px; margin: 10px 0; }
 .jp-tile { padding: 10px 14px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.07); }
@@ -556,9 +552,6 @@ table.jp-rewind td.jp-rw-info { min-width: 14em; }
 .jp-chal-row .jp-btn { margin: 0; }
 .jp-chal-row input { margin-left: 6px; }
 .jp-rate-no { background: none; border: 0; color: var(--soft); font-size: 1.2em; cursor: pointer; }
-
-/* today's game */
-.jp-daily-marks { display: flex; flex-wrap: wrap; gap: 2px 20px; margin-top: 4px; }
 
 /* ---- online ---- */
 .jp-online-row { margin: 8px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

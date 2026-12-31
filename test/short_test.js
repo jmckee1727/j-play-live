@@ -45,7 +45,7 @@ let bad = 0; const ok = (n, c, i) => { if (!c) bad++; console.log((c ? 'PASS ' :
     ok('picked up, it went from the first round to the final', end.nums.every(n => n < 31 || n > 60) && end.fj == 1 && !/Double Jeopardy/.test(end.said), JSON.stringify(end.nums)); ok('and is kept as a short game', end.short === true);
     ok('the end says so', /Short game/.test(await p.textContent('.jp-final-panel')) && /short games/.test(await p.textContent('.jp-tiles')));
     ok('a win: paper from the top, then none', await p.locator('.jp-confetti i').count() > 20); await p.waitForTimeout(6000); ok('it clears up', !(await p.locator('.jp-confetti').count()));
-    ok('and today\'s game is offered', await p.isVisible('.jp-daily-offer .jp-play-daily')); await shot(p, '3-end');
+    ok('and it offers no daily game', !/today.s game/i.test(await p.textContent('.jp-final-panel'))); await shot(p, '3-end');
     // High scores: with a whole game beside it, each has its own list
     await p.evaluate(() => { const l = JSON.parse(localStorage.getItem('jpLiveScores')); l.push(Object.assign({ }, l[0], { id: 'w', short: undefined, score: 31000, game: 'Show #77' })); localStorage.setItem('jpLiveScores', JSON.stringify(l)); });
     await p.click('.jp-final-panel .jp-scores'); ok('High scores opens on the short ones', await p.textContent('.jp-length-pick .jp-on') == 'Short games' && !/31,000/.test(await p.textContent('table.jp-scores'))); await shot(p, '4-scores');

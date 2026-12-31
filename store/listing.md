@@ -26,11 +26,6 @@ PLAY WITH PEOPLE
 • Find a match, ranked or not, on a game none of you has played. Come at match hour, Sundays at 8 PM Eastern, when players look for each other.
 Playing online needs a free account.
 
-SHORT ON TIME?
-• Choose Short on the first screen: one round and the final, about 10 minutes.
-• Today's game: a new short one every day, the same for everyone who plays, with a result to share that gives no answers away.
-• Save and quit whenever you like, and pick the game up where you left it.
-
 THE WHOLE GAME
 • Daily Doubles and Final Jeopardy! with wagers, including the contestants' own.
 • Pick clues by voice ("Science for 600") or by clicking.
@@ -51,7 +46,7 @@ Not affiliated with Jeopardy Productions, Sony Pictures Television, or the J! Ar
 
 For the next release, in `store/screenshots/next/`, all on the made-up game (no real clues), in this order:
 `1-clue.png` a clue with the lights on, `2-board.png` the board partway through a round, `3-response.png` an
-answer judged, `4-setup.png` the first screen (`4-setup.png` retaken for 0.24.0, the rest for 0.23.0), `5-lobby.png` a lobby with friends (invented names). Made with
+answer judged, `4-setup.png` the first screen (all retaken for 0.23.0), `5-lobby.png` a lobby with friends (invented names). Made with
 `node test/looks.js out store-1-clue store-2-board store-3-response setup lobby`. The promo tiles
 (`promo-small.png`, `promo-marquee.png`) are drawn by `node test/promo.js`.
 

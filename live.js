@@ -1297,11 +1297,10 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     // The three choices most people make before a game, as buttons.
     const PACE = { easy: 'about 1.5 seconds after the lights', medium: 'about half a second after the lights', hard: 'about 0.3 seconds after the lights', champion: 'about 0.2 seconds after the lights: tournament speed', custom: 'at the speed you set in Settings' };
     const LENGTH_NOTE = { full: 'Two rounds and the final: about 20 minutes.', short: 'One round and the final: about 10 minutes.' };
-    // How long this page's next game is. The daily game is a short one for everyone; a friend's challenge is as long as theirs was.
-    function dailySetup() { return !challenge && !online() && humanNames().length == 1 && !!dailyHere(); }
+    // How long this page's next game is. A friend's challenge is as long as theirs was.
     // Where the archive has only one of the two rounds, there's nothing to choose: without the second the game is a short one.
     function twoRounds() { return roundNums('J').length > 0 && roundNums('DJ').length > 0; }
-    function shortNext() { return online() ? false : !twoRounds() ? roundNums('J').length > 0 : challenge ? !!challenge.short : dailySetup() || S.gameLength == 'short'; }
+    function shortNext() { return online() ? false : !twoRounds() ? roundNums('J').length > 0 : challenge ? !!challenge.short : S.gameLength == 'short'; }
     function quickChoices() {
         let sr = JPAudio.recognitionSupported();
         let seg = function(key, label, opts) {
@@ -1339,14 +1338,13 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
             [ 1, 2, 3 ].map(function(n) { return '<button type="button" data-v="' + n + '">' + n + '</button>'; }).join('') + '</div><div class="jp-players-wrap" data-brief="1" hidden></div></div>';
     }
     function refreshQuick(panel) {
-        let u = unfinished(), day = panel.querySelector('.jp-daily'); if (day) day.hidden = humanNames().length != 1 || !!(u && !u.daily);     // a game begun here on another day comes first
         let now = { difficulty: S.difficulty, micMode: S.micMode == 'off' ? 'off' : 'speech', playerCount: String(clamp(+S.playerCount || 1, 1, 3)), gameLength: shortNext() ? 'short' : 'full' };
         panel.querySelectorAll('.jp-seg').forEach(function(g) {
             g.querySelectorAll('button').forEach(function(b) { b.setAttribute('aria-pressed', b.dataset.v == now[g.dataset.q] ? 'true' : 'false'); });
         });
         let pace = panel.querySelector('.jp-pace');
-        if (pace) pace.textContent = (realNames().length ? 'They ring in ' + (PACE[S.difficulty] || PACE.easy) + '. ' : 'Nobody else rings in. ') + (u ? '' : LENGTH_NOTE[now.gameLength]);
-        let len = panel.querySelector('[data-q="gameLength"]'); if (len) len.parentElement.hidden = !!challenge || dailySetup() || !twoRounds();
+        if (pace) pace.textContent = (realNames().length ? 'They ring in ' + (PACE[S.difficulty] || PACE.easy) + '. ' : 'Nobody else rings in. ') + (unfinished() ? '' : LENGTH_NOTE[now.gameLength]);
+        let len = panel.querySelector('[data-q="gameLength"]'); if (len) len.parentElement.hidden = !!challenge || !twoRounds();
         let intro = panel.querySelector('.jp-intro'); if (intro) intro.innerHTML = setupIntro();
         let how = panel.querySelector('.jp-how-slot'); if (how) how.innerHTML = howToPlay();
         let line = panel.querySelector('.jp-lineup'); if (line) line.innerHTML = lineup();
@@ -2037,7 +2035,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         showAnswerStrip(false);
         let played = loadScores().length > 0;
         let panel = showPanel(
-            '<div class="jp-setup-grid"><div class="jp-setup-main jp-marquee">' + backInBanner() + challengeBanner() + dailyBanner() + '<div class="jp-intro">' + setupIntro() + '</div>' +
+            '<div class="jp-setup-grid"><div class="jp-setup-main jp-marquee">' + backInBanner() + challengeBanner() + '<div class="jp-intro">' + setupIntro() + '</div>' +
             (played ? '<details class="jp-how-again"><summary>How to play</summary><div class="jp-how-slot">' + howToPlay() + '</div></details>' : '<div class="jp-how-slot">' + howToPlay() + '</div>') +
             '<div class="jp-ready"><div class="jp-ready-main">' + quickChoices() +
             '<div class="jp-setup-actions"><button class="jp-btn jp-go-on" hidden></button> <button class="jp-btn jp-start">Start the game</button> <button class="jp-btn jp-secondary jp-all-settings">Settings</button> <button class="jp-btn jp-secondary jp-scores"' + (played ? '' : ' hidden') + '>High scores</button> <button class="jp-btn jp-secondary jp-cancel" data-esc>Back to the page</button></div>' +
@@ -2509,9 +2507,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         setupVoices();
         G.contestants = S.contestantsOn !== false;
         G.humans = online() ? G.online.names : humanNames();
-        G.ghost = online() ? null : ghostForGame(); G.late = { }; G.savedDone = false; G.dailyAgain = false;
-        // The daily game is for one person against the show; a game picked up later keeps the day it began.
-        G.daily = online() || challenge || G.humans.length != 1 ? '' : from ? from.daily || '' : dailyHere();
+        G.ghost = online() ? null : ghostForGame(); G.late = { }; G.savedDone = false;
         G.short = online() ? false : from ? !!from.short : shortNext();
         if (G.ghost) setupVoices();
         if (!(from && from.online)) { await voicesReady(tok); if (!alive(tok)) return; }
@@ -2591,7 +2587,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
     function keepUnfinished() {
         if (online() || G.ghost || !gameId() || !G.round) return;
         let all = unfinishedAll();
-        all[gameId()] = { t: Date.now(), daily: G.daily || '', short: !!G.short, round: G.round, control: G.control, champ: G.champ, players: allPlayers(), humans: humans().slice(),
+        all[gameId()] = { t: Date.now(), short: !!G.short, round: G.round, control: G.control, champ: G.champ, players: allPlayers(), humans: humans().slice(),
             scores: G.scores, played: G.played, results: G.results, stats: G.stats, cresults: G.cresults, trajectory: G.trajectory, hstats: G.hstats };
         Object.keys(all).sort(function(a, b) { return all[b].t - all[a].t; }).slice(5).forEach(function(k) { delete all[k]; });     // the five most recent
         putUnfinished(all);
@@ -2644,7 +2640,6 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         JPAudio.stopSpeaking();
         JPAudio.stopLoop();
         if (typeof JPNeural !== 'undefined') JPNeural.clearPrefetch();
-        if (G.recorded) G.dailyAgain = true;              // played again from here, after the end: no longer the first try
         G.round = snap.round;
         G.scores = clone(snap.scores);
         G.played = clone(snap.played);
@@ -5723,7 +5718,6 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         G.recordedAll = who.map(function(hm, i) {
             let e = gameEntry({ id: stamp + (i ? '-' + i : ''), date: date, game: gameTitle(), gameId: gameId() }, hm);
             if (online()) { e.human = hm; e.player = YOU; e.online = G.online.mode; }   // an online game is yours, under your own name at the podium
-            if (G.daily) e.daily = G.daily;
             if (G.short) e.short = true;
             return e;
         });
@@ -5755,7 +5749,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         if (!G.recorded || typeof JPPlayed == 'undefined') return;
         let a = nextGameLink(), m = a ? a.href.match(/game_id=(\d+)/) : null;
         let b = prevGameLink(), pm = b ? b.href.match(/game_id=(\d+)/) : null;
-        JPPlayed.note(gameId(), { t: gameTitle(), d: G.recorded.date, s: G.recorded.score, w: !!G.recorded.won, p: humans().length, next: m ? m[1] : '', prev: pm ? pm[1] : '', newest: !a, o: online() ? G.online.mode : '', daily: G.daily || '' });
+        JPPlayed.note(gameId(), { t: gameTitle(), d: G.recorded.date, s: G.recorded.score, w: !!G.recorded.won, p: humans().length, next: m ? m[1] : '', prev: pm ? pm[1] : '', newest: !a, o: online() ? G.online.mode : '' });
     }
     // Streaks: games won in a row (games with nobody to beat neither count nor
     // break it), and days played in a row (today or yesterday keeps it alive).
@@ -5958,19 +5952,6 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         U.root.appendChild(el);
         setTimeout(function() { el.remove(); }, 5600);
     }
-    // After any other game: today's short one, until it's played. Something to come back for.
-    function offerDaily(panel) {
-        let box = panel.querySelector('.jp-daily-offer');
-        if (!box || typeof JPDaily == 'undefined' || humans().length != 1) return;
-        let today = JPDaily.dayKey();
-        JPDaily.read(function(v) {
-            if (!box.isConnected || v.done[today] || JPDaily.attemptOf(today, gameId()) == 0) return;
-            let href = 'showgame.php?game_id=' + (v.game[today] || JPDaily.gameFor(today, 0)) + '#jplive-daily';
-            box.innerHTML = '<div><b>Today\'s game</b><span>A new short one every day, the same for everyone. About 10 minutes.</span></div><button class="jp-btn jp-secondary jp-play-daily">Play today\'s game</button>';
-            box.hidden = false;
-            box.querySelector('button').onclick = function() { saveSettings(); quitLive(); location.href = href; if (new RegExp('game_id=' + gameId() + '#').test(href)) location.reload(); };     // a new hash alone loads nothing
-        });
-    }
     function showFinalStandings() {
         let st = G.stats;
         let names = ranked(G.scores);
@@ -6005,8 +5986,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 (hm == entryPlayer(G.recorded) && !online() ? '<button class="jp-btn jp-secondary jp-small jp-edit-results" title="A call the judge got wrong, Final Jeopardy! included: changes the standings and the saved game">Edit results</button>' : '') + '</p>';
         }).join('');
         let title = online() && names.length > 1 && G.scores[names[1]] == G.scores[winner] && isHuman(names[1]) ? 'It\'s a tie!' : winner == YOU || (online() && isMe(winner)) ? 'You win!' : esc(winner) + ' wins' + (isHuman(winner) ? '!' : '');
-        let chal = '<button class="jp-btn jp-secondary jp-chal">Challenge a friend</button>', small = function(cls, text) { return '<button class="jp-btn jp-secondary jp-small ' + cls + '">' + text + '</button> '; };
-        let actions = G.daily ? '<div><button class="jp-btn jp-daily-copy">Copy my result</button></div><div class="jp-less">' + small('jp-chal', 'Challenge a friend') + small('jp-again', 'Play again') + small('jp-close', 'Back to the page') + '</div>' : online()
+        let chal = '<button class="jp-btn jp-secondary jp-chal">Challenge a friend</button>';
+        let actions = online()
             ? '<div><button class="jp-btn jp-again">Play online again</button> ' + chal + '</div><div class="jp-less"><button class="jp-btn jp-secondary jp-small jp-close">Back to the page</button></div>'
             : '<div>' + (nextGameLink() ? '<button class="jp-btn jp-next" title="The next game in the archive opens ready to start, with these settings">Play the next game &rarr;</button> ' : '<button class="jp-btn jp-again">Play again</button> ') + chal + '</div>' +
               '<div class="jp-less">' + (nextGameLink() ? '<button class="jp-btn jp-secondary jp-small jp-again">Play again</button> ' : '') +
@@ -6017,10 +5998,10 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let mine = online() ? G.recorded : (G.recordedAll || [ ]).slice().sort(function(a, b) { return b.score - a.score; })[0];
         // After a few finished games, one quiet line asking for a rating; either answer ends it for good.
         let askRating = !S.ratingAsked && saved.length >= 3;
-        showPanel('<div class="jp-final-head"><div><h1>' + title + '</h1><p class="jp-final-line">' + finalLine(names) + '</p><div class="jp-note">' + sub + '</div></div><div class="jp-final-actions">' + actions + '</div></div>' + challengeResult(mine) + (G.daily ? '<div class="jp-challenge jp-daily-result" role="status"></div>' : '') +
+        showPanel('<div class="jp-final-head"><div><h1>' + title + '</h1><p class="jp-final-line">' + finalLine(names) + '</p><div class="jp-note">' + sub + '</div></div><div class="jp-final-actions">' + actions + '</div></div>' + challengeResult(mine) +
             '<div class="jp-chal-row">' + (askRating ? '<span class="jp-rate-ask">Enjoying it? <a class="jp-link" href="' + STORE + '/reviews" target="_blank" rel="noopener">Rate it in the Chrome Web Store</a> so more people find it. <button class="jp-rate-no" title="Don\'t ask again" aria-label="Don\'t ask again">×</button></span>' : '') + '</div>' +
             '<div class="jp-final-grid' + (chart ? '' : ' jp-one') + '"><div class="jp-final-left">' + sections +
-                '' + (G.daily || online() ? '' : '<div class="jp-daily-offer" hidden></div>') + '<details class="jp-numbers"><summary>All the numbers</summary>' + dynamicsTable() + moreNumbers() + '<p class="jp-note">' + CORYAT + '</p></details></div>' +
+                '<details class="jp-numbers"><summary>All the numbers</summary>' + dynamicsTable() + moreNumbers() + '<p class="jp-note">' + CORYAT + '</p></details></div>' +
             (chart ? '<div class="jp-final-right">' + chart + '</div>' : '') + '</div>').classList.add('jp-final-panel');
         if (names.length > 1 && G.scores[winner] > 0 && (online() ? isMe(winner) : isHuman(winner))) { U.stage.querySelector('.jp-final-panel').classList.add('jp-marquee'); if (cheer) confetti(); }
         U.stage.querySelector('.jp-chal').onclick = function() { openChallenge(U.stage.querySelector('.jp-chal-row'), mine); };
@@ -6033,8 +6014,6 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         let er = U.stage.querySelector('.jp-edit-results');
         if (er) er.onclick = function() { showPauseMenu(); swapPauseContents('results'); };
         bindDynamics(U.stage);
-        showDaily(U.stage);
-        offerDaily(U.stage);
         afterSavedGame();
         U.stage.querySelector('.jp-again').onclick = function() { if (online()) { JPOnline.disconnect(); G.online = null; loadSettings(); G.humans = humanNames(); G.scores = { }; for (let n of allPlayers()) G.scores[n] = 0; G.recorded = null; G.recordedAll = null; renderPodiums(); } showSetup(); };
         U.stage.querySelector('.jp-close').onclick = function() { quitLive(); };
@@ -6128,52 +6107,8 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         location.href = a.href.replace(/#.*$/, '') + '#jplive-next';
     }
     function goToNextGame() { goToGame(nextGameLink()); }
-    // ---- today's game (daily.js): the date picks it, the page here checks that the archive has enough of it ----
-    let dailyKey = null;                                  // the day this page's game belongs to; '' for any other game
-    function dailyParts() { return { clues: roundNums('J').length, people: archiveNames().length, final: !!fjInfo() }; }
-    function dailyHere() {
-        if (dailyKey != null) return dailyKey;
-        if (typeof JPDaily == 'undefined') return '';
-        let today = JPDaily.dayKey();                     // reached some other way: only the day's first choice is certain to be it
-        return JPDaily.attemptOf(today, gameId()) == 0 && JPDaily.complete(dailyParts()) ? today : '';
-    }
-    // From a link to today's game. One the archive has only in part is passed over, the same way for everyone.
-    function openDaily() {
-        let today = JPDaily.dayKey(), at = JPDaily.attemptOf(today, gameId()), go = function(id, hash) { location.replace('showgame.php?game_id=' + id + hash); };
-        if (at < 0) { go(JPDaily.gameFor(today, 0), '#jplive-daily'); return; }      // a link kept from another day
-        if (!document.getElementById('live_btn') || !JPDaily.complete(dailyParts())) {
-            if (at + 1 < JPDaily.TRIES) go(JPDaily.gameFor(today, at + 1), '#jplive-daily'); else go(JPPlayed.FIRST_GAME, '#jplive-play');
-            return;
-        }
-        try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
-        dailyKey = JPDaily.here = today; JPDaily.settle(today, gameId());
-        startLiveGame();
-    }
-    function dailyBanner() {
-        let day = challenge || online() ? '' : dailyHere();
-        return day ? '<div class="jp-challenge jp-daily"><b>' + esc(JPDaily.name(day)) + '.</b> One round and the final, the same for everyone today. Your first try counts.</div>' : '';
-    }
-    function dailyResult() {
-        let recs = humanRecs().map(function(r) { return { round: r.kind == 'fj' ? 'FJ' : r.round, outcome: r.outcome }; }), d = DIFFICULTY[S.difficulty];
-        return { run: G.recorded.id + (G.dailyAgain ? '-again' : ''), score: G.scores[YOU], place: G.recorded.place, of: allPlayers().length, level: realNames().length && d && S.difficulty != 'custom' ? d.label.replace(/ \(.*$/, '') : '',
-            one: JPDaily.marks(recs, 'J'), two: JPDaily.marks(recs, 'DJ'), fin: JPDaily.marks(recs, 'FJ') };
-    }
-    // The end of a daily game: what goes to your friends, as they will see it, and the button that copies it.
-    function showDaily(panel) {
-        let box = panel.querySelector('.jp-daily-result'), btn = panel.querySelector('.jp-daily-copy'); if (!box || !btn) return;
-        let day = G.daily;
-        JPDaily.finish(day, dailyResult(), function(v, counts) {
-            if (!box.isConnected) return;
-            let res = v.done[day], n = JPDaily.streak(v.done, day);
-            box.innerHTML = '<div><b>' + esc(JPDaily.name(day)) + (counts ? '' : ': your first try counts, ' + money(res.score)) + '.</b> ' + (n > 1 ? n + ' days in a row. ' : '') + 'There\'s a new one tomorrow.</div>'
-                + '<div class="jp-daily-marks">' + JPDaily.rows(res).map(function(r) { return '<span>' + esc(r) + '</span>'; }).join(' ') + '</div>';
-            btn.onclick = function() { copyText(JPDaily.shareText(day, res, SITE + '#daily'), btn, 'Copied: paste it to a friend'); };
-        });
-    }
-
     // On a page opened by "Play the next game", or from the welcome page: open the overlay ready to start.
     function autoOpenIfRequested() {
-        if (location.hash == '#jplive-daily') { openDaily(); return; }
         if (!/^#jplive-(next|play|first)$/.test(location.hash)) return;
         justInstalled = location.hash == '#jplive-first';
         try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
@@ -6244,15 +6179,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         }
     }
     // archive.js builds the page (and the Play Live button) at load; look after it.
-    if (/^#jplive-(next|play|first|daily|continue|prev|online|room=|join=|challenge=|saved=)/.test(location.hash) || keptHere()) {
+    if (/^#jplive-(next|play|first|continue|prev|online|room=|join=|challenge=|saved=)/.test(location.hash) || keptHere()) {
         let tries = 0;
-        let t = setInterval(function() {
-            let noBoard = location.hash == '#jplive-daily' && document.readyState == 'complete' && !document.getElementById('jeopardy_round');     // nothing to wait for
-            if (document.getElementById('live_btn') || noBoard || ++tries > 50) {
-                clearInterval(t); autoOpenIfRequested(); continueIfRequested(); onlineIfRequested();
-                if (!location.hash && !liveActive && keptHere() && document.getElementById('live_btn')) { startLiveGame(); showBackIn(keptRoom()); }
-            }
-        }, 100);
+        let t = setInterval(function() { if (document.getElementById('live_btn') || ++tries > 50) { clearInterval(t); autoOpenIfRequested(); continueIfRequested(); onlineIfRequested(); if (!location.hash && !liveActive && keptHere() && document.getElementById('live_btn')) { startLiveGame(); showBackIn(keptRoom()); } } }, 100);
     }
     // Games finished before the archive's pages kept the list: fill it in.
     if (typeof JPPlayed != 'undefined') JPPlayed.importScores(loadScores());

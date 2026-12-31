@@ -27,7 +27,7 @@
         "played.css"
       ],
       "js": [
-        "daily.js", "played.js"
+        "played.js"
       ]
     },
     {

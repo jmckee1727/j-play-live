@@ -5357,7 +5357,9 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
                 if (w.stopped) { JPOnline.dequeue().catch(function() { }); return; }
                 let room = null; try { room = await JPOnline.matchMe(); } catch (e) { }
                 if (room && !w.stopped) {
-                    let st = null; try { st = await JPOnline.roomState(room); } catch (e) { }
+                    let st = null;
+                    for (let i = 0; i < 4 && !st; i++) { if (i) await new Promise(function(r) { setTimeout(r, 1500); }); try { st = await JPOnline.roomState(room); } catch (e) { } }      // found is found: a dropped request doesn't lose the match
+                    if (w.stopped) return;
                     let found = w.found;
                     stopWaiting();
                     if (st && st.room && found) { callAttention('Match found!'); found(st); }
@@ -5623,10 +5625,13 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         };
         bind();
         (async function() {
+            let missed = 0;
             while (!stopped && alive(tok)) {
                 await new Promise(function(r) { setTimeout(r, 2500); });
                 if (stopped || !alive(tok)) return;
-                let s2 = null; try { s2 = await JPOnline.roomState(room.id); } catch (e) { }
+                // No answer is not the same as no lobby: a dropped connection is waited out.
+                let s2; try { s2 = await JPOnline.roomState(room.id); } catch (e) { if (stopped || !alive(tok)) return; if (++missed == 2) setHint('Can\'t reach the online service. Trying again…'); continue; }
+                if (missed) { missed = 0; if (!stopped && alive(tok)) setHint(''); }
                 if (!s2 || !s2.room) { if (!stopped) { showPanel('<h1>The lobby closed</h1><p>The host left.</p><p><button class="jp-btn jp-cancel">Back</button></p>').querySelector('.jp-cancel').onclick = function() { showSetup(); }; } return; }
                 if (s2.room.status == 'playing') { stopped = true; goToRoom(s2.room.archive_game_id, room.id); return; }
                 if (s2.room.status == 'abandoned') { stopped = true; showPanel('<h1>The lobby closed</h1><p>The host left.</p><p><button class="jp-btn jp-cancel">Back</button></p>').querySelector('.jp-cancel').onclick = function() { showSetup(); }; return; }

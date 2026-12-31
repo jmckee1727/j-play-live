@@ -17,6 +17,7 @@
 //   back-tabs     a second tab waits until the first is closed                  back-host    the HOST reloads in the middle of a clue: all go on together
 //   back-hostpick between clues         back-hostfinal before the last round      back-hosttwo two players, twice
 //   back-hostlate in the last round: it ends, as before          back-hostslow  too late: it ends, as before
+//   lobby-blip    the host's connection drops for a few seconds in the lobby
 //   three         three strangers meet in the ranked queue
 // and with stack.js started with PROPOSED=1:
 //   match         two strangers meet in the unrated queue
@@ -155,8 +156,12 @@ async function scenario(browser, name, who) {
         else {
             await host.page.click('.jp-online-box .jp-lobby');
             const code = (await host.page.textContent('.jp-invite-code, .jp-code')).trim().slice(-6);
+            if (name == 'lobby-blip') {      // the connection drops for a few seconds while the host waits: the lobby is still there afterwards
+                await setNet(host.name, 'cut'); await wait(7000); await setNet(host.name, 'up'); await wait(4000);
+                check('a short drop does not close the lobby', !(await host.page.$('.jp-code, .jp-invite-code') === null) && !/lobby closed/i.test(await host.page.textContent('.jp-panel')), (await host.page.textContent('.jp-panel')).replace(/\s+/g, ' ').slice(0, 200));
+            }
             for (const p of ps.slice(1)) { await p.page.fill('.jp-join-code', code); await p.page.click('.jp-join'); await p.page.click('.jp-ready', { timeout: 40000 }); }
-            await host.page.waitForSelector('.jp-start-room:not([disabled])', { timeout: 40000 });
+            await host.page.waitForSelector('.jp-start-room:not([disabled])', { timeout: 40000 }).catch(async e => { throw new Error('the lobby: ' + (await Promise.all(ps.map(async p => p.name + ' sees: ' + (await p.page.textContent('.jp-panel')).replace(/\s+/g, ' ').slice(0, 260)))).join(' | ')); });
             await host.page.click('.jp-start-room');
         }
         const tq = Date.now();

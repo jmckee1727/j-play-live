@@ -5323,7 +5323,7 @@ var startLiveGame;        // wired to the "Play Live" button in archive.js
         panel.querySelectorAll('input').forEach(function(inp) { inp.addEventListener('keydown', function(e) { if (e.key == 'Enter') { e.preventDefault(); go(); } e.stopPropagation(); }); });
         q('.jp-acct-swap').onclick = function() { showOnlineSignIn(back, note, mode == 'up' ? 'in' : 'up', then); };
         q('.jp-cancel').onclick = back;
-        setTimeout(function() { let f = q(mode == 'up' ? '.jp-acct-name' : '.jp-acct-email'); if (f) f.focus(); }, 0);
+        setTimeout(function() { let f = q(mode == 'up' ? '.jp-acct-name' : '.jp-acct-email'); if (f && !panel.contains(document.activeElement)) f.focus(); }, 0);      // unless you're already typing
         setHint('');
     }
     // Your saved games go up to the account; the games you've played anywhere come down.

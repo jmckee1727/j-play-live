@@ -405,6 +405,7 @@ table.jp-rewind td.jp-rw-info { min-width: 14em; }
     .jp-final-head { margin-bottom: 2px; } .jp-final-head h1 { font-size: 2.1em; } .jp-tiles { margin: 6px 0; } .jp-tile { padding: 6px 12px 8px; }
     .jp-final-right .jp-dyn-chart { max-height: 45vh; } .jp-final-right .jp-dyn + .jp-note, .jp-final-right > p { display: none; } .jp-final-panel .jp-daily-offer { margin: 10px 0 2px; padding: 9px 16px; } .jp-numbers { margin-top: 8px; } .jp-chal-row:empty { display: none; }
 }
+@media (max-height: 780px) and (min-width: 1151px) { .jp-final-panel:has(.jp-daily-result, .jp-challenge) .jp-final-right .jp-dyn-chart { max-height: 34vh; } }
 /* a win: bits of paper from the top, once */
 .jp-confetti { position: absolute; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; }
 .jp-confetti i { position: absolute; top: -20px; opacity: 0; border-radius: 2px; animation: jp-fall linear both; }

@@ -17,6 +17,9 @@ let bad = 0; const ok = (n, c, i) => { if (!c) bad++; console.log((c ? 'PASS ' :
     const ctx = await chromium.launchPersistentContext(path.join(os.tmpdir(), 'jpl-prof-' + Date.now()), { headless: !!process.env.HEADLESS, channel: process.env.HEADLESS && !process.env.PW_CHROME ? 'chromium' : undefined, executablePath: process.env.PW_CHROME || undefined, args: [ '--no-sandbox', '--disable-extensions-except=' + dir, '--load-extension=' + dir ], viewport: { width: 1280, height: 800 } });
     await ctx.route('https://j-archive.com/**', r => r.fulfill({ contentType: 'text/html', body: html }));
     const find = async re => { for (let i = 0; i < 60; i++) { const p = ctx.pages().find(p => re.test(p.url())); if (p) return p; await new Promise(r => setTimeout(r, 250)); } return null; };
+    // A cold machine can take a while to start the extension at all; the tab's 15 seconds count from there.
+    const up = Date.now(), worker = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker', { timeout: 45000 }).catch(() => null);
+    ok('the extension starts', !!worker || !!ctx.serviceWorkers()[0], 'no worker after ' + (Date.now() - up) + ' ms; tabs: ' + ctx.pages().map(p => p.url()).join(' '));
     const own = await find(/welcome\.html$|showgame\.php\?game_id=9537/); ok('a tab opens by itself after installing', !!own); console.log('     it opened ' + (own ? own.url() : 'nothing')); 
     // Whether the archive can be reached from here is chance, so both answers are played out, and the addresses opened here.
     const first = there => ctx.serviceWorkers()[0].evaluate(async t => { const f = self.fetch, c = chrome.tabs.create; let url; self.fetch = async () => { if (!t) throw new Error('offline'); return new Response('x'); }; chrome.tabs.create = async o => { url = o.url; }; try { await openFirstGame(); } finally { self.fetch = f; chrome.tabs.create = c; } return url; }, there);

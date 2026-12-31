@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [ "PLAIN=1", "SWEEP=1", "MULTI=2", "CHAMP=1" ]
+        mode: [ "PLAIN=1", "SWEEP=1", "MULTI=2", "CHAMP=1", "SHORT=1" ]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -85,7 +85,7 @@ jobs:
         working-directory: test
       - run: xvfb-run -a node test/beat_test.js
       - run: xvfb-run -a node test/welcome_test.js
-      - run: node test/make_fixture.js && node test/keys_test.js && node test/settings_test.js && node test/newcomer_test.js && node test/ghost_test.js && node test/daily_test.js
+      - run: node test/make_fixture.js && node test/keys_test.js && node test/settings_test.js && node test/newcomer_test.js && node test/ghost_test.js && node test/daily_test.js && node test/short_test.js
   # The real voice on a plain processor (downloads it from Hugging Face): only when a commit says [voice].
   voice:
     if: contains(github.event.head_commit.message, '[voice]')

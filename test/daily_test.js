@@ -50,6 +50,7 @@ const yesterday = D.dayKey(new Date(Date.now() - 864e5));
         ok('the address is clean', !new URL(p.url()).hash);
         await p.click('.jp-door-people'); await p.click('[data-q=playerCount] [data-v="2"]'); ok('two at the keyboard: not the daily game, and the length is theirs to choose', !(await p.isVisible('.jp-daily')) && await p.isVisible('[data-q=gameLength]')); await p.click('[data-q=playerCount] [data-v="1"]'); ok('one again: it is, and it\'s a short one', await p.isVisible('.jp-daily') && !(await p.isVisible('[data-q=gameLength]')) && /about 10 minutes/.test(await p.textContent('.jp-pace')));
         await p.click('.jp-start'); await answer(p, 'the Nile'); await p.waitForFunction(() => jpLiveDebug.state.results.length == 1 && jpLiveDebug.state.phase == 'pick');
+        await p.waitForFunction(() => localStorage.getItem('jpLiveUnfinished'));      // written once the clue is quite over
         ok('the kept game knows its day', await p.evaluate(id => JSON.parse(localStorage.getItem('jpLiveUnfinished'))[id].daily, third) == today);
         // ---- left, and picked up on another day
         await p.evaluate(({ id, y }) => { const u = JSON.parse(localStorage.getItem('jpLiveUnfinished')); u[id].daily = '2026-12-01'; localStorage.setItem('jpLiveUnfinished', JSON.stringify(u)); }, { id: third });

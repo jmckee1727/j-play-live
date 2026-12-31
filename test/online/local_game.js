@@ -63,7 +63,7 @@ async function player(browser, name, log) {
     await page.click('.jp-online-box .jp-signin');
     await page.fill('.jp-acct-email', 'jplay-test-' + name.toLowerCase() + '@example.com'); await page.fill('.jp-acct-pw', 'testpass-' + name);
     await page.click('.jp-acct-go');
-    await page.waitForSelector('.jp-online-box .jp-signout', { timeout: 15000 });
+    await page.waitForSelector('.jp-online-box .jp-signout', { timeout: 40000 }).catch(async e => { throw new Error('signing in: ' + (await page.textContent('.jp-online-slot').catch(() => 'no box')).replace(/\s+/g, ' ').slice(0, 300)); });
     return { name, page, ctx };
 }
 // Plays: picks, rings in, answers, wagers. Runs in the page itself, so a slow test machine doesn't slow the player.
@@ -91,7 +91,7 @@ async function scenario(browser, name, who) {
         if (name == 'saved') {
             // Never online together: one finishes a game and offers it; the other plays against it; the first hears.
             const [ a, b ] = ps, finish = async (p, seed) => { await p.page.click('.jp-start'); await p.page.waitForFunction(() => jpLiveDebug.state.round == 'J', null, { timeout: 15000 }); await p.page.evaluate(bot, seed); await p.page.waitForSelector('.jp-again', { timeout: 150000 }); };
-            const setup = async p => { await p.page.goto('https://j-archive.com/showgame.php?game_id=9538'); await wait(800); await p.page.click('#live_btn'); await p.page.waitForSelector('.jp-online-box .jp-signout', { timeout: 15000 }); await wait(1200); };
+            const setup = async p => { await p.page.goto('https://j-archive.com/showgame.php?game_id=9538'); await wait(800); await p.page.click('#live_btn'); await p.page.waitForSelector('.jp-online-box .jp-signout', { timeout: 40000 }); await wait(1200); };
             check('nothing to play against yet', !(await b.page.isVisible('.jp-saved-go')));
             await finish(a, 4242);
             await a.page.waitForSelector('.jp-offer-yes', { timeout: 10000 });

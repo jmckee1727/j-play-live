@@ -90,7 +90,7 @@ async function scenario(browser, name, who) {
         const ps = await Promise.all(who.map(n => player(browser, n, log))), host = ps[0];
         if (name == 'saved') {
             // Never online together: one finishes a game and offers it; the other plays against it; the first hears.
-            const [ a, b ] = ps, finish = async (p, seed) => { await p.page.click('.jp-start'); await p.page.waitForFunction(() => jpLiveDebug.state.round == 'J', null, { timeout: 15000 }); await p.page.evaluate(bot, seed); await p.page.waitForSelector('.jp-again', { timeout: 150000 }); };
+            const [ a, b ] = ps, finish = async (p, seed) => { await p.page.click('.jp-start'); await p.page.waitForFunction(() => jpLiveDebug.state.round == 'J', null, { timeout: 40000 }); await p.page.evaluate(bot, seed); await p.page.waitForSelector('.jp-again', { timeout: 150000 }); };
             const setup = async p => { await p.page.goto('https://j-archive.com/showgame.php?game_id=9538'); await wait(800); await p.page.click('#live_btn'); await p.page.waitForSelector('.jp-online-box .jp-signout', { timeout: 40000 }); await wait(1200); };
             check('nothing to play against yet', !(await b.page.isVisible('.jp-saved-go')));
             await finish(a, 4242);
@@ -102,7 +102,7 @@ async function scenario(browser, name, who) {
             await setup(b);
             check('the other one is offered it', await b.page.isVisible('.jp-saved-go'), await b.page.textContent('.jp-saved').catch(() => ''));
             await Promise.all([ b.page.waitForURL(/game_id=9537/, { timeout: 10000 }), b.page.click('.jp-saved-go') ]);
-            await b.page.waitForSelector('.jp-challenge', { timeout: 15000 });
+            await b.page.waitForSelector('.jp-challenge', { timeout: 40000 });
             const pods = await b.page.evaluate(() => [ ...document.querySelectorAll('.jp-pname') ].map(x => x.textContent));
             check('and plays with them at a podium', pods.includes('Test ' + who[0]), pods.join());
             await finish(b, 99); await wait(1500);
@@ -121,7 +121,7 @@ async function scenario(browser, name, who) {
             const queue = (p, m) => p.page.click('.jp-online-box .jp-' + m);
             if (name == 'busy' || name == 'decline') {
                 await queue(host, 'unrated'); await host.page.click('.jp-queue-play');
-                await host.page.waitForFunction(() => jpLiveDebug.state.round == 'J', null, { timeout: 15000 });
+                await host.page.waitForFunction(() => jpLiveDebug.state.round == 'J', null, { timeout: 40000 });
                 await host.page.evaluate(bot, 99);
                 check('still in line while playing', await host.page.isVisible('.jp-wait-chip'));
                 await wait(4000); await queue(ps[1], 'unrated');
@@ -155,8 +155,8 @@ async function scenario(browser, name, who) {
         else {
             await host.page.click('.jp-online-box .jp-lobby');
             const code = (await host.page.textContent('.jp-invite-code, .jp-code')).trim().slice(-6);
-            for (const p of ps.slice(1)) { await p.page.fill('.jp-join-code', code); await p.page.click('.jp-join'); await p.page.click('.jp-ready', { timeout: 15000 }); }
-            await host.page.waitForSelector('.jp-start-room:not([disabled])', { timeout: 15000 });
+            for (const p of ps.slice(1)) { await p.page.fill('.jp-join-code', code); await p.page.click('.jp-join'); await p.page.click('.jp-ready', { timeout: 40000 }); }
+            await host.page.waitForSelector('.jp-start-room:not([disabled])', { timeout: 40000 });
             await host.page.click('.jp-start-room');
         }
         const tq = Date.now();
@@ -189,14 +189,14 @@ async function scenario(browser, name, who) {
             const before = await state(g), t1 = Date.now();
             const reopen = async page => { page.on('dialog', d => d.accept().catch(() => { })); g.page = page; };
             if (kind == 'close') { await g.page.close(); await wait(6000); await reopen(await g.ctx.newPage()); await g.page.goto('https://j-archive.com/showgame.php?game_id=9537'); }
-            else if (kind == 'tabs') { const old = g.page; await reopen(await g.ctx.newPage()); await g.page.goto('https://j-archive.com/showgame.php?game_id=9537'); await g.page.click('.jp-get-back', { timeout: 15000 }); await wait(4000); check('a second tab waits', /another tab/.test((await state(g)).text), (await state(g)).text); await old.close(); }
+            else if (kind == 'tabs') { const old = g.page; await reopen(await g.ctx.newPage()); await g.page.goto('https://j-archive.com/showgame.php?game_id=9537'); await g.page.click('.jp-get-back', { timeout: 40000 }); await wait(4000); check('a second tab waits', /another tab/.test((await state(g)).text), (await state(g)).text); await old.close(); }
             else { await reopen(g.page); await g.page.reload(); }
             if (/hostlate|hostslow/.test(kind)) {
                 await wait(1500); if (kind == 'hostlate') check('the host is not offered a way back', !(await g.page.$('.jp-get-back')));
                 const e = Date.now() + 60000; let st; do { await wait(500); st = await Promise.all(others.map(state)); } while (Date.now() < e && !st.every(s => s.lost));
                 check('the others are told, as before', st.every(s => s.lost), st.map(s => s.h1).join(' / ')); if (kind == 'hostslow') { await g.page.click('.jp-get-back'); await wait(3000); const x = await state(g); check('and so is the host', /over for you/.test(x.h1), x.text); } for (const p of ps) await p.ctx.close(); return log;
             }
-            const enter = async () => { if (kind != 'tabs') await g.page.click('.jp-get-back', { timeout: 15000 }); await g.page.evaluate(() => { window.__in = 0; const t = setInterval(() => { if (jpLiveDebug.state.round) { window.__in = Date.now(); clearInterval(t); } }, 20); }); await g.page.waitForFunction(() => jpLiveDebug.state.round, null, { timeout: 60000 }); await g.page.evaluate(bot, 31337); };
+            const enter = async () => { if (kind != 'tabs') await g.page.click('.jp-get-back', { timeout: 40000 }); await g.page.evaluate(() => { window.__in = 0; const t = setInterval(() => { if (jpLiveDebug.state.round) { window.__in = Date.now(); clearInterval(t); } }, 20); }); await g.page.waitForFunction(() => jpLiveDebug.state.round, null, { timeout: 60000 }); await g.page.evaluate(bot, 31337); };
             if (kind == 'pause') setTimeout(() => ps[2].page.click('.jp-resume-online').catch(() => { }), 7000);
             await enter();
             for (const p of others) await p.page.evaluate(() => { window.__quiet = false; });

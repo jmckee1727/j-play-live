@@ -40,7 +40,11 @@ w.fetch = () => Promise.resolve({ ok: false, status: 404, json: () => Promise.re
 w.AudioContext = undefined; w.webkitAudioContext = undefined;
 w.requestAnimationFrame = f => setTimeout(() => f(Date.now()), 16);
 const spoken = [];
-w.speechSynthesis = { getVoices: () => [], speak(u) { spoken.push(u.text); setTimeout(() => { if (u.onend) u.onend(); }, 15 + Math.min(600, u.text.length * 2)); }, cancel() {}, pause() {}, resume() {}, speaking: false, paused: false };
+// As Chrome's: a line being said when the game is paused stops there, and ends only after it goes on.
+let sayings = [ ], held = false;
+const sayOn = s => { s.at = Date.now(); s.t = setTimeout(() => { sayings = sayings.filter(x => x !== s); if (s.u.onend) s.u.onend(); }, s.left); };
+w.speechSynthesis = { getVoices: () => [], speak(u) { spoken.push(u.text); const s = { u, left: 15 + Math.min(600, u.text.length * 2) }; sayings.push(s); if (!held) sayOn(s); }, cancel() {}, get speaking() { return sayings.length > 0; }, get paused() { return held; },
+  pause() { held = true; for (const s of sayings) { clearTimeout(s.t); s.left = Math.max(0, s.left - (Date.now() - s.at)); } }, resume() { held = false; for (const s of sayings) sayOn(s); } };
 w.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; this.rate = 1; this.pitch = 1; this.volume = 1; } };
 // The recognizer: hears what the bot "says" shortly after it starts.
 let botTranscript = () => '';
